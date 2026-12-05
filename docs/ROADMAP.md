@@ -52,8 +52,7 @@ What a broker gets from Brix4 that the portals don't give:
 
 Ship the first four before charging anyone. Then let the pilot brokers reorder the rest.
 
-1. **Go live on brix4.com** (1 day). Deploy to Vercel. Add domains `brix4.com` and `*.brix4.com` (wildcard needs Vercel's
-   nameservers on the domain). Set `NEXT_PUBLIC_ROOT_DOMAIN=brix4.com`. Add `https://brix4.com/auth/callback` to Supabase redirect URLs.
+1. ~~**Go live on brix4.com**~~ Done 5 Dec 2026: Vercel project `brix4`, domains `brix4.com`, `www` (redirects), `*.brix4.com`, nameservers on Vercel DNS.
 2. **Photos on listings** (2 days). Supabase Storage `property-media` bucket, upload from phone camera, first photo on the agent site and in WhatsApp shares.
 3. **Team invites** (2 days). Owner invites by phone/email, picks role; assignment of new website leads round-robin.
 4. **Site visits** (2 days). Schedule from a lead, reminder on the day, feedback after (liked / not liked / why).
