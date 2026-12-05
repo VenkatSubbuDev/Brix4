@@ -20,6 +20,8 @@ This file is the handoff from a review session (29 Nov 2026). Read it before mak
 - Step 2 (schema v2) done 29 Nov 2026. Migration written and tested in PGlite; **not yet applied to the real Supabase project.**
 - Step 3 (leads module) built 29 Nov 2026, **not yet run against a real Supabase project** (no .env.local on this machine). Cookie auth via `@supabase/ssr` + `src/proxy.ts`; Today view, leads table/filters, add/edit lead, timeline, log call + next follow-up, stage change with lost reason, CSV import with phone dedupe. Migration `20261129010000_leads_module.sql` (plain unique constraint for import upsert, status-change trigger). Tests: `npm test` (unit), `npm run test:db` (RLS). Not done: bulk actions, kanban, filters by budget/locality.
 
+- 5 Dec 2026: git repo at https://github.com/VenkatSubbuDev/Brix4 (branch `main`). CI in `.github/workflows/ci.yml` (web lint/types/tests/RLS/build; mobile types/tests/bundle; APK on main). Android app in `mobile/` (Expo SDK 58): Today, leads list/search, lead page with log call + follow-up + stage, add lead, sign in/up. Not run against a real Supabase project yet. It imports `src/lib/format.ts` and `src/lib/leads/constants.ts` from the web, so keep those import-free. The root `tsconfig.json` and ESLint ignore `mobile/`.
+
 ## Schema v2 notes
 - Values are lowercase snake_case text with CHECK constraints (not Postgres enums), so adding a value is a one-line migration.
   - `leads.status`: new, contacted, follow_up, visit_scheduled, negotiation, won, lost (lost requires `lost_reason`).

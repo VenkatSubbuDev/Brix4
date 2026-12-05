@@ -60,6 +60,21 @@ Other scripts: `npm run build`, `npm run start`, `npm run lint`, `npm test` (uni
 formatting, IST dates), and `npm run test:db`, which applies the migrations to an in-memory Postgres (PGlite) and checks
 the row-level security rules. Neither test needs a database or Supabase project.
 
+## Android app
+
+`mobile/` is an Expo app for the team on the move: Today follow-ups, leads, log a call, change stage, add a lead.
+It talks to the same Supabase project. See [mobile/README.md](mobile/README.md).
+
+## Automated checks (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+| Job | Runs |
+| --- | --- |
+| Web | `npm run lint`, `tsc --noEmit`, `npm test`, `npm run test:db`, `npm run build` |
+| Android app | typecheck, unit tests, `expo-doctor`, bundles the app's JavaScript |
+| Android APK | Only on `main` or when run by hand: builds an installable APK and attaches it to the run |
+
 ## Project layout
 
 ```
