@@ -58,6 +58,20 @@ export function RegisterForm({ disabled }: { disabled: boolean }) {
     setForm(emptyForm);
   };
 
+  // Google sign-up creates the account and agency the same way; the agency name can be changed later in Settings.
+  const handleGoogleSignUp = async () => {
+    setLoading(true);
+    setError(null);
+    const { error: oauthError } = await createClient().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=/dashboard` }
+    });
+    if (oauthError) {
+      setLoading(false);
+      setError(oauthError.message);
+    }
+  };
+
   return (
     <main className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-lg items-center px-4 py-10">
       <section className="surface-panel w-full p-6 sm:p-8">
@@ -72,7 +86,22 @@ export function RegisterForm({ disabled }: { disabled: boolean }) {
           </p>
         ) : null}
 
-        <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit}>
+        <button
+          type="button"
+          onClick={handleGoogleSignUp}
+          className="btn-secondary mt-6 w-full justify-center"
+          disabled={loading || disabled}
+        >
+          Continue with Google
+        </button>
+
+        <div className="mt-5 flex items-center gap-3 text-xs text-[color:var(--muted-foreground)]">
+          <span className="h-px flex-1 bg-[color:var(--border)]" />
+          or sign up with email
+          <span className="h-px flex-1 bg-[color:var(--border)]" />
+        </div>
+
+        <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit}>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Your name</span>
             <input
