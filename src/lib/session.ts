@@ -1,0 +1,63 @@
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export const ACTIVE_ORG_COOKIE = "brix4-org";
+
+export type Role = "owner" | "manager" | "telecaller" | "field_agent";
+
+export type Membership = { orgId: string; orgName: string; role: Role };
+
+export type Session = {
+  userId: string;
+  email: string | null;
+  fullName: string | null;
+  memberships: Membership[];
+  org: Membership;
+  canSeeAllLeads: boolean; // owner or manager
+};
+
+/**
+ * The signed-in user, their agencies, and the active one (from the brix4-org cookie, else the oldest).
+ * Redirects to /login when signed out. Cached for the duration of a request.
+ */
+export const getSession = cache(async (): Promise<Session> => {
+  const supabase = await createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const [{ data: memberRows, error }, { data: profile }] = await Promise.all([
+    supabase
+      .from("organization_members")
+      .select("org_id, role, created_at, organizations(name)")
+      .eq("user_id", user.id)
+      .order("created_at"),
+    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle()
+  ]);
+  if (error) throw error;
+
+  const memberships: Membership[] = (memberRows ?? []).map((m) => ({
+    orgId: m.org_id,
+    role: m.role as Role,
+    orgName: (m.organizations as unknown as { name: string } | null)?.name ?? "My agency"
+  }));
+  if (memberships.length === 0) {
+    // Signup trigger creates an agency for every user, so this only happens if the migrations weren't applied.
+    throw new Error("Your account isn't linked to an agency. Check that all Supabase migrations have been applied.");
+  }
+
+  const preferred = (await cookies()).get(ACTIVE_ORG_COOKIE)?.value;
+  const org = memberships.find((m) => m.orgId === preferred) ?? memberships[0];
+
+  return {
+    userId: user.id,
+    email: user.email ?? null,
+    fullName: profile?.full_name ?? null,
+    memberships,
+    org,
+    canSeeAllLeads: org.role === "owner" || org.role === "manager"
+  };
+});

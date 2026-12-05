@@ -1,0 +1,206 @@
+// Applies the Supabase migrations to PGlite (Postgres in WASM) with small stubs for
+// Supabase's auth and storage schemas, seeds v1 data, then checks RLS as different users.
+// Run: npm run test:db
+import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
+const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+const db = new PGlite({ extensions: { pgcrypto } });
+
+let passed = 0;
+let failed = 0;
+const ok = (cond, label, extra = "") => {
+  if (cond) { passed++; console.log("  PASS", label); }
+  else { failed++; console.log("  FAIL", label, extra); }
+};
+
+// --- Supabase stubs -------------------------------------------------------
+await db.exec(`
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  create schema auth;
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean default false);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text);
+  alter table storage.objects enable row level security;
+  grant usage on schema public, auth, storage to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  grant all on storage.objects to anon, authenticated;
+  grant select on storage.buckets to anon, authenticated;
+`);
+
+// --- v1 migration, then some v1 data, then v2 -----------------------------
+console.log("Applying", files[0]);
+await db.exec(readFileSync(join(dir, files[0]), "utf8"));
+
+const legacyUser = "00000000-0000-4000-8000-0000000000aa";
+await db.exec(`
+  insert into auth.users (id, email, raw_user_meta_data) values
+    ('${legacyUser}', 'old@example.com', '{"full_name":"Old Broker","company_name":"Old Realty"}');
+  insert into public.profiles (id, full_name) values ('${legacyUser}', 'Old Broker');
+  insert into public.properties (id, partner_id, title, property_type, city, price)
+    values ('00000000-0000-4000-8000-0000000000b1', '${legacyUser}', 'Old flat', 'Apartment', 'Bengaluru', 9000000);
+  insert into public.leads (partner_id, property_id, full_name, phone, source, status)
+    values ('${legacyUser}', '00000000-0000-4000-8000-0000000000b1', 'Old Lead', '98450 11111', 'Meta Ads', 'Site visit');
+  insert into public.visits (partner_id, scheduled_for) values ('${legacyUser}', now());
+`);
+
+for (const f of files.slice(1)) {
+  console.log("Applying", f);
+  await db.exec(readFileSync(join(dir, f), "utf8"));
+}
+
+// --- helpers --------------------------------------------------------------
+async function as(uid, sql, params = []) {
+  return db.transaction(async (tx) => {
+    if (uid === "anon") {
+      await tx.query("set local role anon");
+    } else {
+      await tx.query("set local role authenticated");
+      await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [uid]);
+    }
+    return tx.query(sql, params);
+  });
+}
+async function fails(uid, sql, params = []) {
+  try { await as(uid, sql, params); return null; } catch (e) { return e.message; }
+}
+const one = async (sql, params) => (await db.query(sql, params)).rows[0];
+
+console.log("\nv1 data migrated");
+const legacyOrg = await one("select org_id from organization_members where user_id = $1 and role = 'owner'", [legacyUser]);
+ok(!!legacyOrg, "legacy user got an owner org");
+const oldLead = await one("select org_id, status, phone_normalized, created_by from leads where full_name = 'Old Lead'");
+ok(oldLead.org_id === legacyOrg.org_id, "legacy lead moved into that org");
+ok(oldLead.status === "visit_scheduled", "v1 status 'Site visit' mapped to visit_scheduled", oldLead.status);
+ok(oldLead.phone_normalized === "+919845011111", "legacy phone normalised", oldLead.phone_normalized);
+ok(oldLead.created_by === legacyUser, "partner_id became created_by");
+ok((await one("select org_name from (select name as org_name from organizations where id = $1) x", [legacyOrg.org_id])).org_name === "Old Realty", "org named from company_name");
+
+console.log("\nPhone normalisation");
+for (const [raw, want] of [
+  ["98450 12345", "+919845012345"], ["+91-98450-12345", "+919845012345"], ["098450 12345", "+919845012345"],
+  ["0091 98450 12345", "+919845012345"], ["919845012345", "+919845012345"], ["080 4123 4567", "+918041234567"],
+  ["+1 415 555 0100", "+14155550100"], ["", null], [null, null]
+]) {
+  const got = (await one("select public.normalize_in_phone($1) as p", [raw])).p;
+  ok(got === want, `${JSON.stringify(raw)} -> ${want}`, `got ${got}`);
+}
+
+console.log("\nSignup trigger");
+const A = "00000000-0000-4000-8000-00000000000a"; // agency owner
+const B = "00000000-0000-4000-8000-00000000000b"; // telecaller in A's org (also owns own org)
+const C = "00000000-0000-4000-8000-00000000000c"; // outsider
+await db.exec(`
+  insert into auth.users (id, email, raw_user_meta_data) values
+    ('${A}', 'a@example.com', '{"full_name":"Ramesh Gowda","company_name":"Gowda Realty"}'),
+    ('${B}', 'b@example.com', '{"name":"Shwetha"}'),
+    ('${C}', 'c@example.com', null);
+`);
+const orgA = (await one("select org_id from organization_members where user_id = $1", [A])).org_id;
+const orgC = (await one("select org_id from organization_members where user_id = $1", [C])).org_id;
+ok(!!orgA && !!orgC, "each new user gets a profile, org and owner membership");
+ok((await one("select full_name from profiles where id = $1", [B])).full_name === "Shwetha", "Google-style 'name' used for profile");
+ok((await one("select name from organizations where id = $1", [orgC])).name === "c", "org name falls back to email");
+
+console.log("\nTeam membership");
+ok(!(await fails(A, "insert into organization_members (org_id, user_id, role) values ($1, $2, 'telecaller')", [orgA, B])), "owner adds telecaller");
+ok(!!(await fails(B, "insert into organization_members (org_id, user_id, role) values ($1, $2, 'manager')", [orgA, C])), "telecaller cannot add members");
+const promote = await as(B, "update organization_members set role = 'owner' where org_id = $1 and user_id = $2", [orgA, B]);
+ok(promote.affectedRows === 0, "telecaller cannot promote self");
+ok((await as(B, "select user_id from organization_members where org_id = $1", [orgA])).rows.length === 2, "telecaller sees teammates");
+ok((await as(C, "select 1 from organizations where id = $1", [orgA])).rows.length === 0, "outsider cannot see org");
+ok((await as(B, "select full_name from profiles where id = $1", [A])).rows.length === 1, "teammate profile visible");
+ok((await as(C, "select full_name from profiles where id = $1", [A])).rows.length === 0, "outsider profile hidden");
+ok(/at least one owner/.test(await fails(A, "delete from organization_members where org_id = $1 and user_id = $2", [orgA, A]) ?? ""), "last owner cannot leave");
+ok(/permission denied/.test(await fails(A, "update organizations set plan = 'enterprise' where id = $1", [orgA]) ?? ""), "owner cannot change plan");
+ok((await as(A, "update organizations set city = 'Bengaluru' where id = $1", [orgA])).affectedRows === 1, "owner can edit agency details");
+
+console.log("\nLeads RLS");
+const L1 = "00000000-0000-4000-8000-0000000000e1";
+const L2 = "00000000-0000-4000-8000-0000000000e2";
+await as(A, `insert into leads (id, org_id, full_name, phone, source, assigned_to, created_by) values
+  ($1, $3, 'Suresh Reddy', '99000 00101', '99acres', $4, $5),
+  ($2, $3, 'Kavya Nair', '99000 00102', 'whatsapp', null, $5)`, [L1, L2, orgA, B, A]);
+ok((await as(A, "select id from leads where org_id = $1", [orgA])).rows.length === 2, "owner sees all org leads");
+const bLeads = (await as(B, "select id from leads where org_id = $1", [orgA])).rows.map((r) => r.id);
+ok(bLeads.length === 1 && bLeads[0] === L1, "telecaller sees only assigned lead", JSON.stringify(bLeads));
+ok((await as(C, "select id from leads")).rows.length === 0, "outsider sees no leads");
+ok(!!(await fails(C, "insert into leads (org_id, full_name, created_by) values ($1, 'x', $2)", [orgA, C])), "outsider cannot add lead to another org");
+ok(!!(await fails(B, "insert into leads (org_id, full_name, created_by) values ($1, 'x', $2)", [orgA, A])), "cannot spoof created_by");
+ok((await as(B, "delete from leads where id = $1", [L1])).affectedRows === 0, "telecaller cannot delete lead");
+ok(/leads_org_phone_key/.test(await fails(A, "insert into leads (org_id, full_name, phone, created_by) values ($1, 'Dup', '+91-99000-00101', $2)", [orgA, A]) ?? ""), "duplicate phone in same org rejected");
+ok(!(await fails(C, "insert into leads (org_id, full_name, phone, created_by) values ($1, 'Same phone other org', '9900000101', $2)", [orgC, C])), "same phone allowed in another org");
+ok(/leads_lost_reason_check/.test(await fails(A, "update leads set status = 'lost' where id = $1", [L2]) ?? ""), "lost needs a reason");
+ok((await as(A, "update leads set status = 'lost', lost_reason = 'Bought elsewhere' where id = $1", [L2])).affectedRows === 1, "lost with reason ok");
+const statusLog = await one("select note, created_by from lead_interactions where lead_id = $1 and kind = 'status_change'", [L2]);
+ok(statusLog?.note === "new → lost: Bought elsewhere" && statusLog.created_by === A, "status change logged on the timeline", JSON.stringify(statusLog));
+ok(/leads_status_check/.test(await fails(A, "update leads set status = 'hot' where id = $1", [L1]) ?? ""), "unknown status rejected");
+
+console.log("\nCSV import (ON CONFLICT DO NOTHING)");
+// L2's phone belongs to a lead the telecaller can't see; Imp3 duplicates Imp2 inside the same batch.
+const imported = await as(B, `insert into leads (org_id, full_name, phone, created_by) values
+  ($1, 'Imp1', '+91 99000 00102', $2), ($1, 'Imp2', '99000 00555', $2), ($1, 'Imp3', '9900000555', $2), ($1, 'Imp4', null, $2), ($1, 'Imp5', null, $2)
+  on conflict (org_id, phone_normalized) do nothing returning full_name`, [orgA, B]);
+const names = imported.rows.map((r) => r.full_name).sort().join(",");
+ok(names === "Imp2,Imp4,Imp5", "skips existing and in-batch duplicates, keeps leads without phone", names);
+ok(/leads_source_check/.test(await fails(A, "update leads set source = 'Meta Ads' where id = $1", [L1]) ?? ""), "unknown source rejected");
+
+console.log("\nInteractions, requirements, deals");
+await as(B, "insert into lead_interactions (org_id, lead_id, kind, outcome, note, next_follow_up_at, created_by) values ($1, $2, 'call', 'connected', 'Wants east facing', '2026-12-01 11:00+05:30', $3)", [orgA, L1, B]);
+const after = await one("select last_contacted_at, next_follow_up_at from leads where id = $1", [L1]);
+ok(!!after.last_contacted_at, "call sets last_contacted_at");
+ok(new Date(after.next_follow_up_at).toISOString() === "2026-12-01T05:30:00.000Z", "call sets next follow-up", String(after.next_follow_up_at));
+ok(!!(await fails(B, "insert into lead_interactions (org_id, lead_id, kind, created_by) values ($1, $2, 'note', $3)", [orgA, L2, B])), "telecaller cannot log on unassigned lead");
+ok((await as(B, "update lead_interactions set note = 'edited'")).affectedRows === 0, "interactions are append-only");
+ok(!(await fails(B, "insert into requirements (org_id, lead_id, intent, bhk_min, bhk_max, budget_min, budget_max, localities) values ($1, $2, 'buy', 3, 3, 14000000, 17000000, '{Whitefield}')", [orgA, L1])), "telecaller adds requirement on own lead");
+ok(!!(await fails(A, "insert into requirements (org_id, lead_id, budget_min, budget_max) values ($1, $2, 200, 100)", [orgA, L1])), "budget min > max rejected");
+const orgB = (await one("select org_id from organization_members where user_id = $1 and role = 'owner'", [B])).org_id;
+ok(/foreign key/.test(await fails(B, "insert into requirements (org_id, lead_id) values ($1, $2)", [orgB, L1]) ?? ""), "child row must use the lead's own org");
+ok(!(await fails(A, "insert into deals (org_id, lead_id, deal_value, token_amount, commission_pct) values ($1, $2, 15500000, 200000, 2)", [orgA, L1])), "owner records a deal");
+ok((await as(B, "select id from deals")).rows.length === 1, "telecaller sees deal on own lead");
+ok((await as(C, "select id from deals")).rows.length === 0, "outsider sees no deals");
+
+console.log("\nProperties and public listings");
+const P1 = "00000000-0000-4000-8000-0000000000f1";
+const P2 = "00000000-0000-4000-8000-0000000000f2";
+await as(A, `insert into properties (id, org_id, title, property_type, city, price, status, is_public, created_by) values
+  ($1, $3, 'Public flat', 'apartment', 'Bengaluru', 23500000, 'available', true, $4),
+  ($2, $3, 'Draft flat', 'apartment', 'Bengaluru', 9000000, 'draft', false, $4)`, [P1, P2, orgA, A]);
+await as(A, "insert into property_private (property_id, org_id, owner_name, owner_phone, commission_pct) values ($1, $2, 'Owner', '9900000999', 2)", [P1, orgA]);
+const anonProps = (await as("anon", "select title from properties")).rows.map((r) => r.title);
+ok(anonProps.length === 1 && anonProps[0] === "Public flat", "anon sees only public available listing", JSON.stringify(anonProps));
+ok((await as("anon", "select * from property_private")).rows.length === 0, "anon cannot see owner contact");
+ok((await as(C, "select * from property_private")).rows.length === 0, "outsider cannot see owner contact");
+ok((await as(B, "select owner_phone from property_private")).rows.length === 1, "team member sees owner contact");
+ok(/properties_property_type_check/.test(await fails(A, "insert into properties (org_id, title, property_type, city, price, created_by) values ($1, 'x', 'castle', 'Bengaluru', 1, $2)", [orgA, A]) ?? ""), "unknown property type rejected");
+ok(/foreign key/.test(await fails(C, "insert into leads (org_id, full_name, property_id, created_by) values ($1, 'x', $2, $3)", [orgC, P1, C]) ?? ""), "lead cannot point at another org's property");
+await as(A, "update leads set property_id = $1 where id = $2", [P1, L1]);
+await as(A, "delete from properties where id = $1", [P1]);
+const l1 = await one("select property_id, org_id from leads where id = $1", [L1]);
+ok(l1.property_id === null && l1.org_id === orgA, "deleting a property clears lead.property_id but keeps org_id");
+
+console.log("\nVisits");
+ok(!(await fails(B, "insert into visits (org_id, lead_id, scheduled_for, created_by) values ($1, $2, now(), $3)", [orgA, L1, B])), "telecaller schedules visit for own lead");
+ok(!!(await fails(B, "insert into visits (org_id, lead_id, scheduled_for, created_by) values ($1, $2, now(), $3)", [orgA, L2, B])), "telecaller cannot schedule for unassigned lead");
+ok(/visits_status_check/.test(await fails(A, "update visits set status = 'done' where org_id = $1", [orgA]) ?? ""), "unknown visit status rejected");
+
+console.log("\nStorage");
+ok(!(await fails(B, "insert into storage.objects (bucket_id, name) values ('documents', $1)", [`${orgA}/agreements/sale.pdf`])), "member uploads document to own org folder");
+ok(!!(await fails(C, "insert into storage.objects (bucket_id, name) values ('documents', $1)", [`${orgA}/x.pdf`])), "outsider cannot upload to another org folder");
+ok(!!(await fails(A, "insert into storage.objects (bucket_id, name) values ('documents', 'no-org-folder.pdf')")), "path without org folder rejected");
+ok((await as(C, "select name from storage.objects where bucket_id = 'documents'")).rows.length === 0, "outsider cannot list documents");
+ok((await as(B, "delete from storage.objects where bucket_id = 'documents'")).affectedRows === 0, "telecaller cannot delete documents");
+ok((await as(A, "delete from storage.objects where bucket_id = 'documents'")).affectedRows === 1, "owner deletes document");
+ok((await one("select public from storage.buckets where id = 'documents'")).public === false, "documents bucket is private");
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

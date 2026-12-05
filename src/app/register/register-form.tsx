@@ -1,0 +1,155 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+const emptyForm = { fullName: "", companyName: "", email: "", password: "", confirmPassword: "" };
+
+export function RegisterForm({ disabled }: { disabled: boolean }) {
+  const router = useRouter();
+  const [form, setForm] = useState(emptyForm);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const handleChange = (field: keyof typeof form, value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (form.password !== form.confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setSuccess(null);
+
+    // The database creates the profile, the agency (from company_name) and the owner membership on signup.
+    const { data, error: signUpError } = await createClient().auth.signUp({
+      email: form.email,
+      password: form.password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+        data: { full_name: form.fullName, company_name: form.companyName }
+      }
+    });
+
+    setLoading(false);
+
+    if (signUpError) {
+      setError(signUpError.message);
+      return;
+    }
+
+    // With email confirmation turned off in Supabase, the user is signed in straight away.
+    if (data.session) {
+      router.replace("/dashboard");
+      router.refresh();
+      return;
+    }
+
+    setSuccess("Account created. Check your email for a confirmation link.");
+    setForm(emptyForm);
+  };
+
+  return (
+    <main className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-lg items-center px-4 py-10">
+      <section className="surface-panel w-full p-6 sm:p-8">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">Create your free account</h1>
+        <p className="mt-1.5 text-sm text-[color:var(--muted-foreground)]">
+          Takes two minutes. Add your first lead and listing today.
+        </p>
+
+        {disabled ? (
+          <p className="mt-4 rounded-lg bg-[color:var(--accent-soft)] px-3 py-2 text-sm text-[color:var(--accent-strong)]">
+            Supabase isn&apos;t set up yet. Add the keys from .env.example to .env.local and restart the server.
+          </p>
+        ) : null}
+
+        <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit}>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Your name</span>
+            <input
+              className="input-field"
+              autoComplete="name"
+              value={form.fullName}
+              onChange={(event) => handleChange("fullName", event.target.value)}
+              placeholder="Praveen Kumar"
+              required
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Agency name</span>
+            <input
+              className="input-field"
+              autoComplete="organization"
+              value={form.companyName}
+              onChange={(event) => handleChange("companyName", event.target.value)}
+              placeholder="Sai Properties"
+              required
+            />
+          </label>
+
+          <label className="block sm:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Email</span>
+            <input
+              className="input-field"
+              type="email"
+              autoComplete="email"
+              value={form.email}
+              onChange={(event) => handleChange("email", event.target.value)}
+              placeholder="you@example.com"
+              required
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Password</span>
+            <input
+              className="input-field"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              value={form.password}
+              onChange={(event) => handleChange("password", event.target.value)}
+              required
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Confirm password</span>
+            <input
+              className="input-field"
+              type="password"
+              autoComplete="new-password"
+              value={form.confirmPassword}
+              onChange={(event) => handleChange("confirmPassword", event.target.value)}
+              required
+            />
+          </label>
+
+          {error ? <p className="sm:col-span-2 text-sm text-rose-600 dark:text-rose-300">{error}</p> : null}
+          {success ? <p className="sm:col-span-2 text-sm text-emerald-600 dark:text-emerald-300">{success}</p> : null}
+
+          <button type="submit" className="btn-primary justify-center sm:col-span-2" disabled={loading || disabled}>
+            {loading ? "Creating account..." : "Create account"}
+          </button>
+        </form>
+
+        <p className="mt-6 text-sm text-[color:var(--muted-foreground)]">
+          Already have an account?{" "}
+          <Link href="/login" className="font-medium text-[color:var(--brand)]">
+            Log in
+          </Link>
+        </p>
+      </section>
+    </main>
+  );
+}

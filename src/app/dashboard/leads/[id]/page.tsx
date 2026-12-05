@@ -1,0 +1,156 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
+import { ContactButtons } from "@/components/leads/contact-buttons";
+import { LeadForm } from "@/components/leads/lead-form";
+import { LogInteractionForm } from "@/components/leads/log-interaction-form";
+import { StatusBadge } from "@/components/leads/status-badge";
+import { StatusForm } from "@/components/leads/status-form";
+import { formatDate, formatDateTime, formatPhone, toIstInputValue } from "@/lib/format";
+import { updateLead } from "@/lib/leads/actions";
+import { labelFor } from "@/lib/leads/constants";
+import { describeRequirement } from "@/lib/leads/describe";
+import { getLead, getPropertyOptions, getTeam, primaryRequirement } from "@/lib/leads/queries";
+import { getSession } from "@/lib/session";
+
+/** "new → lost: Bought elsewhere" -> "New → Lost: Bought elsewhere". Only the stage names are relabelled. */
+function formatStatusNote(note: string) {
+  const [change, ...reason] = note.split(": ");
+  const labelled = change
+    .split(" → ")
+    .map((s) => labelFor("status", s))
+    .join(" → ");
+  return [labelled, ...reason].join(": ");
+}
+
+export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const session = await getSession();
+  const [result, team, properties] = await Promise.all([
+    getLead(session.org.orgId, id),
+    getTeam(session.org.orgId),
+    getPropertyOptions(session.org.orgId)
+  ]);
+  if (!result) notFound();
+
+  const { lead, interactions } = result;
+  const requirement = primaryRequirement(lead);
+  const names = new Map(team.map((m) => [m.userId, m.userId === session.userId ? "You" : m.name]));
+  const sender = { name: session.fullName || "your broker", orgName: session.org.orgName };
+
+  const facts: [string, React.ReactNode][] = [
+    ["Phone", formatPhone(lead.phone) || "—"],
+    ["Email", lead.email || "—"],
+    ["Source", labelFor("source", lead.source)],
+    ["Assigned to", lead.assigned_to ? (names.get(lead.assigned_to) ?? "—") : "Not assigned"],
+    ["Next follow-up", formatDateTime(lead.next_follow_up_at)],
+    ["Last contacted", formatDateTime(lead.last_contacted_at)],
+    ["Interested in", lead.properties?.title ?? "—"],
+    ["Looking for", describeRequirement(requirement) || "—"],
+    ["Added", formatDate(lead.created_at)]
+  ];
+
+  return (
+    <div className="space-y-5">
+      <Link href="/dashboard/leads" className="inline-flex items-center gap-1 text-sm font-medium text-[color:var(--brand)]">
+        <ChevronLeft className="h-4 w-4" />
+        Leads
+      </Link>
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight">{lead.full_name}</h1>
+            <StatusBadge status={lead.status} />
+          </div>
+          {lead.status === "lost" && lead.lost_reason ? (
+            <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">Lost: {lead.lost_reason}</p>
+          ) : null}
+        </div>
+        <ContactButtons phone={lead.phone} name={lead.full_name} sender={sender} />
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          <section className="surface-panel">
+            <h2 className="font-semibold">Log what happened</h2>
+            <div className="mt-3">
+              <LogInteractionForm leadId={lead.id} />
+            </div>
+          </section>
+
+          <section className="surface-panel p-0">
+            <h2 className="border-b border-[color:var(--border)] px-4 py-2.5 font-semibold">Timeline</h2>
+            {interactions.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-[color:var(--muted-foreground)]">Nothing logged yet.</p>
+            ) : (
+              <ol className="divide-y divide-[color:var(--border)]">
+                {interactions.map((i) => (
+                  <li key={i.id} className="px-4 py-3 text-sm">
+                    <p>
+                      <span className="font-semibold">{i.kind === "status_change" ? "Stage changed" : labelFor("kind", i.kind)}</span>
+                      {i.outcome ? ` · ${labelFor("outcome", i.outcome)}` : ""}
+                      <span className="text-[color:var(--muted-foreground)]">
+                        {" "}
+                        · {formatDateTime(i.created_at)}
+                        {i.created_by ? ` · ${names.get(i.created_by) ?? "Former team member"}` : ""}
+                      </span>
+                    </p>
+                    {i.note ? (
+                      <p className="mt-0.5 whitespace-pre-line">
+                        {i.kind === "status_change" ? formatStatusNote(i.note) : i.note}
+                      </p>
+                    ) : null}
+                    {i.next_follow_up_at ? (
+                      <p className="mt-0.5 text-[color:var(--muted-foreground)]">Follow up {formatDateTime(i.next_follow_up_at)}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          <details className="surface-panel">
+            <summary className="cursor-pointer font-semibold">Edit details</summary>
+            <div className="mt-4">
+              <LeadForm
+                action={updateLead.bind(null, lead.id)}
+                team={team}
+                properties={properties}
+                currentUserId={session.userId}
+                canAssign={session.canSeeAllLeads}
+                lead={lead}
+                requirement={requirement}
+                followUpInputValue={toIstInputValue(lead.next_follow_up_at)}
+                submitLabel="Save changes"
+              />
+            </div>
+          </details>
+        </div>
+
+        <aside className="space-y-6">
+          <section className="surface-panel">
+            <StatusForm leadId={lead.id} status={lead.status} />
+          </section>
+
+          <section className="surface-panel">
+            <dl className="space-y-2.5 text-sm">
+              {facts.map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs text-[color:var(--muted-foreground)]">{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {lead.notes ? (
+              <div className="mt-4 border-t border-[color:var(--border)] pt-3 text-sm">
+                <p className="text-xs text-[color:var(--muted-foreground)]">Notes</p>
+                <p className="whitespace-pre-line">{lead.notes}</p>
+              </div>
+            ) : null}
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
