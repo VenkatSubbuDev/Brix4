@@ -23,6 +23,9 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "scheme": "brix4"
+    "scheme": "brix4",
+    "plugins": [
+      "expo-font"
+    ]
   }
 }
