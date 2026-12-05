@@ -49,3 +49,9 @@ mobile/dist/
 *.apk
 *.aab
 *.keystore
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

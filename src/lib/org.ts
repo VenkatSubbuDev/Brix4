@@ -1,0 +1,31 @@
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+import { DEFAULT_TEMPLATES, type MessageTemplate } from "@/lib/templates";
+
+export type OrgProfile = {
+  id: string;
+  name: string;
+  slug: string | null;
+  city: string | null;
+  phone: string | null;
+  whatsapp_number: string | null;
+  rera_agent_number: string | null;
+  plan: string;
+};
+
+/** The active agency's public profile (site slug, contact numbers, plan). */
+export const getOrgProfile = cache(async (orgId: string): Promise<OrgProfile | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("organizations")
+    .select("id, name, slug, city, phone, whatsapp_number, rera_agent_number, plan")
+    .eq("id", orgId)
+    .maybeSingle();
+  return (data as OrgProfile | null) ?? null;
+});
+
+export async function getTemplates(orgId: string): Promise<{ templates: MessageTemplate[]; saved: boolean }> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("message_templates").select("id, name, body").eq("org_id", orgId).order("created_at");
+  return data?.length ? { templates: data, saved: true } : { templates: DEFAULT_TEMPLATES, saved: false };
+}

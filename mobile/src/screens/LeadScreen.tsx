@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { LogForm } from "../components/LogForm";
 import {
   Button,
   Card,
@@ -7,49 +8,54 @@ import {
   Chip,
   ChipRow,
   ErrorText,
-  Field,
   SectionTitle,
   StatusPill,
-  callLead,
   colors,
-  styles,
-  whatsappLead
+  openWhatsApp,
+  styles
 } from "../components/ui";
-import { changeStatus, getLead, logInteraction } from "../lib/data";
+import { useCalls } from "../lib/calls";
+import {
+  changeStatus,
+  getLead,
+  getMatchingProperties,
+  getOrgProfile,
+  getProfileName,
+  getTemplates,
+  logInteraction,
+  siteUrl
+} from "../lib/data";
 import { describeRequirement, formatStatusNote, primaryRequirement } from "../lib/logic";
 import {
-  CALL_OUTCOMES,
   LEAD_STATUSES,
   LOST_REASONS,
-  followUpPreset,
+  fillTemplate,
   formatDateTime,
+  formatINR,
   formatPhone,
   labelFor,
-  type LeadStatus
+  type LeadStatus,
+  type MessageTemplate
 } from "../lib/shared";
 import { useSession } from "../lib/session";
-import type { Interaction, Lead } from "../lib/types";
+import type { Interaction, Lead, Property } from "../lib/types";
 
-const KINDS = [
-  { value: "call", label: "Call" },
-  { value: "whatsapp", label: "WhatsApp" },
-  { value: "visit", label: "Visit" },
-  { value: "note", label: "Note" }
-];
-
-// The phone app has no date picker yet, so follow-ups use the same presets as the web form.
-const FOLLOW_UPS = [
-  { days: 0, label: "No follow-up" },
-  { days: 1, label: "Tomorrow" },
-  { days: 2, label: "In 2 days" },
-  { days: 3, label: "In 3 days" },
-  { days: 7, label: "Next week" }
-];
-
-export function LeadScreen({ id, onBack }: { id: string; onBack: () => void }) {
-  const { org } = useSession();
+export function LeadScreen({
+  id,
+  onBack,
+  openProperty,
+  refreshKey
+}: {
+  id: string;
+  onBack: () => void;
+  openProperty: (id: string) => void;
+  refreshKey: number;
+}) {
+  const { org, session } = useSession();
+  const { startCall } = useCalls();
   const [lead, setLead] = useState<Lead | null>(null);
   const [interactions, setInteractions] = useState<Interaction[]>([]);
+  const [matches, setMatches] = useState<Property[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,6 +66,8 @@ export function LeadScreen({ id, onBack }: { id: string; onBack: () => void }) {
       if (!res) return setNotFound(true);
       setLead(res.lead);
       setInteractions(res.interactions);
+      const req = primaryRequirement(res.lead);
+      setMatches(req ? (await getMatchingProperties(org.orgId, req)).slice(0, 8) : []);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -67,7 +75,7 @@ export function LeadScreen({ id, onBack }: { id: string; onBack: () => void }) {
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   if (notFound) {
     return (
@@ -77,12 +85,8 @@ export function LeadScreen({ id, onBack }: { id: string; onBack: () => void }) {
       </Centered>
     );
   }
-  if (!lead) {
-    return (
-      <Centered>
-        {error ? <ErrorText message={error} /> : <Text style={styles.muted}>Loading…</Text>}
-      </Centered>
-    );
+  if (!lead || !org) {
+    return <Centered>{error ? <ErrorText message={error} /> : <Text style={styles.muted}>Loading…</Text>}</Centered>;
   }
 
   const req = describeRequirement(primaryRequirement(lead));
@@ -99,25 +103,53 @@ export function LeadScreen({ id, onBack }: { id: string; onBack: () => void }) {
         </Text>
         {req ? <Text style={{ color: colors.foreground }}>{req}</Text> : null}
         {lead.properties ? <Text style={styles.muted}>Interested in {lead.properties.title}</Text> : null}
-        <Text style={styles.muted}>
-          Next follow-up: {lead.next_follow_up_at ? formatDateTime(lead.next_follow_up_at) : "not set"}
-        </Text>
+        <Text style={styles.muted}>Next follow-up: {lead.next_follow_up_at ? formatDateTime(lead.next_follow_up_at) : "not set"}</Text>
         {lead.notes ? <Text style={styles.muted}>{lead.notes}</Text> : null}
       </View>
 
       {lead.phone ? (
         <View style={{ flexDirection: "row", gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <Button title="Call" onPress={() => callLead(lead.phone)} />
+            <Button title="Call" icon="call" onPress={() => startCall(lead)} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button title="WhatsApp" variant="whatsapp" onPress={() => whatsappLead(lead.phone, lead.full_name)} />
+            <Button
+              title="WhatsApp"
+              icon="logo-whatsapp"
+              variant="whatsapp"
+              onPress={() => openWhatsApp(lead.phone, `Hi ${lead.full_name.split(" ")[0]}, `)}
+            />
           </View>
         </View>
       ) : null}
 
-      <LogForm orgId={org!.orgId} leadId={lead.id} onSaved={load} />
-      <StageForm orgId={org!.orgId} lead={lead} onSaved={load} />
+      <Card>
+        <Text style={styles.label}>Log what happened</Text>
+        <LogForm orgId={org.orgId} leadId={lead.id} onSaved={load} />
+      </Card>
+
+      {lead.phone && session ? <TemplateCard orgId={org.orgId} orgName={org.orgName} userId={session.user.id} lead={lead} onSent={load} /> : null}
+
+      <StageForm orgId={org.orgId} lead={lead} onSaved={load} />
+
+      <SectionTitle title="Matching listings" count={matches.length} />
+      {matches.length === 0 ? (
+        <Text style={styles.muted}>{req ? "None of your available listings fit yet." : "Add what they're looking for on the website to see matches."}</Text>
+      ) : (
+        <Card style={{ padding: 0, gap: 0 }}>
+          {matches.map((p) => (
+            <Pressable key={p.id} onPress={() => openProperty(p.id)} style={[styles.row, { borderRadius: 0 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>{p.title}</Text>
+                <Text style={styles.rowSub}>
+                  {formatINR(p.price)}
+                  {p.listing_kind === "rent" ? "/mo" : ""} · {[p.locality, p.city].filter(Boolean).join(", ")}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </Card>
+      )}
 
       <SectionTitle title="Timeline" count={interactions.length} />
       {interactions.length === 0 ? <Text style={styles.muted}>Nothing logged yet.</Text> : null}
@@ -127,9 +159,7 @@ export function LeadScreen({ id, onBack }: { id: string; onBack: () => void }) {
             {i.kind === "status_change" ? "Stage changed" : labelFor("kind", i.kind)}
             {i.outcome ? ` · ${labelFor("outcome", i.outcome)}` : ""}
           </Text>
-          {i.note ? (
-            <Text style={{ color: colors.foreground }}>{i.kind === "status_change" ? formatStatusNote(i.note) : i.note}</Text>
-          ) : null}
+          {i.note ? <Text style={{ color: colors.foreground }}>{i.kind === "status_change" ? formatStatusNote(i.note) : i.note}</Text> : null}
           {i.next_follow_up_at ? <Text style={styles.muted}>Follow up {formatDateTime(i.next_follow_up_at)}</Text> : null}
           <Text style={[styles.muted, { fontSize: 12 }]}>{formatDateTime(i.created_at)}</Text>
         </View>
@@ -138,64 +168,70 @@ export function LeadScreen({ id, onBack }: { id: string; onBack: () => void }) {
   );
 }
 
-function LogForm({ orgId, leadId, onSaved }: { orgId: string; leadId: string; onSaved: () => void }) {
-  const [kind, setKind] = useState("call");
-  const [outcome, setOutcome] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [days, setDays] = useState(1);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+/** Saved WhatsApp messages: pick, edit, send. Sending is logged on the timeline. */
+function TemplateCard({
+  orgId,
+  orgName,
+  userId,
+  lead,
+  onSent
+}: {
+  orgId: string;
+  orgName: string;
+  userId: string;
+  lead: Lead;
+  onSent: () => void;
+}) {
+  const [templates, setTemplates] = useState<MessageTemplate[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [ctx, setCtx] = useState<{ agent: string; site: string | null }>({ agent: "", site: null });
 
-  async function save() {
-    setError(null);
-    setSaved(false);
-    const validOutcome = kind === "call" ? outcome : null;
-    if (!note.trim() && !validOutcome) return setError(kind === "call" ? "Pick how the call went, or add a note." : "Add a note.");
-    setSaving(true);
+  useEffect(() => {
+    Promise.all([getTemplates(orgId), getProfileName(userId), getOrgProfile(orgId)]).then(([t, name, profile]) => {
+      setTemplates(t);
+      setCtx({ agent: (name ?? orgName).split(" ")[0], site: profile?.slug ? siteUrl(profile.slug) : null });
+    });
+  }, [orgId, userId, orgName]);
+
+  const pick = (t: MessageTemplate) => {
+    setSelected(t.id);
+    setText(
+      fillTemplate(t.body, {
+        name: lead.full_name.split(" ")[0],
+        agent: ctx.agent,
+        agency: orgName,
+        property: lead.properties?.title,
+        site: ctx.site
+      })
+    );
+  };
+
+  async function send() {
+    openWhatsApp(lead.phone, text);
+    const name = templates.find((t) => t.id === selected)?.name ?? "message";
     try {
-      await logInteraction(orgId, leadId, {
-        kind,
-        outcome: validOutcome,
-        note: note.trim() || null,
-        nextFollowUpAt: days ? followUpPreset(days).toISOString() : null
-      });
-      setNote("");
-      setOutcome(null);
-      setSaved(true);
-      onSaved();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSaving(false);
+      await logInteraction(orgId, lead.id, { kind: "whatsapp", outcome: null, note: `Sent “${name}”: ${text.slice(0, 300)}`, nextFollowUpAt: null });
+      onSent();
+    } catch {
+      // Sending still worked; logging can be redone by hand.
     }
   }
 
   return (
     <Card>
-      <Text style={styles.label}>Log what happened</Text>
+      <Text style={styles.label}>Send a saved message</Text>
       <ChipRow>
-        {KINDS.map((k) => (
-          <Chip key={k.value} label={k.label} selected={kind === k.value} onPress={() => setKind(k.value)} />
+        {templates.map((t) => (
+          <Chip key={t.id} label={t.name} selected={selected === t.id} onPress={() => pick(t)} />
         ))}
       </ChipRow>
-      {kind === "call" ? (
-        <ChipRow>
-          {CALL_OUTCOMES.map((o) => (
-            <Chip key={o.value} label={o.label} selected={outcome === o.value} onPress={() => setOutcome(o.value)} />
-          ))}
-        </ChipRow>
+      {selected ? (
+        <>
+          <TextInput value={text} onChangeText={setText} multiline style={[styles.input, { minHeight: 90, textAlignVertical: "top" }]} />
+          <Button title="Open in WhatsApp" icon="logo-whatsapp" variant="whatsapp" onPress={send} />
+        </>
       ) : null}
-      <Field label="Note" value={note} onChangeText={setNote} placeholder="What did they say?" multiline />
-      <Text style={styles.label}>Next follow-up</Text>
-      <ChipRow>
-        {FOLLOW_UPS.map((f) => (
-          <Chip key={f.days} label={f.label} selected={days === f.days} onPress={() => setDays(f.days)} />
-        ))}
-      </ChipRow>
-      <ErrorText message={error} />
-      {saved ? <Text style={{ color: colors.whatsapp }}>Logged.</Text> : null}
-      <Button title="Save" onPress={save} loading={saving} />
     </Card>
   );
 }
@@ -205,6 +241,11 @@ function StageForm({ orgId, lead, onSaved }: { orgId: string; lead: Lead; onSave
   const [reason, setReason] = useState<string | null>(lead.lost_reason);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStatus(lead.status);
+    setReason(lead.lost_reason);
+  }, [lead.status, lead.lost_reason]);
 
   const changed = status !== lead.status || (status === "lost" && reason !== lead.lost_reason);
 

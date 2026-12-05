@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import type { ComponentProps, ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { useCalls } from "../lib/calls";
 import { describeRequirement, primaryRequirement } from "../lib/logic";
 import { formatDateTime, formatPhone, labelFor, whatsappUrl } from "../lib/shared";
 import type { LeadListItem } from "../lib/types";
@@ -14,24 +16,33 @@ export const colors = {
   border: "rgba(15, 23, 42, 0.10)",
   brand: "#183475",
   brandSoft: "rgba(88, 121, 214, 0.18)",
+  accent: "#ff9f5a",
   accentSoft: "rgba(255, 159, 90, 0.18)",
   accentStrong: "#b85f0d",
   danger: "#e11d48",
   whatsapp: "#059669"
 };
 
+export type IconName = ComponentProps<typeof Ionicons>["name"];
+
+export function Icon({ name, size = 18, color = colors.foreground }: { name: IconName; size?: number; color?: string }) {
+  return <Ionicons name={name} size={size} color={color} />;
+}
+
 export function Button({
   title,
   onPress,
   variant = "primary",
   disabled,
-  loading
+  loading,
+  icon
 }: {
   title: string;
   onPress: () => void;
   variant?: "primary" | "secondary" | "whatsapp";
   disabled?: boolean;
   loading?: boolean;
+  icon?: IconName;
 }) {
   const bg = variant === "primary" ? colors.brand : variant === "whatsapp" ? colors.whatsapp : colors.surface;
   const fg = variant === "secondary" ? colors.foreground : "#fff";
@@ -46,7 +57,14 @@ export function Button({
         variant === "secondary" && { borderWidth: 1, borderColor: colors.border }
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>}
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {icon ? <Icon name={icon} color={fg} /> : null}
+          <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -77,6 +95,15 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
+export function SearchBox(props: TextInputProps) {
+  return (
+    <View style={[styles.input, { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 0 }]}>
+      <Icon name="search" color={colors.muted} />
+      <TextInput placeholderTextColor={colors.muted} style={{ flex: 1, paddingVertical: 10, fontSize: 15, color: colors.foreground }} {...props} />
+    </View>
+  );
+}
+
 export function Card({ children, style }: { children: ReactNode; style?: object }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
@@ -90,6 +117,37 @@ export function SectionTitle({ title, count, tone }: { title: string; count?: nu
   );
 }
 
+export function StatCard({
+  label,
+  value,
+  hint,
+  icon,
+  alert,
+  onPress
+}: {
+  label: string;
+  value: number;
+  hint: string;
+  icon: IconName;
+  alert?: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.stat, pressed && { opacity: 0.85 }]}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <Text style={{ color: colors.muted, fontSize: 13, flexShrink: 1 }}>{label}</Text>
+        <View style={styles.statIcon}>
+          <Icon name={icon} size={16} color={colors.brand} />
+        </View>
+      </View>
+      <Text style={{ fontSize: 28, fontWeight: "700", color: colors.foreground }}>{value}</Text>
+      <Text style={{ fontSize: 12, color: alert ? colors.danger : colors.muted, fontWeight: alert ? "600" : "400" }} numberOfLines={1}>
+        {hint}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function ErrorText({ message }: { message: string | null | undefined }) {
   if (!message) return null;
   return <Text style={styles.error}>{message}</Text>;
@@ -99,30 +157,65 @@ export function Centered({ children }: { children: ReactNode }) {
   return <View style={styles.centered}>{children}</View>;
 }
 
-export function StatusPill({ status }: { status: string }) {
+export function StatusPill({ status, label }: { status: string; label?: string }) {
   const tone =
-    status === "won" ? "#047857" : status === "lost" ? colors.danger : status === "new" ? colors.accentStrong : colors.brand;
+    status === "won" || status === "available"
+      ? "#047857"
+      : status === "lost" || status === "withdrawn"
+        ? colors.danger
+        : status === "new"
+          ? colors.accentStrong
+          : colors.brand;
   return (
     <View style={[styles.pill, { borderColor: tone }]}>
-      <Text style={[styles.pillText, { color: tone }]}>{labelFor("status", status)}</Text>
+      <Text style={[styles.pillText, { color: tone }]}>{label ?? labelFor("status", status)}</Text>
     </View>
   );
 }
 
-export function callLead(phone: string | null) {
-  if (phone) Linking.openURL(`tel:${phone}`);
+export function openWhatsApp(phone: string | null, text: string) {
+  const url = whatsappUrl(phone, text);
+  if (url) Linking.openURL(url);
 }
 
-export function whatsappLead(phone: string | null, name: string) {
-  const url = whatsappUrl(phone, `Hi ${name.split(" ")[0]}, `);
-  if (url) Linking.openURL(url);
+/** Round call / WhatsApp buttons for a lead. Calling arms the "how did it go?" prompt. */
+export function ContactIcons({ lead }: { lead: Pick<LeadListItem, "id" | "full_name" | "phone"> }) {
+  const { startCall } = useCalls();
+  if (!lead.phone) return null;
+  return (
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      <Pressable
+        accessibilityLabel={`Call ${lead.full_name}`}
+        onPress={() => startCall(lead)}
+        style={[styles.roundBtn, { backgroundColor: colors.surfaceMuted }]}
+      >
+        <Icon name="call" size={18} color={colors.brand} />
+      </Pressable>
+      <Pressable
+        accessibilityLabel={`WhatsApp ${lead.full_name}`}
+        onPress={() => openWhatsApp(lead.phone, `Hi ${lead.full_name.split(" ")[0]}, `)}
+        style={[styles.roundBtn, { backgroundColor: "rgba(5,150,105,0.12)" }]}
+      >
+        <Icon name="logo-whatsapp" size={18} color={colors.whatsapp} />
+      </Pressable>
+    </View>
+  );
 }
 
 /** One lead in a list: name, requirement, follow-up time, and call / WhatsApp buttons. */
 export function LeadRow({ lead, onPress, overdue }: { lead: LeadListItem; onPress: () => void; overdue?: boolean }) {
   const req = describeRequirement(primaryRequirement(lead));
+  const initials = lead.full_name
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceMuted }]}>
+      <View style={styles.avatar}>
+        <Text style={{ color: colors.brand, fontWeight: "700", fontSize: 13 }}>{initials}</Text>
+      </View>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={styles.rowTitle} numberOfLines={1}>
@@ -141,20 +234,7 @@ export function LeadRow({ lead, onPress, overdue }: { lead: LeadListItem; onPres
             : `${labelFor("source", lead.source)} · ${formatPhone(lead.phone)}`}
         </Text>
       </View>
-      {lead.phone ? (
-        <View style={{ flexDirection: "row", gap: 6 }}>
-          <Pressable accessibilityLabel={`Call ${lead.full_name}`} onPress={() => callLead(lead.phone)} style={styles.iconBtn}>
-            <Text style={styles.iconText}>Call</Text>
-          </Pressable>
-          <Pressable
-            accessibilityLabel={`WhatsApp ${lead.full_name}`}
-            onPress={() => whatsappLead(lead.phone, lead.full_name)}
-            style={[styles.iconBtn, { borderColor: colors.whatsapp }]}
-          >
-            <Text style={[styles.iconText, { color: colors.whatsapp }]}>WA</Text>
-          </Pressable>
-        </View>
-      ) : null}
+      <ContactIcons lead={lead} />
     </Pressable>
   );
 }
@@ -164,7 +244,7 @@ export const styles = StyleSheet.create({
   content: { padding: 16, gap: 12, paddingBottom: 32 },
   h1: { fontSize: 24, fontWeight: "700", color: colors.foreground },
   muted: { color: colors.muted, fontSize: 14 },
-  button: { minHeight: 46, borderRadius: 10, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
+  button: { minHeight: 46, borderRadius: 12, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
   buttonText: { fontSize: 15, fontWeight: "600" },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
@@ -181,13 +261,13 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
     color: colors.foreground
   },
-  card: { backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 10 },
+  card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 10 },
   sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.foreground, marginTop: 8 },
   error: { color: colors.danger, fontSize: 14 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
@@ -196,8 +276,8 @@ export const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 14,
+    gap: 12,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
@@ -205,15 +285,24 @@ export const styles = StyleSheet.create({
   },
   rowTitle: { fontSize: 15, fontWeight: "600", color: colors.foreground, flexShrink: 1 },
   rowSub: { fontSize: 13, color: colors.muted },
-  iconBtn: {
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.brandSoft,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  roundBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  stat: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 8,
-    minWidth: 44,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8
+    padding: 14,
+    gap: 2
   },
-  iconText: { fontSize: 13, fontWeight: "600", color: colors.brand }
+  statIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center" }
 });

@@ -111,3 +111,18 @@ export function followUpPreset(days: number, now = new Date()) {
   const hour = Math.min(Math.max(istHour + 1, 10), 19);
   return new Date(day.getTime() + hour * 3600 * 1000);
 }
+
+/**
+ * Read an amount the way brokers type it: "85 L", "85 lakh", "1.2 Cr", "45,000", "45k" -> rupees.
+ * Returns null when it isn't a positive amount.
+ */
+export function parseIndianAmount(raw: string | null | undefined) {
+  if (!raw) return null;
+  const m = raw.toLowerCase().replace(/[₹,\s]/g, "").replace(/^rs\.?/, "").match(/^(\d+(?:\.\d+)?)(cr|crore|crores|l|lac|lakh|lakhs|k|thousand)?$/);
+  if (!m) return null;
+  const n = Number.parseFloat(m[1]);
+  const unit = m[2] ?? "";
+  const mult = unit.startsWith("c") ? 1e7 : unit.startsWith("l") ? 1e5 : unit.startsWith("k") || unit === "thousand" ? 1e3 : 1;
+  const value = Math.round(n * mult);
+  return value > 0 ? value : null;
+}

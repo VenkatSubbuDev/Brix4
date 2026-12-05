@@ -3,6 +3,16 @@
   "compilerOptions": {
     "strict": true
   },
-  "include": ["**/*.ts", "**/*.tsx", "../src/lib/format.ts", "../src/lib/leads/constants.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../src/lib/format.ts",
+    "../src/lib/leads/constants.ts",
+    "../src/lib/properties/constants.ts",
+    "../src/lib/properties/match.ts",
+    "../src/lib/templates.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

@@ -1,9 +1,20 @@
 // Reads and writes go straight to Supabase with the signed-in user's token; row-level security
 // decides what each role can see, exactly as on the web.
 import { groupFollowUps, searchConditions } from "./logic";
-import { OPEN_STATUSES, isLeadStatus, normalizeIndianPhone, startOfIstDay, type LeadSource, type LeadStatus } from "./shared";
+import {
+  DEFAULT_TEMPLATES,
+  OPEN_STATUSES,
+  isLeadStatus,
+  matchesRequirement,
+  normalizeIndianPhone,
+  startOfIstDay,
+  type LeadSource,
+  type LeadStatus,
+  type MatchableRequirement,
+  type MessageTemplate
+} from "./shared";
 import { supabase } from "./supabase";
-import type { Interaction, Lead, LeadListItem, Membership } from "./types";
+import type { DashboardStats, Interaction, Lead, LeadListItem, Membership, OrgProfile, Property } from "./types";
 
 const REQUIREMENT_COLUMNS =
   "id, intent, property_types, bhk_min, bhk_max, budget_min, budget_max, localities, possession, notes, is_active";
@@ -151,4 +162,97 @@ export async function createLead(
     if (reqError) return { id: data.id, error: `Lead saved, but the requirement wasn't: ${reqError.message}` };
   }
   return { id: data.id };
+}
+
+// ---------------------------------------------------------------------------
+// Home, properties, templates (same queries as the web's src/lib/dashboard.ts and src/lib/properties/queries.ts)
+// ---------------------------------------------------------------------------
+
+const PROPERTY_COLUMNS =
+  "id, title, property_type, listing_kind, city, locality, price, status, bedrooms, area_sqft, furnishing, possession, description, is_public";
+const ACTIVE_PROPERTY_STATUSES = ["available", "token_received", "under_negotiation"];
+
+export async function getDashboardStats(orgId: string, onlyUserId?: string): Promise<DashboardStats> {
+  const weekAgo = startOfIstDay(new Date(), -6).toISOString();
+  const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const monthStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 5.5 * 3600 * 1000).toISOString();
+  const leads = () => {
+    const q = supabase.from("leads").select("id", { count: "exact", head: true }).eq("org_id", orgId);
+    return onlyUserId ? q.eq("assigned_to", onlyUserId) : q;
+  };
+  const [open, fresh, won, listings] = await Promise.all([
+    leads().in("status", OPEN_STATUSES),
+    leads().gte("created_at", weekAgo),
+    leads().eq("status", "won").gte("updated_at", monthStart),
+    supabase.from("properties").select("id", { count: "exact", head: true }).eq("org_id", orgId).in("status", ACTIVE_PROPERTY_STATUSES)
+  ]);
+  return {
+    openLeads: open.count ?? 0,
+    newThisWeek: fresh.count ?? 0,
+    wonThisMonth: won.count ?? 0,
+    activeListings: listings.count ?? 0
+  };
+}
+
+export async function getProfileName(userId: string) {
+  const { data } = await supabase.from("profiles").select("full_name").eq("id", userId).maybeSingle();
+  return (data?.full_name as string | null) ?? null;
+}
+
+export async function getOrgProfile(orgId: string): Promise<OrgProfile | null> {
+  const { data } = await supabase.from("organizations").select("name, slug, city").eq("id", orgId).maybeSingle();
+  return (data as OrgProfile | null) ?? null;
+}
+
+export async function listProperties(orgId: string, opts: { status: string; q: string }) {
+  let query = supabase.from("properties").select(PROPERTY_COLUMNS).eq("org_id", orgId);
+  if (opts.status === "active") query = query.in("status", ACTIVE_PROPERTY_STATUSES);
+  else if (opts.status !== "all") query = query.eq("status", opts.status);
+  const q = opts.q.replace(/[,()%*\\]/g, " ").trim();
+  if (q) query = query.or(`title.ilike.%${q}%,locality.ilike.%${q}%,project_name.ilike.%${q}%`);
+  const { data, error } = await query.order("updated_at", { ascending: false }).limit(200);
+  if (error) throw error;
+  return (data ?? []) as Property[];
+}
+
+export async function getProperty(orgId: string, id: string) {
+  const { data, error } = await supabase.from("properties").select(PROPERTY_COLUMNS).eq("org_id", orgId).eq("id", id).maybeSingle();
+  if (error) throw error;
+  return (data as Property | null) ?? null;
+}
+
+/** Open leads whose active requirement fits a listing. */
+export async function getMatchingLeads(orgId: string, p: Property) {
+  const { data } = await supabase
+    .from("requirements")
+    .select("intent, property_types, bhk_min, bhk_max, budget_min, budget_max, localities, leads!inner(id, full_name, phone, status)")
+    .eq("org_id", orgId)
+    .eq("is_active", true)
+    .eq("intent", p.listing_kind === "sale" ? "buy" : "rent")
+    .not("leads.status", "in", "(won,lost)")
+    .limit(1000);
+  type Row = MatchableRequirement & { leads: { id: string; full_name: string; phone: string | null; status: string } | null };
+  return ((data ?? []) as unknown as Row[]).filter((r) => r.leads && matchesRequirement(p, r)).map((r) => r.leads!);
+}
+
+/** Available listings that fit a lead's requirement. */
+export async function getMatchingProperties(orgId: string, r: MatchableRequirement) {
+  const { data } = await supabase
+    .from("properties")
+    .select(PROPERTY_COLUMNS)
+    .eq("org_id", orgId)
+    .eq("status", "available")
+    .eq("listing_kind", r.intent === "buy" ? "sale" : "rent")
+    .limit(500);
+  return ((data ?? []) as Property[]).filter((p) => matchesRequirement(p, r));
+}
+
+export async function getTemplates(orgId: string): Promise<MessageTemplate[]> {
+  const { data } = await supabase.from("message_templates").select("id, name, body").eq("org_id", orgId).order("created_at");
+  return data?.length ? (data as MessageTemplate[]) : DEFAULT_TEMPLATES;
+}
+
+/** Public site of an agency: https://<slug>.brix4.com (EXPO_PUBLIC_ROOT_DOMAIN overrides the domain). */
+export function siteUrl(slug: string) {
+  return `https://${slug}.${process.env.EXPO_PUBLIC_ROOT_DOMAIN || "brix4.com"}`;
 }

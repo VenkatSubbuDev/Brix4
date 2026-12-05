@@ -202,5 +202,30 @@ ok((await as(B, "delete from storage.objects where bucket_id = 'documents'")).af
 ok((await as(A, "delete from storage.objects where bucket_id = 'documents'")).affectedRows === 1, "owner deletes document");
 ok((await one("select public from storage.buckets where id = 'documents'")).public === false, "documents bucket is private");
 
+console.log("\nAgent sites and website inquiries");
+ok(!(await fails(A, "update organizations set slug = 'ravi' where id = $1", [orgA])), "owner claims a slug");
+ok(/organizations_slug_reserved_check/.test(await fails(A, "update organizations set slug = 'www' where id = $1", [orgA]) ?? ""), "reserved slug rejected");
+ok(!!(await fails(B, "update organizations set slug = 'bsite' where id = $1", [orgA])) || (await one("select slug from organizations where id = $1", [orgA])).slug === "ravi", "telecaller cannot change the agency slug");
+const site = (await as("anon", "select * from get_agent_site('Ravi')")).rows;
+ok(site.length === 1 && site[0].org_id === orgA && !("plan" in site[0]), "anon reads public agent profile by slug");
+ok((await as("anon", "select * from get_agent_site('nobody')")).rows.length === 0, "unknown slug returns nothing");
+const P3 = "00000000-0000-4000-8000-0000000000f3";
+await as(A, "insert into properties (id, org_id, title, property_type, city, price, status, is_public, created_by) values ($1, $2, 'Site flat', 'apartment', 'Bengaluru', 9500000, 'available', true, $3)", [P3, orgA, A]);
+ok(!(await fails("anon", "select submit_inquiry('ravi', 'Meena Iyer', '98860 11122', 'Is the flat still available?', $1)", [P3])), "anon submits an inquiry");
+const inquiry = await one("select id, source, status, property_id, created_by from leads where org_id = $1 and phone_normalized = '+919886011122'", [orgA]);
+ok(inquiry?.source === "website" && inquiry.status === "new" && inquiry.property_id === P3 && inquiry.created_by === null, "inquiry becomes a new website lead", JSON.stringify(inquiry));
+ok(!(await fails("anon", "select submit_inquiry('ravi', 'Meena', '+91 9886011122', 'Calling again')")), "repeat inquiry accepted");
+ok((await one("select count(*)::int as n from leads where org_id = $1 and phone_normalized = '+919886011122'", [orgA])).n === 1, "repeat inquiry does not create a duplicate lead");
+ok((await one("select count(*)::int as n from lead_interactions where lead_id = $1 and kind = 'note'", [inquiry.id])).n === 2, "each inquiry is noted on the lead");
+ok(/valid phone/.test(await fails("anon", "select submit_inquiry('ravi', 'X', '123')") ?? ""), "inquiry with bad phone rejected");
+ok(/does not exist/.test(await fails("anon", "select submit_inquiry('nobody', 'X', '9886011199')") ?? ""), "inquiry to unknown site rejected");
+ok(!!(await fails("anon", "insert into leads (org_id, full_name) values ($1, 'direct')", [orgA])), "anon still cannot insert leads directly");
+
+console.log("\nMessage templates");
+ok(!(await fails(B, "insert into message_templates (org_id, name, body) values ($1, 'Intro', 'Hi {name}')", [orgA])), "member adds a template");
+ok((await as(C, "select * from message_templates")).rows.length === 0, "outsider cannot read templates");
+ok((await as(B, "update message_templates set body = 'x'")).affectedRows === 0, "telecaller cannot edit templates");
+ok((await as(A, "update message_templates set body = 'Hello {name}'")).affectedRows === 1, "owner edits template");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

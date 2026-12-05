@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Manrope, Space_Grotesk } from "next/font/google";
 import "./globals.css";
-import { SiteHeader } from "@/components/site-header";
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -38,7 +37,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
         <div className="min-h-screen bg-[color:var(--background)] text-[color:var(--foreground)]">
-          <SiteHeader />
           {children}
         </div>
       </body>

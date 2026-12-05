@@ -6,12 +6,16 @@ import { LeadForm } from "@/components/leads/lead-form";
 import { LogInteractionForm } from "@/components/leads/log-interaction-form";
 import { StatusBadge } from "@/components/leads/status-badge";
 import { StatusForm } from "@/components/leads/status-form";
-import { formatDate, formatDateTime, formatPhone, toIstInputValue } from "@/lib/format";
+import { WhatsAppTemplates } from "@/components/leads/whatsapp-templates";
+import { formatDate, formatDateTime, formatINR, formatPhone, toIstInputValue } from "@/lib/format";
 import { updateLead } from "@/lib/leads/actions";
 import { labelFor } from "@/lib/leads/constants";
 import { describeRequirement } from "@/lib/leads/describe";
 import { getLead, getPropertyOptions, getTeam, primaryRequirement } from "@/lib/leads/queries";
+import { getOrgProfile, getTemplates } from "@/lib/org";
+import { getMatchingProperties } from "@/lib/properties/queries";
 import { getSession } from "@/lib/session";
+import { agentSiteUrl } from "@/lib/site";
 
 /** "new → lost: Bought elsewhere" -> "New → Lost: Bought elsewhere". Only the stage names are relabelled. */
 function formatStatusNote(note: string) {
@@ -26,10 +30,12 @@ function formatStatusNote(note: string) {
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await getSession();
-  const [result, team, properties] = await Promise.all([
+  const [result, team, properties, org, { templates }] = await Promise.all([
     getLead(session.org.orgId, id),
     getTeam(session.org.orgId),
-    getPropertyOptions(session.org.orgId)
+    getPropertyOptions(session.org.orgId),
+    getOrgProfile(session.org.orgId),
+    getTemplates(session.org.orgId)
   ]);
   if (!result) notFound();
 
@@ -37,6 +43,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const requirement = primaryRequirement(lead);
   const names = new Map(team.map((m) => [m.userId, m.userId === session.userId ? "You" : m.name]));
   const sender = { name: session.fullName || "your broker", orgName: session.org.orgName };
+  const matches = requirement ? (await getMatchingProperties(session.org.orgId, requirement)).slice(0, 8) : [];
 
   const facts: [string, React.ReactNode][] = [
     ["Phone", formatPhone(lead.phone) || "—"],
@@ -131,6 +138,47 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <aside className="space-y-6">
           <section className="surface-panel">
             <StatusForm leadId={lead.id} status={lead.status} />
+          </section>
+
+          {lead.phone ? (
+            <section className="surface-panel space-y-3">
+              <h2 className="font-semibold">Send a WhatsApp message</h2>
+              <WhatsAppTemplates
+                leadId={lead.id}
+                phone={lead.phone}
+                leadName={lead.full_name}
+                agent={session.fullName || session.org.orgName}
+                agency={session.org.orgName}
+                property={lead.properties?.title}
+                site={org?.slug ? agentSiteUrl(org.slug) : null}
+                templates={templates}
+              />
+            </section>
+          ) : null}
+
+          <section className="surface-panel p-0">
+            <h2 className="border-b border-[color:var(--border)] px-4 py-2.5 text-sm font-semibold">
+              Matching listings <span className="font-normal text-[color:var(--muted-foreground)]">({matches.length})</span>
+            </h2>
+            {matches.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-[color:var(--muted-foreground)]">
+                {requirement ? "None of your available listings fit yet." : "Add what they're looking for (Edit details) to see matching listings."}
+              </p>
+            ) : (
+              <ul className="divide-y divide-[color:var(--border)]">
+                {matches.map((p) => (
+                  <li key={p.id} className="px-4 py-2.5 text-sm">
+                    <Link href={`/dashboard/properties/${p.id}`} className="font-medium hover:text-[color:var(--brand)]">
+                      {p.title}
+                    </Link>
+                    <p className="text-xs text-[color:var(--muted-foreground)]">
+                      {formatINR(p.price)}
+                      {p.listing_kind === "rent" ? "/mo" : ""} · {[p.locality, p.city].filter(Boolean).join(", ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="surface-panel">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, ScrollView, Text, View } from "react-native";
-import { Button, Chip, ErrorText, Field, LeadRow, styles } from "../components/ui";
+import { Button, Chip, ErrorText, LeadRow, SearchBox, styles } from "../components/ui";
 import { PAGE_SIZE, listLeads } from "../lib/data";
 import { LEAD_STATUSES } from "../lib/shared";
 import { useSession } from "../lib/session";
@@ -55,10 +55,9 @@ export function LeadsScreen({ openLead, addLead }: { openLead: (id: string) => v
       <View style={{ padding: 16, paddingBottom: 8, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text style={styles.h1}>Leads</Text>
-          <Button title="+ Add lead" onPress={addLead} />
+          <Button title="Add lead" icon="person-add-outline" onPress={addLead} />
         </View>
-        <Field
-          label="Search"
+        <SearchBox
           placeholder="Name, phone or email"
           value={search}
           onChangeText={setSearch}

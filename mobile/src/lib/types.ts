@@ -45,3 +45,24 @@ export type Interaction = {
 };
 
 export type Membership = { orgId: string; orgName: string; role: string };
+
+export type Property = {
+  id: string;
+  title: string;
+  property_type: string;
+  listing_kind: "sale" | "rent";
+  city: string;
+  locality: string | null;
+  price: number;
+  status: string;
+  bedrooms: number | null;
+  area_sqft: number | null;
+  furnishing: string | null;
+  possession: string | null;
+  description: string | null;
+  is_public: boolean;
+};
+
+export type DashboardStats = { openLeads: number; newThisWeek: number; wonThisMonth: number; activeListings: number };
+
+export type OrgProfile = { name: string; slug: string | null; city: string | null };

@@ -1,10 +1,27 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { slugFromHost } from "@/lib/site";
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
-// Refreshes the Supabase session cookie on every request and keeps signed-out users out of /dashboard.
+// Paths that work the same on every host, including agent subdomains (ravi.brix4.com/dashboard).
+const APP_PATHS = ["/dashboard", "/login", "/register", "/auth"];
+
+/**
+ * 1. Agent subdomains: ravi.brix4.com/ is served by /b/ravi (the agent's public site).
+ * 2. Refreshes the Supabase session cookie and keeps signed-out users out of /dashboard.
+ */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const isAppPath = APP_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+  const slug = slugFromHost(request.headers.get("host"));
+  if (slug && !isAppPath) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname === "/" ? `/b/${slug}` : `/b/${slug}${pathname}`;
+    return NextResponse.rewrite(url);
+  }
+  if (!isAppPath) return NextResponse.next();
+
   const isDashboard = pathname.startsWith("/dashboard");
   const isAuthPage = pathname === "/login" || pathname === "/register";
 
@@ -51,5 +68,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login", "/register", "/auth/:path*"]
+  // Everything except Next's own files and static assets.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|txt|xml)$).*)"]
 };

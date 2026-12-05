@@ -34,6 +34,45 @@ jobs:
       - name: Production build
         run: npm run build
 
+  e2e:
+    name: Web – browser tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Repository secrets (same values as .env.local). Without them this job is skipped with a notice.
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check Supabase secrets
+        id: cfg
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ]; then
+            echo "::notice::Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY repository secrets to run browser tests."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cfg.outputs.run == 'true'
+        run: npm ci
+      - if: steps.cfg.outputs.run == 'true'
+        run: npm run build
+      - if: steps.cfg.outputs.run == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Public pages on desktop and phone
+        if: steps.cfg.outputs.run == 'true'
+        run: npx playwright test e2e/public.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+
   mobile:
     name: Android app – types, tests, bundle
     runs-on: ubuntu-latest

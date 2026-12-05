@@ -103,3 +103,15 @@ test("IST day boundaries and datetime-local round trip", () => {
   const at = followUpPreset(1, new Date("2026-11-29T17:00:00Z")); // 10:30 pm IST
   assert.equal(at.toISOString(), "2026-11-30T13:30:00.000Z"); // 7 pm IST next day
 });
+
+test("parseIndianAmount reads lakh, crore and thousands", async () => {
+  const { parseIndianAmount } = await import("@/lib/format");
+  assert.equal(parseIndianAmount("85 L"), 8500000);
+  assert.equal(parseIndianAmount("85 lakh"), 8500000);
+  assert.equal(parseIndianAmount("1.2 Cr"), 12000000);
+  assert.equal(parseIndianAmount("₹45,000"), 45000);
+  assert.equal(parseIndianAmount("45k"), 45000);
+  assert.equal(parseIndianAmount("Rs. 2.35 crore"), 23500000);
+  assert.equal(parseIndianAmount("abc"), null);
+  assert.equal(parseIndianAmount("0"), null);
+});

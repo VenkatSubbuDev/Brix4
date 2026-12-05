@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, ChartNoAxesColumn, LayoutDashboard, LogOut, Megaphone, Menu, Search, Settings2, Users, X } from "lucide-react";
+import { Building2, ChartNoAxesColumn, Ellipsis, LayoutDashboard, LogOut, Megaphone, Menu, Search, Settings2, Users, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ROLE_LABELS } from "@/lib/leads/constants";
@@ -135,8 +135,37 @@ export function DashboardShell({ user, children }: { user: ShellUser; children: 
           />
         ) : null}
 
-        <main className="min-w-0 w-full px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="min-w-0 w-full px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-6">{children}</main>
       </div>
+
+      {/* Phones: bottom tab bar, like an app. "More" opens the side menu. */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[color:var(--border)] bg-[color:var(--background)] pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {navigation.slice(0, 3).map(({ href, label, icon: Icon }) => {
+          const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`)) || (href !== "/dashboard" && pathname === href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              onClick={() => setIsOpen(false)}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? "text-[color:var(--brand)]" : "text-[color:var(--muted-foreground)]"}`}
+            >
+              <Icon className="h-5 w-5" />
+              {label}
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setIsOpen((v) => !v)}
+          className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isOpen ? "text-[color:var(--brand)]" : "text-[color:var(--muted-foreground)]"}`}
+        >
+          <Ellipsis className="h-5 w-5" />
+          More
+        </button>
+      </nav>
     </div>
   );
 }
