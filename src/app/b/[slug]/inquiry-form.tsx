@@ -11,7 +11,6 @@ export function InquiryForm({ slug, properties }: { slug: string; properties: { 
     return (
       <div className="surface-panel text-center">
         <p className="font-semibold">Thanks! We&apos;ll call you shortly.</p>
-        <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">You can also message us on WhatsApp any time.</p>
       </div>
     );
   }

@@ -212,8 +212,8 @@ ok((await as("anon", "select * from get_agent_site('nobody')")).rows.length === 
 const P3 = "00000000-0000-4000-8000-0000000000f3";
 await as(A, "insert into properties (id, org_id, title, property_type, city, price, status, is_public, created_by) values ($1, $2, 'Site flat', 'apartment', 'Bengaluru', 9500000, 'available', true, $3)", [P3, orgA, A]);
 ok(!(await fails("anon", "select submit_inquiry('ravi', 'Meena Iyer', '98860 11122', 'Is the flat still available?', $1)", [P3])), "anon submits an inquiry");
-const inquiry = await one("select id, source, status, property_id, created_by from leads where org_id = $1 and phone_normalized = '+919886011122'", [orgA]);
-ok(inquiry?.source === "website" && inquiry.status === "new" && inquiry.property_id === P3 && inquiry.created_by === null, "inquiry becomes a new website lead", JSON.stringify(inquiry));
+const inquiry = await one("select id, source, status, property_id, created_by, next_follow_up_at <= now() as due from leads where org_id = $1 and phone_normalized = '+919886011122'", [orgA]);
+ok(inquiry?.source === "website" && inquiry.status === "new" && inquiry.property_id === P3 && inquiry.created_by === null && inquiry.due === true, "inquiry becomes a new website lead, due for a call now", JSON.stringify(inquiry));
 ok(!(await fails("anon", "select submit_inquiry('ravi', 'Meena', '+91 9886011122', 'Calling again')")), "repeat inquiry accepted");
 ok((await one("select count(*)::int as n from leads where org_id = $1 and phone_normalized = '+919886011122'", [orgA])).n === 1, "repeat inquiry does not create a duplicate lead");
 ok((await one("select count(*)::int as n from lead_interactions where lead_id = $1 and kind = 'note'", [inquiry.id])).n === 2, "each inquiry is noted on the lead");
