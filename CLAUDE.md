@@ -22,6 +22,8 @@ This file is the handoff from a review session (29 Nov 2026). Read it before mak
 
 - 5 Dec 2026: git repo at https://github.com/VenkatSubbuDev/Brix4 (branch `main`). CI in `.github/workflows/ci.yml` (web lint/types/tests/RLS/build; mobile types/tests/bundle; APK on main). Android app in `mobile/` (Expo SDK 58): Today, leads list/search, lead page with log call + follow-up + stage, add lead, sign in/up. Not run against a real Supabase project yet. It imports `src/lib/format.ts` and `src/lib/leads/constants.ts` from the web, so keep those import-free. The root `tsconfig.json` and ESLint ignore `mobile/`.
 
+- 5 Dec 2026 (later): Real Supabase project connected (ref ztpbfdbozmlszbjbwdbc); all migrations through `20261205010000_inquiry_follow_up.sql` applied. Built: properties module (`src/lib/properties/`), agent sites via host rewrite in `src/proxy.ts` → `/b/[slug]` (public pages moved into `src/app/(public)/`), `submit_inquiry`/`get_agent_site` RPCs, `message_templates` + saved WhatsApp messages, dashboard counts + phone bottom tabs, Android Home/Listings/call prompt, Playwright in `e2e/` (`npm run e2e:watch`). Plan and competitor notes: `docs/ROADMAP.md`. `src/lib/templates.ts`, `src/lib/properties/constants.ts` and `match.ts` are shared with mobile: keep them import-free.
+
 ## Schema v2 notes
 - Values are lowercase snake_case text with CHECK constraints (not Postgres enums), so adding a value is a one-line migration.
   - `leads.status`: new, contacted, follow_up, visit_scheduled, negotiation, won, lost (lost requires `lost_reason`).

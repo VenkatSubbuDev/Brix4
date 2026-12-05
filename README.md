@@ -13,14 +13,15 @@ in one place, and makes it quick to call or WhatsApp a buyer.
 | --- | --- |
 | `/` | Landing page for brokers |
 | `/login`, `/register`, `/auth/callback` | Email/password and Google sign-in (Supabase Auth, cookie session) |
-| `/dashboard` | **Today**: overdue, due today, new leads not yet called, next 7 days, and today's site visits. Call, WhatsApp and "log call + next follow-up" on every row |
+| `/dashboard` | Welcome with counts (calls due, open leads, active listings, won this month), then **Today**: overdue, due today, new leads not yet called, next 7 days, and today's site visits. Call, WhatsApp and "log call + next follow-up" on every row |
 | `/dashboard/leads` | Lead table with stage tabs, search, source and assignee filters, call / WhatsApp per row |
-| `/dashboard/leads/new`, `/dashboard/leads/[id]` | Add a lead; lead page with stage, timeline, log a call, edit details and requirement |
+| `/dashboard/leads/new`, `/dashboard/leads/[id]` | Add a lead; lead page with stage, timeline, log a call, saved WhatsApp messages, matching listings, edit details and requirement |
 | `/dashboard/leads/import` | CSV import. Skips phone numbers already in Brix4 or repeated in the file |
-| `/dashboard/properties` | Listings table (sample data) |
+| `/dashboard/properties`, `/new`, `/[id]` | Listings: add/edit, sale or rent, private owner details, share on WhatsApp, matching buyers |
+| `<slug>.brix4.com` (`/b/[slug]`) | The agency's public site: listings, Call/WhatsApp, enquiry form that creates a lead. Locally: `http://<slug>.localhost:3000` |
 | `/dashboard/campaigns` | Ad spend and leads per campaign (sample data) |
 | `/dashboard/analytics` | Reports (sample data) |
-| `/dashboard/settings` | Agency, team, reminders, plan |
+| `/dashboard/settings` | Agency profile and site address, saved WhatsApp messages, plan |
 | `/explore`, `/property/[slug]` | Public listing search and property detail pages (sample Bengaluru data) |
 
 ## Stack
@@ -73,7 +74,21 @@ It talks to the same Supabase project. See [mobile/README.md](mobile/README.md).
 | --- | --- |
 | Web | `npm run lint`, `tsc --noEmit`, `npm test`, `npm run test:db`, `npm run build` |
 | Android app | typecheck, unit tests, `expo-doctor`, bundles the app's JavaScript |
+| Browser tests | Playwright public-page tests on desktop and phone (needs `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` repository secrets) |
 | Android APK | Only on `main` or when run by hand: builds an installable APK and attaches it to the run |
+
+## Watch the app being tested (Playwright)
+
+```
+npm run e2e:watch    # opens Chrome and runs every test slowly so you can follow along
+npm run e2e:ui       # Playwright's UI: pick a test, step through it, see each screen
+npm run e2e          # all tests, desktop and phone, no window
+```
+
+Tests live in `e2e/`. `public.spec.ts` needs no account. `broker-flow.spec.ts` signs in, adds a listing and a matching lead, and logs a call;
+it runs only when `E2E_EMAIL` and `E2E_PASSWORD` of a separate test account are in `.env.local`. Local runs use your installed Chrome.
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) for what's built and what's next.
 
 ## Project layout
 
