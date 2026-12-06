@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { BadgeCheck, ChevronLeft } from "lucide-react";
+import { verifyAgency } from "@/lib/admin-actions";
 import { SubscriptionForm } from "@/components/admin/subscription-form";
 import { formatDate, formatINR, formatPhone } from "@/lib/format";
 import { getAgencies, getAgencyMembers, getListings, statusTone, requestTime, timeAgo } from "@/lib/admin";
@@ -37,7 +38,21 @@ export default async function AdminAgencyPage({ params }: { params: Promise<{ id
               </a>
             ) : null}
           </div>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${tone.tone}`}>{tone.label}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <form action={verifyAgency}>
+              <input type="hidden" name="org_id" value={agency.id} />
+              <input type="hidden" name="verified" value={agency.verified ? "no" : "yes"} />
+              <button
+                type="submit"
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${
+                  agency.verified ? "border-emerald-300 text-emerald-700 dark:text-emerald-300" : "border-[color:var(--border)]"
+                }`}
+              >
+                <BadgeCheck className="h-3.5 w-3.5" /> {agency.verified ? "Verified agency (remove)" : "Mark agency verified"}
+              </button>
+            </form>
+            <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${tone.tone}`}>{tone.label}</span>
+          </div>
         </div>
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           {[

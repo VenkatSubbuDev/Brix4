@@ -5,7 +5,7 @@ import { submitKeepingValues } from "@/components/leads/submit";
 import { LocationFields } from "@/components/location-fields";
 import { formatINR } from "@/lib/format";
 import type { PropertyActionState } from "@/lib/properties/actions";
-import { FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PROPERTY_STATUSES } from "@/lib/properties/constants";
+import { AMENITIES, FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PARKING, PROPERTY_STATUSES } from "@/lib/properties/constants";
 import type { Property, PropertyPrivate } from "@/lib/properties/queries";
 
 type Props = {
@@ -145,6 +145,53 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
         </Field>
         <Field label="RERA number">
           <input name="rera_number" defaultValue={p?.rera_number ?? ""} className="input-field" />
+        </Field>
+      </section>
+
+      <section className="surface-panel grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <h2 className="font-semibold">Amenities and extras</h2>
+          <p className="text-xs text-[color:var(--muted-foreground)]">Buyers filter by these on brix4.com, so listings with them show up in more searches.</p>
+        </div>
+        <fieldset className="sm:col-span-2">
+          <legend className="sr-only">Amenities</legend>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+            {AMENITIES.map((a) => (
+              <label key={a.value} className="flex items-center gap-2">
+                <input type="checkbox" name="amenities" value={a.value} defaultChecked={p?.amenities?.includes(a.value)} />
+                {a.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Field label="Parking">
+          <select name="parking" defaultValue={p?.parking ?? ""} className="input-field">
+            <option value="">Not set</option>
+            {PARKING.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Maintenance per month" hint="e.g. 3500">
+          <input name="maintenance_monthly" defaultValue={p?.maintenance_monthly ?? ""} className="input-field" inputMode="decimal" />
+        </Field>
+        <Field label="Security deposit" hint="For rentals, e.g. 2 L or 150000">
+          <input name="deposit" defaultValue={priceInput(p?.deposit ?? undefined)} className="input-field" inputMode="decimal" />
+        </Field>
+        <Field label="Available from">
+          <input name="available_from" type="date" defaultValue={p?.available_from ?? ""} className="input-field" />
+        </Field>
+        <Field label="Pets allowed">
+          <select name="pets_allowed" defaultValue={p?.pets_allowed == null ? "" : p.pets_allowed ? "yes" : "no"} className="input-field">
+            <option value="">Not set</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </Field>
+        <Field label="Video tour link" hint="YouTube or Google Drive link, starting with https://">
+          <input name="video_url" type="url" defaultValue={p?.video_url ?? ""} className="input-field" placeholder="https://youtu.be/…" />
         </Field>
       </section>
 

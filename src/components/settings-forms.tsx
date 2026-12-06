@@ -54,6 +54,11 @@ export function AgencyProfileForm({ org, canEdit }: { org: OrgProfile; canEdit: 
           <span className="text-sm font-medium">RERA agent number</span>
           <input name="rera_agent_number" defaultValue={org.rera_agent_number ?? ""} className="input-field" />
         </label>
+        <label className="block space-y-1.5 sm:col-span-2">
+          <span className="text-sm font-medium">About your agency</span>
+          <textarea name="about" rows={3} maxLength={1000} defaultValue={org.about ?? ""} className="input-field" placeholder="Areas you cover, years in business, what you specialise in." />
+          <span className="block text-xs text-[color:var(--muted-foreground)]">Shown on your profile page on {ROOT_DOMAIN}.</span>
+        </label>
       </fieldset>
       <div className="flex items-center gap-3 sm:col-span-2">
         {canEdit ? (

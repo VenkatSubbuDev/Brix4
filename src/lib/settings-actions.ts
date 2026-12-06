@@ -35,7 +35,8 @@ export async function updateAgencyProfile(_prev: SettingsState, fd: FormData): P
       state: stateByName(str(fd, "state"))?.name ?? stateForCity(str(fd, "city"))?.name ?? null,
       phone: str(fd, "phone") || null,
       whatsapp_number: str(fd, "whatsapp_number") || null,
-      rera_agent_number: str(fd, "rera_agent_number") || null
+      rera_agent_number: str(fd, "rera_agent_number") || null,
+      about: str(fd, "about").slice(0, 1000) || null
     })
     .eq("id", session.org.orgId)
     .select("id");

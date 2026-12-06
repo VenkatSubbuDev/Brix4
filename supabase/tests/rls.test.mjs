@@ -340,5 +340,66 @@ const newKey = (await as(A, "select get_inbound_key($1, true) as k", [orgA])).ro
 ok(newKey !== key && /Unknown lead import address/.test((await fails("anon", "select inbound_lead($1, 'X', '9988700003')", [key])) ?? ""), "new key turns the old address off");
 
 
+console.log("\nPortal phase 1");
+ok(!(await fails(A, "update organizations set state = 'Karnataka', about = 'Whitefield specialists since 2010' where id = $1", [orgA])), "owner saves agency state and about");
+ok(!(await fails(A, "update properties set amenities = '{gym,pool}', video_url = 'https://youtu.be/x', deposit = 100000, pets_allowed = true where id = $1", [P4])), "member saves amenities, video, deposit, pets");
+ok(!!(await fails(A, "update properties set video_url = 'javascript:alert(1)' where id = $1", [P4])), "only https video links");
+await as(A, "update properties set verified_at = now(), reviewed_at = now() where id = $1", [P4]);
+ok((await one("select verified_at from properties where id = $1", [P4])).verified_at === null, "agency cannot verify its own listing");
+ok(!!(await fails(A, "update organizations set verified_at = now() where id = $1", [orgA])), "agency cannot verify itself");
+const byAmenity = (await as("anon", "select title from portal_search(p_amenities => '{gym}', p_pets => true)")).rows;
+ok(byAmenity.length === 1 && byAmenity[0].title === "Public flat", "amenity and pets filters", JSON.stringify(byAmenity));
+ok((await as("anon", "select * from portal_search(p_ids => array[$1]::uuid[])", [P4])).rows.length === 1, "fetch by ids for the shortlist");
+ok((await as("anon", "select * from portal_search(p_since => now() + interval '1 hour')")).rows.length === 0, "new-since filter");
+ok((await as("anon", "select * from portal_search(p_agency => 'ravi')")).rows.length >= 2, "listings of one agency");
+ok((await as("anon", "select * from portal_search(p_verified => true)")).rows.length === 0, "verified filter before verification");
+const similar = (await as("anon", "select portal_similar($1) as id", [P4])).rows.map((r) => r.id);
+ok(similar.length === 0 || !similar.includes(P4), "similar listings exclude the listing itself", JSON.stringify(similar));
+const detail = (await as("anon", "select * from portal_listing($1)", [P4])).rows[0];
+ok(detail?.amenities?.includes("gym") && Number(detail.deposit) === 100000 && detail.agency_verified === false, "listing page has the new details", JSON.stringify(detail).slice(0, 200));
+ok((await as("anon", "select * from portal_localities('Bengaluru')")).rows.some((r) => r.locality === "Whitefield"), "locality stats for city pages");
+ok((await as("anon", "select * from portal_sitemap()")).rows.some((r) => r.kind === "listing" && r.key === P4), "sitemap lists the listing");
+ok((await as("anon", "select * from portal_agency('ravi')")).rows[0]?.about === "Whitefield specialists since 2010", "agency profile");
+
+// Reviews: only people who contacted the agency.
+ok(/Only people who have contacted/.test((await fails("anon", "select submit_agency_review('ravi', 'Stranger', '9000011111', 5)")) ?? ""), "strangers cannot review");
+ok(!(await fails("anon", "select submit_agency_review('ravi', 'Arjun Rao', '97400 55511', 4, 'Quick to show the flat')")), "a buyer who enquired reviews the agency");
+await as("anon", "select submit_agency_review('ravi', 'Arjun Rao', '+919740055511', 5, 'Updated')");
+const reviews = (await as("anon", "select * from agency_public_reviews('ravi')")).rows;
+ok(reviews.length === 1 && reviews[0].rating === 5 && reviews[0].reviewer === "Arjun R." && !("reviewer_phone" in reviews[0]), "one review per phone, name shortened, phone hidden", JSON.stringify(reviews));
+ok(Number((await as("anon", "select * from portal_listing($1)", [P4])).rows[0].agency_reviews) === 1, "listing shows the agency's rating");
+ok(!!(await fails("anon", "insert into agency_reviews (org_id, rating, reviewer_name, reviewer_phone) values ($1, 5, 'x', '9000000000')", [orgA])), "no direct review writes");
+
+// Reports and moderation.
+ok(!(await fails("anon", "select report_listing($1, 'sold_or_rented', 'Sold last week')", [P4])), "visitor reports a listing");
+ok(!!(await fails("anon", "select report_listing($1, 'bogus')", [P4])), "unknown report reason rejected");
+ok((await as("anon", "select * from listing_reports")).rows.length === 0, "reports are private");
+ok(/permission|admin/i.test((await fails(A, "select admin_moderate_listing($1, 'verify')", [P4])) ?? ""), "agency cannot use staff moderation");
+await db.query("insert into platform_admins (user_id) values ($1)", [C]);
+ok((await as(C, "select * from admin_listings(p_queue => 'reported')")).rows.some((r) => r.id === P4 && Number(r.open_reports) === 1), "staff see reported listings");
+ok((await as(C, "select * from admin_listings(p_queue => 'unreviewed')")).rows.some((r) => r.id === P4), "staff review queue");
+ok((await as(C, "select * from admin_reports()")).rows.length === 1, "staff see open reports");
+await as(C, "select admin_moderate_listing($1, 'verify')", [P4]);
+ok((await as("anon", "select * from portal_search(p_verified => true)")).rows.some((r) => r.id === P4 && r.verified), "verified badge shows on the portal");
+await as(C, "select admin_verify_agency($1, true)", [orgA]);
+ok((await as("anon", "select * from portal_agency('ravi')")).rows[0]?.verified === true, "verified agency");
+ok((await as(C, "select * from admin_agencies()")).rows.find((r) => r.id === orgA)?.verified === true, "admin agency list shows verified");
+ok((await as("anon", "select * from portal_search(p_city => 'bengaluru', p_locality => ' whitefield ')")).rows.some((r) => r.id === P4), "locality filter ignores case and spaces");
+await as(A, "insert into properties (id, org_id, title, property_type, city, locality, price, bedrooms, area_sqft, listing_kind, status, is_public, created_by) values ('00000000-0000-4000-8000-0000000000f5', $1, 'Same flat again', 'apartment', 'Bengaluru', 'Whitefield', 23600000, 3, null, 'sale', 'available', true, $2)", [orgA, A]);
+const dups = (await as(C, "select * from admin_duplicates()")).rows.map((r) => r.id);
+ok(dups.includes(P4) && dups.includes("00000000-0000-4000-8000-0000000000f5"), "staff see likely duplicates", JSON.stringify(dups));
+await as(C, "select admin_moderate_listing($1, 'hide')", ["00000000-0000-4000-8000-0000000000f5"]);
+ok((await as("anon", "select * from portal_listing('00000000-0000-4000-8000-0000000000f5')")).rows.length === 0, "hidden listing leaves the portal");
+const rv = (await as(C, "select * from admin_agency_reviews()")).rows[0];
+await as(C, "select admin_hide_review($1, true)", [rv.id]);
+ok((await as("anon", "select * from agency_public_reviews('ravi')")).rows.length === 0, "staff can hide a review");
+await db.query("delete from platform_admins where user_id = $1", [C]);
+
+// Campaigns
+ok(!(await fails(A, "insert into campaigns (org_id, title, source, budget, started_on) values ($1, 'Diwali 99acres', '99acres', 15000, current_date - 30)", [orgA])), "owner adds a campaign");
+ok(!!(await fails(B, "insert into campaigns (org_id, title, source) values ($1, 'x', 'facebook')", [orgA])), "telecaller cannot add campaigns");
+const camp = (await as(A, "select * from campaign_results($1)", [orgA])).rows[0];
+ok(Number(camp?.leads) >= 1, "campaign counts leads from its source", JSON.stringify(camp));
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

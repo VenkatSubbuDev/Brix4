@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MessageCircle } from "lucide-react";
+import { BadgeCheck, MessageCircle } from "lucide-react";
 import { ContactButtons } from "@/components/leads/contact-buttons";
-import { ListingPhotos } from "@/components/properties/listing-photos";
+import { FloorPlan, ListingPhotos } from "@/components/properties/listing-photos";
 import { PropertyForm } from "@/components/properties/property-form";
 import { formatINR, whatsappUrl } from "@/lib/format";
 import { labelFor } from "@/lib/leads/constants";
@@ -45,6 +45,11 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="font-heading text-2xl font-semibold tracking-tight">{p.title}</h1>
+            {p.verified_at ? (
+              <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <BadgeCheck className="h-3.5 w-3.5" /> Verified by Brix4
+              </p>
+            ) : null}
             <p className="text-sm text-[color:var(--muted-foreground)]">
               {price} · {[p.locality, p.city].filter(Boolean).join(", ")} · {propertyLabel("status", p.status)}
             </p>
@@ -72,6 +77,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
             latitude={p.latitude}
             longitude={p.longitude}
           />
+          <FloorPlan orgId={session.org.orgId} propertyId={p.id} url={p.floor_plan_url} />
 
           <section className="surface-panel p-0">
             <h2 className="border-b border-[color:var(--border)] px-4 py-2.5 text-sm font-semibold">

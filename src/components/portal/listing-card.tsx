@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { BadgeCheck, Camera, Home, MapPin } from "lucide-react";
+import { BadgeCheck, Camera, Home, MapPin, ShieldCheck } from "lucide-react";
 import { propertyLabel } from "@/lib/properties/constants";
-import { listingHeadline, listingPrice, type PortalListing } from "@/lib/portal";
+import { listingHeadline, listingPrice, pricePerSqft, type PortalListing } from "@/lib/portal-format";
+import { CompareButton, ShortlistButton } from "./save-buttons";
 
 export function ListingCard({ listing: l, priority = false }: { listing: PortalListing; priority?: boolean }) {
   const place = [l.locality, l.city].filter(Boolean).join(", ");
   const facts = [
     l.area_sqft ? `${l.area_sqft.toLocaleString("en-IN")} sq ft` : null,
+    pricePerSqft(l),
     l.furnishing ? propertyLabel("furnishing", l.furnishing) : null,
     l.possession === "ready" ? "Ready to move" : l.possession === "under_construction" ? "Under construction" : null
   ].filter(Boolean);
@@ -16,20 +18,21 @@ export function ListingCard({ listing: l, priority = false }: { listing: PortalL
       <div className="relative aspect-[4/3] bg-[color:var(--surface-muted)]">
         {l.hero_image_url ? (
           // eslint-disable-next-line @next/next/no-img-element -- Supabase public URLs
-          <img
-            src={l.hero_image_url}
-            alt={l.title}
-            loading={priority ? "eager" : "lazy"}
-            className="h-full w-full object-cover"
-          />
+          <img src={l.hero_image_url} alt={l.title} loading={priority ? "eager" : "lazy"} className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full items-center justify-center text-[color:var(--muted-foreground)]">
             <Home className="h-10 w-10 opacity-40" />
           </div>
         )}
-        <span className="absolute left-2 top-2 rounded-md bg-black/65 px-2 py-0.5 text-xs font-semibold text-white">
-          {l.listing_kind === "rent" ? "For rent" : "For sale"}
+        <span className="absolute left-2 top-2 flex gap-1">
+          <span className="rounded-md bg-black/65 px-2 py-0.5 text-xs font-semibold text-white">{l.listing_kind === "rent" ? "For rent" : "For sale"}</span>
+          {l.verified ? (
+            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">
+              <ShieldCheck className="h-3 w-3" /> Verified
+            </span>
+          ) : null}
         </span>
+        <ShortlistButton id={l.id} className="absolute right-2 top-2" />
         {l.photo_count > 1 ? (
           <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-xs text-white">
             <Camera className="h-3 w-3" /> {l.photo_count}
@@ -50,9 +53,13 @@ export function ListingCard({ listing: l, priority = false }: { listing: PortalL
           </p>
         ) : null}
         {facts.length ? <p className="text-sm text-[color:var(--muted-foreground)]">{facts.join(" · ")}</p> : null}
-        <p className="mt-auto flex items-center gap-1 pt-2 text-xs text-[color:var(--muted-foreground)]">
-          <BadgeCheck className="h-3.5 w-3.5 text-emerald-600" /> {l.agency_name}
-        </p>
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+          <p className="flex min-w-0 items-center gap-1 text-xs text-[color:var(--muted-foreground)]">
+            <BadgeCheck className={`h-3.5 w-3.5 shrink-0 ${l.agency_verified ? "text-emerald-600" : "opacity-50"}`} />
+            <span className="truncate">{l.agency_name}</span>
+          </p>
+          <CompareButton id={l.id} />
+        </div>
       </div>
     </li>
   );

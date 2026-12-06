@@ -9,7 +9,7 @@ export const MAX_PHOTOS = 15;
 const MAX_EDGE = 1600;
 
 /** Shrinks a photo to at most 1600 px on the long edge as JPEG, so uploads stay small on Indian mobile data. */
-async function shrink(file: File): Promise<Blob> {
+export async function shrink(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -164,6 +164,82 @@ export function ListingPhotos({
         <p className="flex items-center gap-1.5 text-xs text-[color:var(--muted-foreground)]">
           <MapPin className="h-3.5 w-3.5" /> Pin the location from the Brix4 app when you&apos;re at the property.
         </p>
+      )}
+      {error ? <p className="text-sm text-rose-600 dark:text-rose-300">{error}</p> : null}
+    </section>
+  );
+}
+
+/** One floor plan image per listing, shown on brix4.com. */
+export function FloorPlan({ orgId, propertyId, url }: { orgId: string; propertyId: string; url: string | null }) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function set(next: string | null) {
+    const { error: saveError } = await createClient().from("properties").update({ floor_plan_url: next }).eq("id", propertyId);
+    if (saveError) throw saveError;
+    const old = url && storagePath(url);
+    if (old) await createClient().storage.from("property-media").remove([old]);
+    router.refresh();
+  }
+
+  async function upload(file: File | undefined) {
+    if (!file?.type.startsWith("image/")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const path = `${orgId}/${propertyId}/floor-plan-${Date.now()}.jpg`;
+      const { error: upError } = await supabase.storage.from("property-media").upload(path, await shrink(file), { contentType: "image/jpeg" });
+      if (upError) throw upError;
+      await set(supabase.storage.from("property-media").getPublicUrl(path).data.publicUrl);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  return (
+    <section className="surface-panel space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Floor plan</h2>
+        <div className="flex gap-1.5">
+          {url ? (
+            <button
+              type="button"
+              className="btn-secondary px-2.5 py-1 text-xs"
+              disabled={busy}
+              onClick={async () => {
+                if (!window.confirm("Remove the floor plan?")) return;
+                setBusy(true);
+                try {
+                  await set(null);
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Remove
+            </button>
+          ) : null}
+          <button type="button" className="btn-secondary px-2.5 py-1 text-xs" disabled={busy} onClick={() => input.current?.click()}>
+            <ImagePlus className="h-3.5 w-3.5" />
+            {busy ? "Saving..." : url ? "Replace" : "Add floor plan"}
+          </button>
+        </div>
+        <input ref={input} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+      </div>
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
+        <img src={url} alt="Floor plan" className="w-full rounded-lg border border-[color:var(--border)] bg-white object-contain" loading="lazy" />
+      ) : (
+        <p className="text-sm text-[color:var(--muted-foreground)]">A photo of the floor plan helps buyers shortlist faster.</p>
       )}
       {error ? <p className="text-sm text-rose-600 dark:text-rose-300">{error}</p> : null}
     </section>
