@@ -169,7 +169,7 @@ export async function createLead(
 // ---------------------------------------------------------------------------
 
 const PROPERTY_COLUMNS =
-  "id, title, property_type, listing_kind, city, locality, price, status, bedrooms, area_sqft, furnishing, possession, description, is_public";
+  "id, title, property_type, listing_kind, city, locality, price, status, bedrooms, area_sqft, furnishing, possession, description, is_public, media_urls, latitude, longitude";
 const ACTIVE_PROPERTY_STATUSES = ["available", "token_received", "under_negotiation"];
 
 export async function getDashboardStats(orgId: string, onlyUserId?: string): Promise<DashboardStats> {
@@ -250,6 +250,11 @@ export async function getMatchingProperties(orgId: string, r: MatchableRequireme
 export async function getTemplates(orgId: string): Promise<MessageTemplate[]> {
   const { data } = await supabase.from("message_templates").select("id, name, body").eq("org_id", orgId).order("created_at");
   return data?.length ? (data as MessageTemplate[]) : DEFAULT_TEMPLATES;
+}
+
+/** Marks the user active for the admin panel (platform only; the phone app sends no location). */
+export async function recordActivity(platform: "android" | "ios" | "web") {
+  await supabase.rpc("record_activity", { p_platform: platform });
 }
 
 /** Public site of an agency: https://<slug>.brix4.com (EXPO_PUBLIC_ROOT_DOMAIN overrides the domain). */

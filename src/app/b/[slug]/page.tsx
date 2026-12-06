@@ -4,6 +4,7 @@ import { BadgeCheck, MapPin, MessageCircle, Phone } from "lucide-react";
 import { formatINR, phoneDigits, whatsappUrl } from "@/lib/format";
 import { propertyLabel } from "@/lib/properties/constants";
 import { createClient } from "@/lib/supabase/server";
+import { Analytics, CookieSettingsButton } from "@/components/analytics";
 import { InquiryForm } from "./inquiry-form";
 
 // An agent's public site: ravi.brix4.com (rewritten here by src/proxy.ts) or brix4.com/b/ravi.
@@ -32,6 +33,9 @@ type Listing = {
   furnishing: string | null;
   possession: string | null;
   description: string | null;
+  media_urls: string[] | null;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 async function loadSite(slug: string) {
@@ -41,7 +45,7 @@ async function loadSite(slug: string) {
   if (!site) return null;
   const { data: listings } = await supabase
     .from("properties")
-    .select("id, title, property_type, listing_kind, city, locality, price, bedrooms, area_sqft, furnishing, possession, description")
+    .select("id, title, property_type, listing_kind, city, locality, price, bedrooms, area_sqft, furnishing, possession, description, media_urls, latitude, longitude")
     .eq("org_id", site.org_id)
     .eq("is_public", true)
     .eq("status", "available")
@@ -119,7 +123,21 @@ export default async function AgentSitePage({ params }: { params: Promise<{ slug
               const price = `${formatINR(p.price)}${p.listing_kind === "rent" ? "/month" : ""}`;
               const wa = contact ? waFor(`Hi, I'm interested in "${p.title}" (${price}). Is it available?`) : null;
               return (
-                <li key={p.id} className="surface-panel flex flex-col gap-2 p-4">
+                <li key={p.id} className="surface-panel flex flex-col gap-2 overflow-hidden p-4">
+                  {p.media_urls?.length ? (
+                    <div className="-mx-4 -mt-4 mb-1 flex snap-x snap-mandatory overflow-x-auto" aria-label={`${p.media_urls.length} photos`}>
+                      {p.media_urls.map((url, i) => (
+                        // eslint-disable-next-line @next/next/no-img-element -- Supabase public URLs
+                        <img
+                          key={url}
+                          src={url}
+                          alt={`${p.title}, photo ${i + 1} of ${p.media_urls!.length}`}
+                          loading={i === 0 ? "eager" : "lazy"}
+                          className="aspect-[4/3] w-full shrink-0 snap-center object-cover"
+                        />
+                      ))}
+                    </div>
+                  ) : null}
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="font-semibold leading-snug">{p.title}</h3>
                     <span className="rounded-md bg-[color:var(--surface-muted)] px-2 py-0.5 text-xs font-medium">
@@ -135,6 +153,21 @@ export default async function AgentSitePage({ params }: { params: Promise<{ slug
                     {p.possession === "ready" ? " · Ready to move" : p.possession === "under_construction" ? " · Under construction" : ""}
                   </p>
                   {p.description ? <p className="line-clamp-3 text-sm">{p.description}</p> : null}
+                  {p.latitude != null && p.longitude != null ? (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm text-[color:var(--brand)]"
+                    >
+                      <MapPin className="h-3.5 w-3.5" /> See on map
+                      {p.media_urls && p.media_urls.length > 1 ? (
+                        <span className="ml-2 text-xs text-[color:var(--muted-foreground)]">Swipe for {p.media_urls.length} photos</span>
+                      ) : null}
+                    </a>
+                  ) : p.media_urls && p.media_urls.length > 1 ? (
+                    <p className="text-xs text-[color:var(--muted-foreground)]">Swipe for {p.media_urls.length} photos</p>
+                  ) : null}
                   {wa ? (
                     <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-secondary mt-auto justify-center text-sm">
                       <MessageCircle className="h-4 w-4 text-emerald-600" /> Ask on WhatsApp
@@ -152,8 +185,13 @@ export default async function AgentSitePage({ params }: { params: Promise<{ slug
       </main>
 
       <footer className="border-t border-[color:var(--border)] py-6 text-center text-xs text-[color:var(--muted-foreground)]">
-        {site.name} · Site by Brix4
+        {site.name} · Site by Brix4 ·{" "}
+        <a href="https://brix4.com/privacy" className="hover:text-[color:var(--foreground)]">
+          Privacy
+        </a>{" "}
+        <CookieSettingsButton className="ml-1" />
       </footer>
+      <Analytics />
     </div>
   );
 }

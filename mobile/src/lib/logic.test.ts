@@ -1,7 +1,17 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describeRequirement, formatStatusNote, groupFollowUps, searchConditions, validateNewLead } from "./logic";
+import {
+  base64ToBytes,
+  describeRequirement,
+  formatStatusNote,
+  groupFollowUps,
+  mapsUrl,
+  pickContactPhone,
+  searchConditions,
+  storagePathFromPublicUrl,
+  validateNewLead
+} from "./logic";
 import type { LeadListItem, Requirement } from "./types";
 
 const lead = (id: string, next: string | null): LeadListItem => ({
@@ -91,4 +101,29 @@ test("validateNewLead", () => {
     budget_max: 150000,
     localities: ["HSR Layout", "Koramangala"]
   });
+});
+
+test("base64ToBytes decodes like Buffer", () => {
+  for (const text of ["", "a", "ab", "abc", "Brix4 photo ✓", "\u0000ÿ binary"]) {
+    const b64 = Buffer.from(text, "utf8").toString("base64");
+    assert.deepEqual(Buffer.from(base64ToBytes(b64)), Buffer.from(text, "utf8"));
+  }
+  assert.deepEqual([...base64ToBytes("/9j/4A==\n")], [0xff, 0xd8, 0xff, 0xe0]);
+});
+
+test("storagePathFromPublicUrl", () => {
+  const url = "https://x.supabase.co/storage/v1/object/public/property-media/org-1/prop-2/a%20b.jpg?t=1";
+  assert.equal(storagePathFromPublicUrl(url), "org-1/prop-2/a b.jpg");
+  assert.equal(storagePathFromPublicUrl("https://example.com/photo.jpg"), null);
+});
+
+test("mapsUrl", () => {
+  assert.equal(mapsUrl(12.9715987, 77.5945627), "https://www.google.com/maps/search/?api=1&query=12.971599,77.594563");
+});
+
+test("pickContactPhone prefers an Indian mobile", () => {
+  assert.equal(pickContactPhone([{ number: "080 2222 3333", label: "work" }, { number: "+91 98450 12345", label: "other" }]), "+91 98450 12345");
+  assert.equal(pickContactPhone([{ number: "+44 7700 900123", label: "home" }, { number: "+1 415 555 0100", label: "mobile" }]), "+1 415 555 0100");
+  assert.equal(pickContactPhone([{ number: " ", label: "mobile" }, { number: "080 2222 3333", label: "work" }]), "080 2222 3333");
+  assert.equal(pickContactPhone([]), null);
 });

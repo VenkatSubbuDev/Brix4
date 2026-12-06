@@ -17,11 +17,13 @@ in one place, and makes it quick to call or WhatsApp a buyer.
 | `/dashboard/leads` | Lead table with stage tabs, search, source and assignee filters, call / WhatsApp per row |
 | `/dashboard/leads/new`, `/dashboard/leads/[id]` | Add a lead; lead page with stage, timeline, log a call, saved WhatsApp messages, matching listings, edit details and requirement |
 | `/dashboard/leads/import` | CSV import. Skips phone numbers already in Brix4 or repeated in the file |
-| `/dashboard/properties`, `/new`, `/[id]` | Listings: add/edit, sale or rent, private owner details, share on WhatsApp, matching buyers |
+| `/dashboard/properties`, `/new`, `/[id]` | Listings: add/edit, sale or rent, private owner details, photos (cover first), map pin, share on WhatsApp, matching buyers |
 | `<slug>.brix4.com` (`/b/[slug]`) | The agency's public site: listings, Call/WhatsApp, enquiry form that creates a lead. Locally: `http://<slug>.localhost:3000` |
 | `/dashboard/campaigns` | Ad spend and leads per campaign (sample data) |
 | `/dashboard/analytics` | Reports (sample data) |
 | `/dashboard/settings` | Agency profile and site address, saved WhatsApp messages, plan |
+| `/dashboard/admin` | Brix4 staff only (`platform_admins`): every agency with plan, status and paid-until; users with last active and approximate city; all listings by category. 404 for everyone else |
+| `/privacy`, `/terms` | Privacy policy and terms (needed for Google sign-in publishing and the Play Store listing) |
 | `/explore`, `/property/[slug]` | Public listing search and property detail pages (sample Bengaluru data) |
 
 ## Stack

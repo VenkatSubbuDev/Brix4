@@ -16,6 +16,7 @@ export type Session = {
   memberships: Membership[];
   org: Membership;
   canSeeAllLeads: boolean; // owner or manager
+  isPlatformAdmin: boolean; // Brix4 staff (public.platform_admins)
 };
 
 /**
@@ -29,13 +30,15 @@ export const getSession = cache(async (): Promise<Session> => {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: memberRows, error }, { data: profile }] = await Promise.all([
+  const [{ data: memberRows, error }, { data: profile }, { data: isAdmin }] = await Promise.all([
     supabase
       .from("organization_members")
       .select("org_id, role, created_at, organizations(name)")
       .eq("user_id", user.id)
       .order("created_at"),
-    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle()
+    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
+    // Errors (e.g. migration not applied yet) leave data null, which reads as "not an admin".
+    supabase.rpc("is_platform_admin")
   ]);
   if (error) throw error;
 
@@ -58,6 +61,7 @@ export const getSession = cache(async (): Promise<Session> => {
     fullName: profile?.full_name ?? null,
     memberships,
     org,
-    canSeeAllLeads: org.role === "owner" || org.role === "manager"
+    canSeeAllLeads: org.role === "owner" || org.role === "manager",
+    isPlatformAdmin: isAdmin === true
   };
 });

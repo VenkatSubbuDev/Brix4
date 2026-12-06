@@ -61,6 +61,9 @@ export type Property = {
   possession: string | null;
   description: string | null;
   is_public: boolean;
+  media_urls: string[] | null;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type DashboardStats = { openLeads: number; newThisWeek: number; wonThisMonth: number; activeListings: number };
