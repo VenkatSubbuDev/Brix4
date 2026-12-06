@@ -107,6 +107,7 @@ export async function getMatchingProperties(orgId: string, requirement: Matchabl
     .eq("org_id", orgId)
     .eq("status", "available")
     .eq("listing_kind", requirement.intent === "buy" ? "sale" : "rent")
+    .order("created_at", { ascending: false }) // newest first: the lead page shows only the top 8
     .limit(500);
   return ((data ?? []) as Property[]).filter((p) => matchesRequirement(p, requirement));
 }
