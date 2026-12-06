@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
+import { SavedLink } from "@/components/portal/save-buttons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { appUrl, portalUrl } from "@/lib/site";
 
@@ -70,7 +71,8 @@ export function SiteHeader({ onAgentHost }: { onAgentHost: boolean }) {
               </Link>
             </nav>
             <div className="flex items-center gap-3">
-              <a href={app("/")} className="hidden text-sm font-medium sm:inline-flex">
+              <SavedLink />
+              <a href={app("/")} className="hidden text-sm font-medium lg:inline-flex">
                 For agents
               </a>
               <a href={app("/register")} className="btn-primary">

@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import { citySuggestions } from "@/lib/india-locations";
-import { BHK_OPTIONS, BUDGETS, type PortalFilters } from "@/lib/portal";
+import { BHK_OPTIONS, BUDGETS, type PortalFilters } from "@/lib/portal-format";
 
 /**
  * The portal search box. A plain GET form to /explore, so it works before any JavaScript loads

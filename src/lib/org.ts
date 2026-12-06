@@ -11,6 +11,7 @@ export type OrgProfile = {
   phone: string | null;
   whatsapp_number: string | null;
   rera_agent_number: string | null;
+  about: string | null;
   plan: string;
 };
 
@@ -19,7 +20,7 @@ export const getOrgProfile = cache(async (orgId: string): Promise<OrgProfile | n
   const supabase = await createClient();
   const { data } = await supabase
     .from("organizations")
-    .select("id, name, slug, city, state, phone, whatsapp_number, rera_agent_number, plan")
+    .select("id, name, slug, city, state, phone, whatsapp_number, rera_agent_number, about, plan")
     .eq("id", orgId)
     .maybeSingle();
   return (data as OrgProfile | null) ?? null;

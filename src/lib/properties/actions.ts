@@ -6,7 +6,7 @@ import { parseIndianAmount } from "@/lib/format";
 import { canonicalCity, stateByName, stateForCity } from "@/lib/india-locations";
 import { getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, isPropertyStatus } from "./constants";
+import { AMENITIES, FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PARKING, isPropertyStatus } from "./constants";
 
 export type PropertyActionState = { ok?: boolean; error?: string; message?: string };
 
@@ -36,6 +36,10 @@ function fieldsFromForm(fd: FormData) {
   const commission = Number.parseFloat(str(fd, "commission_pct"));
   const possession = str(fd, "possession");
   const market = str(fd, "market");
+  const video = str(fd, "video_url");
+  if (video && !/^https:\/\/\S+$/.test(video)) return { error: "The video link must start with https:// (YouTube or Google Drive)." };
+  const pets = str(fd, "pets_allowed");
+  const available = str(fd, "available_from");
 
   return {
     fields: {
@@ -60,6 +64,13 @@ function fieldsFromForm(fd: FormData) {
       furnishing: oneOf(FURNISHING, str(fd, "furnishing")),
       possession: possession === "ready" || possession === "under_construction" ? possession : null,
       rera_number: optional(fd, "rera_number"),
+      amenities: fd.getAll("amenities").filter((a): a is string => typeof a === "string" && AMENITIES.some((x) => x.value === a)),
+      video_url: video ? video.slice(0, 500) : null,
+      maintenance_monthly: parseIndianAmount(str(fd, "maintenance_monthly")),
+      deposit: parseIndianAmount(str(fd, "deposit")),
+      available_from: /^\d{4}-\d{2}-\d{2}$/.test(available) ? available : null,
+      parking: oneOf(PARKING, str(fd, "parking")),
+      pets_allowed: pets === "yes" ? true : pets === "no" ? false : null,
       is_public: fd.get("is_public") === "on"
     },
     owner: {

@@ -46,6 +46,7 @@ export type AdminAgency = {
   leads_30d: number;
   listings: number;
   last_active: string | null;
+  verified: boolean;
 };
 
 export type AdminUser = {
@@ -79,6 +80,33 @@ export type AdminListing = {
   created_at: string;
   org_id: string;
   agency: string;
+  verified: boolean;
+  reviewed: boolean;
+  open_reports: number;
+};
+
+export type AdminReport = {
+  id: string;
+  property_id: string;
+  title: string;
+  agency: string;
+  reason: string;
+  details: string | null;
+  reporter_phone: string | null;
+  created_at: string;
+};
+
+export type AdminDuplicate = { group_key: string; id: string; title: string; agency: string; price: number; created_at: string };
+
+export type AdminReview = {
+  id: string;
+  agency: string;
+  rating: number;
+  reviewer_name: string;
+  reviewer_phone: string;
+  comment: string | null;
+  hidden: boolean;
+  created_at: string;
 };
 
 export type AdminMember = {
@@ -111,7 +139,14 @@ export const getAgencies = () => rpc<AdminAgency[]>("admin_agencies");
 export const getUsers = () => rpc<AdminUser[]>("admin_users");
 export const getAgencyMembers = (orgId: string) => rpc<AdminMember[]>("admin_agency_members", { p_org: orgId });
 
-export type ListingFilters = { type?: string; kind?: string; status?: string; city?: string; org?: string };
+export const LISTING_QUEUES = [
+  { value: "", label: "All" },
+  { value: "unreviewed", label: "To review" },
+  { value: "reported", label: "Reported" },
+  { value: "verified", label: "Verified" }
+] as const;
+
+export type ListingFilters = { type?: string; kind?: string; status?: string; city?: string; org?: string; queue?: string };
 
 export const getListings = (f: ListingFilters, limit = 200) =>
   rpc<AdminListing[]>("admin_listings", {
@@ -120,8 +155,13 @@ export const getListings = (f: ListingFilters, limit = 200) =>
     p_status: f.status || null,
     p_city: f.city?.trim() || null,
     p_org: f.org || null,
-    p_limit: limit
+    p_limit: limit,
+    p_queue: LISTING_QUEUES.some((q) => q.value && q.value === f.queue) ? f.queue : null
   });
+
+export const getReports = () => rpc<AdminReport[]>("admin_reports");
+export const getDuplicates = () => rpc<AdminDuplicate[]>("admin_duplicates");
+export const getAgencyReviews = () => rpc<AdminReview[]>("admin_agency_reviews");
 
 export function statusTone(status: string) {
   return SUBSCRIPTION_STATUSES.find((s) => s.value === status) ?? { value: status, label: status, tone: "" };

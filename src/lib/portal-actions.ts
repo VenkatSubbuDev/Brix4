@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import type { InquiryState } from "@/lib/inquiry-actions";
+import { REPORT_REASONS } from "@/lib/portal-format";
 
 /** Contact form on a portal listing. The listing's agency gets the lead (database function submit_portal_inquiry). */
 export async function submitPortalInquiry(propertyId: string, _prev: InquiryState, fd: FormData): Promise<InquiryState> {
@@ -30,4 +31,63 @@ export async function submitPortalInquiry(propertyId: string, _prev: InquiryStat
     return { error: "Couldn't send. Please call or WhatsApp the agent instead." };
   }
   return { ok: true };
+}
+
+export type ReportState = { ok?: boolean; error?: string };
+const REASONS: string[] = REPORT_REASONS.map((r) => r.value);
+
+/** "Report this listing" on the portal. Brix4 staff see it in the admin review queue. */
+export async function reportListing(propertyId: string, _prev: ReportState, fd: FormData): Promise<ReportState> {
+  const reason = String(fd.get("reason") ?? "");
+  if (!REASONS.includes(reason)) return { error: "Pick what's wrong." };
+  if (fd.get("company")) return { ok: true };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("report_listing", {
+    p_property: propertyId,
+    p_reason: reason,
+    p_details: String(fd.get("details") ?? "").slice(0, 1000) || null,
+    p_phone: String(fd.get("phone") ?? "").slice(0, 20) || null
+  });
+  return error ? { error: "Couldn't send the report. Please try again." } : { ok: true };
+}
+
+export type ReviewState = { ok?: boolean; error?: string };
+
+/** A rating for an agency, from someone who has enquired with it. */
+export async function submitReview(slug: string, _prev: ReviewState, fd: FormData): Promise<ReviewState> {
+  const name = String(fd.get("name") ?? "").trim();
+  const phone = String(fd.get("phone") ?? "").trim();
+  const rating = Number(fd.get("rating"));
+  if (fd.get("company")) return { ok: true };
+  if (!name) return { error: "Please enter your name." };
+  if (!(rating >= 1 && rating <= 5)) return { error: "Pick a rating." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_agency_review", {
+    p_slug: slug,
+    p_name: name,
+    p_phone: phone,
+    p_rating: rating,
+    p_comment: String(fd.get("comment") ?? "").slice(0, 1000) || null
+  });
+  if (error) {
+    if (error.message.includes("Only people")) return { error: "Use the mobile number you gave this agent when you enquired." };
+    if (error.message.includes("phone")) return { error: "Please enter a valid mobile number." };
+    return { error: "Couldn't save your review. Please try again." };
+  }
+  return { ok: true };
+}
+
+/** Listing cards for ids kept in the visitor's browser (shortlist, compare, recently viewed). */
+export async function fetchPortalListings(ids: string[]) {
+  const { listingsByIds } = await import("@/lib/portal");
+  return listingsByIds(Array.isArray(ids) ? ids.map(String) : []);
+}
+
+/** How many listings match a saved search and were added after `since`. */
+export async function countNewMatches(query: string, since: string) {
+  const { parseFilters, searchListings } = await import("@/lib/portal");
+  if (typeof query !== "string" || query.length > 1000 || Number.isNaN(Date.parse(since))) return 0;
+  const params = Object.fromEntries(new URLSearchParams(query.replace(/^\?/, "")));
+  const { total } = await searchListings({ ...parseFilters(params), page: 1 }, { since: new Date(since).toISOString(), limit: 1 });
+  return total;
 }

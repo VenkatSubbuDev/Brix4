@@ -38,3 +38,29 @@ export async function updateSubscription(_prev: AdminState, fd: FormData): Promi
   revalidatePath("/dashboard/admin", "layout");
   return { ok: true };
 }
+
+async function adminRpc(fn: string, args: Record<string, unknown>) {
+  const session = await getSession();
+  if (!session.isPlatformAdmin) throw new Error("Only Brix4 admins can do this.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/admin", "layout");
+}
+
+const MODERATE_ACTIONS = ["approve", "verify", "unverify", "hide"] as const;
+
+/** approve (reviewed), verify (badge), unverify, hide (off the portal). */
+export async function moderateListing(fd: FormData) {
+  const action = str(fd, "action");
+  if (!MODERATE_ACTIONS.includes(action as (typeof MODERATE_ACTIONS)[number])) throw new Error("Unknown action");
+  await adminRpc("admin_moderate_listing", { p_id: str(fd, "id"), p_action: action });
+}
+
+export async function verifyAgency(fd: FormData) {
+  await adminRpc("admin_verify_agency", { p_org: str(fd, "org_id"), p_verified: str(fd, "verified") === "yes" });
+}
+
+export async function hideReview(fd: FormData) {
+  await adminRpc("admin_hide_review", { p_id: str(fd, "id"), p_hidden: str(fd, "hidden") === "yes" });
+}

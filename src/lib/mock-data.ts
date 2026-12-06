@@ -85,31 +85,6 @@ export const followUps: FollowUp[] = [
     source: "Housing.com"
   }
 ];
-
-export const campaignRows = [
-  {
-    title: "Whitefield 3 BHK resale",
-    platform: "Facebook / Instagram",
-    budget: "₹15,000",
-    leads: 42,
-    status: "Running"
-  },
-  {
-    title: "Sarjapur plots, weekend visits",
-    platform: "Google Search",
-    budget: "₹8,000",
-    leads: 17,
-    status: "Running"
-  },
-  {
-    title: "Devanahalli villas",
-    platform: "Facebook / Instagram",
-    budget: "₹20,000",
-    leads: 9,
-    status: "Paused"
-  }
-];
-
 export const propertyRows = [
   {
     title: "Prestige Lakeside, Tower B, 1404",
