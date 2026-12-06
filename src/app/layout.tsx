@@ -12,10 +12,21 @@ const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"]
 });
 
+const description =
+  "Keep every buyer, owner and listing in one place. Brix4 tells you who to call today and lets you share listings on WhatsApp in one tap.";
+
+// Icons and the share image come from app/icon.png, apple-icon.png, favicon.ico and opengraph-image.png.
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN?.startsWith("localhost")
+      ? `http://${process.env.NEXT_PUBLIC_ROOT_DOMAIN}`
+      : `https://${process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "brix4.com"}`
+  ),
   title: "Brix4 — CRM for property brokers",
-  description:
-    "Keep every buyer, owner and listing in one place. Brix4 tells you who to call today and lets you share listings on WhatsApp in one tap."
+  description,
+  applicationName: "Brix4",
+  openGraph: { type: "website", siteName: "Brix4", title: "Brix4 — CRM for real estate brokers", description, locale: "en_IN" },
+  twitter: { card: "summary_large_image" }
 };
 
 const themeBootScript = `

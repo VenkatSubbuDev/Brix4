@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-mark";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -13,9 +14,7 @@ export function SiteHeader() {
     <header className="border-b border-[color:var(--border)] bg-[color:var(--background)]">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[color:var(--brand)] text-xs font-bold text-white">
-            B4
-          </span>
+          <BrandMark />
           <span className="font-heading text-lg font-semibold">Brix4</span>
         </Link>
 

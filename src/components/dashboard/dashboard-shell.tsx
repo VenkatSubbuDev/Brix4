@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-mark";
 import { usePathname } from "next/navigation";
 import { Building2, ChartNoAxesColumn, Ellipsis, LayoutDashboard, LogOut, Megaphone, Menu, Search, Settings2, ShieldCheck, Users, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -47,9 +48,7 @@ export function DashboardShell({ user, children }: { user: ShellUser; children: 
               {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <Link href="/dashboard" className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[color:var(--brand)] text-xs font-bold text-white">
-                B4
-              </span>
+              <BrandMark />
               <span className="font-heading text-lg font-semibold text-[color:var(--foreground)]">Brix4</span>
             </Link>
           </div>

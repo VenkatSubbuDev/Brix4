@@ -1,12 +1,16 @@
 import Link from "next/link";
 import {
+  BadgeCheck,
   BellRing,
   CalendarCheck,
   Globe,
+  Handshake,
   Inbox,
   ListOrdered,
   MessageCircle,
-  Phone
+  Phone,
+  ShieldCheck,
+  TrendingUp
 } from "lucide-react";
 import { CookieSettingsButton } from "@/components/analytics";
 import { followUps } from "@/lib/mock-data";
@@ -50,6 +54,34 @@ const features = [
   }
 ];
 
+// The four pillars from the Brix4 logo, each tied to something the product actually does.
+const pillars = [
+  {
+    title: "Trust",
+    description: "Your leads belong to your agency. Only your team sees them, and owner numbers and commission stay private.",
+    icon: ShieldCheck,
+    color: "#1d5fe0"
+  },
+  {
+    title: "Assurance",
+    description: "Every lead has a next step. Follow-ups, site visits and reminders, so no enquiry goes cold.",
+    icon: BadgeCheck,
+    color: "#0e9a83"
+  },
+  {
+    title: "Growth",
+    description: "Your own listings site, one-tap WhatsApp sharing and reports on which lead sources actually close.",
+    icon: TrendingUp,
+    color: "#ea7a0c"
+  },
+  {
+    title: "Partnership",
+    description: "Free while we pilot. Tell us what's missing and we build it with you. We grow when you grow.",
+    icon: Handshake,
+    color: "#6d3fd8"
+  }
+];
+
 const dueLabel = { overdue: "Overdue", today: "Today", upcoming: "Upcoming" } as const;
 
 export default function HomePage() {
@@ -59,7 +91,8 @@ export default function HomePage() {
     <main>
       <section className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_0.95fr] lg:items-center lg:px-8 lg:py-20">
         <div>
-          <h1 className="max-w-xl text-balance font-heading text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--brand)]">Four pillars. Endless growth.</p>
+          <h1 className="mt-3 max-w-xl text-balance font-heading text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
             The CRM for property brokers who run their business on WhatsApp.
           </h1>
           <p className="mt-5 max-w-lg text-pretty text-base leading-7 text-[color:var(--muted-foreground)] sm:text-lg">
@@ -111,6 +144,25 @@ export default function HomePage() {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      <section id="pillars" className="border-t border-[color:var(--border)]">
+        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
+          {pillars.map(({ title, description, icon: Icon, color }) => (
+            <div key={title} className="text-center sm:text-left">
+              <span
+                className="inline-flex h-12 w-12 items-center justify-center rounded-full text-white shadow-sm"
+                style={{ backgroundColor: color }}
+              >
+                <Icon className="h-6 w-6" />
+              </span>
+              <h3 className="mt-3 font-heading text-lg font-semibold uppercase tracking-wide" style={{ color }}>
+                {title}
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-[color:var(--muted-foreground)]">{description}</p>
+            </div>
+          ))}
         </div>
       </section>
 
