@@ -297,5 +297,48 @@ ok(/Only owners and managers/.test((await fails(A, "select * from team_performan
 await as(A, "delete from organization_members where org_id = $1 and user_id = $2", [orgA, C]);
 ok(!(await fails(A, "update properties set state = 'Karnataka' where id = $1", [P3])), "listing state saved");
 
+console.log("\nProperty portal");
+const P4 = "00000000-0000-4000-8000-0000000000f4";
+await as(A, "insert into properties (id, org_id, title, property_type, city, price, status, is_public, created_by) values ($1, $2, 'Public flat', 'apartment', 'Bengaluru', 23500000, 'available', true, $3)", [P4, orgA, A]);
+await as(A, "update properties set listing_kind = 'sale', bedrooms = 3, locality = 'Whitefield', state = 'Karnataka' where id in ($1, $2)", [P4, P3]);
+const search = (await as("anon", "select * from portal_search(p_city => 'bengaluru', p_kind => 'sale')")).rows;
+ok(search.length === 2 && search.every((r) => r.agency_slug === "ravi") && Number(search[0].total_count) === 2, "anon searches public listings across agencies", JSON.stringify(search.map((r) => r.title)));
+ok(!search.some((r) => r.title === "Draft flat"), "draft listings stay off the portal");
+ok(!("owner_phone" in search[0]) && !("commission_pct" in search[0]), "owner details never reach the portal");
+const cheap = (await as("anon", "select title from portal_search(p_sort => 'price_low', p_max => 10000000)")).rows;
+ok(cheap.length === 1 && cheap[0].title === "Site flat", "budget filter and price sort", JSON.stringify(cheap));
+ok((await as("anon", "select * from portal_search(p_q => 'whitefield', p_bhk => 3)")).rows.length === 2, "locality search with BHK");
+ok((await as("anon", "select * from portal_search(p_kind => 'rent')")).rows.length === 0, "rent filter");
+ok((await as("anon", "select * from portal_listing($1)", [P4])).rows[0]?.agency_name === "Gowda Realty", "listing page shows the agency");
+ok((await as("anon", "select * from portal_listing($1)", [P2])).rows.length === 0, "draft listing has no portal page");
+ok((await as("anon", "select * from portal_cities()")).rows.some((r) => r.city === "Bengaluru"), "portal lists cities");
+ok(!(await fails("anon", "select submit_portal_inquiry($1, 'Arjun Rao', '97400 55511', 'Want to visit Sunday')", [P4])), "portal visitor contacts the agent");
+const pLead = await one("select l.source, l.property_id, l.org_id, (select note from lead_interactions i where i.lead_id = l.id order by created_at desc limit 1) as note from leads l where phone_normalized = '+919740055511'");
+ok(pLead?.org_id === orgA && pLead.property_id === P4 && pLead.source === "website" && /Brix4 portal inquiry about Public flat/.test(pLead.note), "portal inquiry becomes that agency's lead", JSON.stringify(pLead));
+ok(/no longer available/.test((await fails("anon", "select submit_portal_inquiry($1, 'X', '9740055599')", [P2])) ?? ""), "cannot enquire on a draft listing");
+await db.query("update organizations set subscription_status = 'suspended' where id = $1", [orgA]);
+ok((await as("anon", "select * from portal_search()")).rows.every((r) => r.agency_slug !== "ravi"), "suspended agency's listings leave the portal");
+ok(/no longer available/.test((await fails("anon", "select submit_portal_inquiry($1, 'X', '9740055598')", [P4])) ?? ""), "suspended agency gets no portal leads");
+await db.query("update organizations set subscription_status = 'active' where id = $1", [orgA]);
+
+console.log("\nLeads from 99acres and other portals");
+const key = (await as(A, "select get_inbound_key($1) as k", [orgA])).rows[0].k;
+ok(key?.length === 64, "owner gets a lead import key");
+ok((await as(A, "select get_inbound_key($1) as k", [orgA])).rows[0].k === key, "same key on the next visit");
+ok(/Only owners and managers/.test((await fails(B, "select get_inbound_key($1)", [orgA])) ?? ""), "telecaller cannot see the key");
+ok(/Only owners and managers/.test((await fails(C, "select get_inbound_key($1)", [orgA])) ?? ""), "another agency cannot see the key");
+ok((await as(A, "select * from lead_inbound_keys")).rows.length === 0, "keys table is not readable directly");
+ok(!(await fails("anon", "select inbound_lead($1, 'Farhan', '+91 99887 76655', 'f@example.com', '3BHK in HSR', '99acres')", [key])), "99acres lead posted with the key");
+const inLead = await one("select source, email, org_id, next_follow_up_at <= now() as due from leads where phone_normalized = '+919988776655'");
+ok(inLead?.org_id === orgA && inLead.source === "99acres" && inLead.email === "f@example.com" && inLead.due, "imported lead lands in the agency, due now", JSON.stringify(inLead));
+ok(!(await fails("anon", "select inbound_lead($1, 'Farhan', '9988776655', null, 'Again', '99acres')", [key])), "repeat import is merged");
+ok(Number((await one("select count(*) as n from leads where phone_normalized = '+919988776655'")).n) === 1, "no duplicate lead");
+await as("anon", "select inbound_lead($1, '', '9988700001', null, null, 'tiktok')", [key]);
+ok((await one("select source, full_name from leads where phone_normalized = '+919988700001'"))?.source === "other", "unknown source saved as other");
+ok(/Unknown lead import address/.test((await fails("anon", "select inbound_lead('nope', 'X', '9988700002')")) ?? ""), "wrong key rejected");
+const newKey = (await as(A, "select get_inbound_key($1, true) as k", [orgA])).rows[0].k;
+ok(newKey !== key && /Unknown lead import address/.test((await fails("anon", "select inbound_lead($1, 'X', '9988700003')", [key])) ?? ""), "new key turns the old address off");
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

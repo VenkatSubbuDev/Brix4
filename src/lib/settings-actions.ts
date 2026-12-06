@@ -69,3 +69,12 @@ export async function deleteTemplate(id: string) {
   await supabase.from("message_templates").delete().eq("id", id).eq("org_id", session.org.orgId);
   revalidatePath("/dashboard/settings");
 }
+
+/** A new lead import address; the old one stops working. */
+export async function rotateInboundKey() {
+  const session = await getSession();
+  if (!session.canSeeAllLeads) return;
+  const supabase = await createClient();
+  await supabase.rpc("get_inbound_key", { p_org: session.org.orgId, p_rotate: true });
+  revalidatePath("/dashboard/settings");
+}

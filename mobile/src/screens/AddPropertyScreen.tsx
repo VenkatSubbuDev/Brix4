@@ -272,7 +272,7 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ fontSize: 15, color: colors.foreground, flex: 1 }}>Show on my website</Text>
+          <Text style={{ fontSize: 15, color: colors.foreground, flex: 1 }}>Show on my website and brix4.com</Text>
           <Switch value={isPublic} onValueChange={setIsPublic} trackColor={{ true: colors.brand }} />
         </View>
 

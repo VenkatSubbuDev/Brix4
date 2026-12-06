@@ -1,233 +1,138 @@
 import Link from "next/link";
-import {
-  BadgeCheck,
-  BellRing,
-  CalendarCheck,
-  Globe,
-  Handshake,
-  Inbox,
-  ListOrdered,
-  MessageCircle,
-  Phone,
-  ShieldCheck,
-  TrendingUp
-} from "lucide-react";
-import { CookieSettingsButton } from "@/components/analytics";
-import { followUps } from "@/lib/mock-data";
+import { ArrowRight, BadgeCheck, Building2, MessageCircle, PhoneCall, ShieldCheck } from "lucide-react";
+import { ListingCard } from "@/components/portal/listing-card";
+import { PortalFooter } from "@/components/portal/portal-footer";
+import { SearchBar } from "@/components/portal/search-bar";
+import { LISTING_PROPERTY_TYPES } from "@/lib/properties/constants";
+import { getPortalCities, parseFilters, searchListings } from "@/lib/portal";
+import { appUrl } from "@/lib/site";
 
-const features = [
-  {
-    title: "Never miss a follow-up",
-    description:
-      "Every lead gets a next follow-up date. Open Brix4 in the morning and see who is overdue, who is due today and who is coming up.",
-    icon: BellRing
-  },
-  {
-    title: "Know which lead to call first",
-    description:
-      "Leads move through New, Contacted, Visit scheduled and Negotiation, so you can see at a glance who is close to closing.",
-    icon: ListOrdered
-  },
-  {
-    title: "Share listings on WhatsApp in one tap",
-    description:
-      "Pick a few properties that match a buyer's budget and send them as one link. No more forwarding ten photos one by one.",
-    icon: MessageCircle
-  },
-  {
-    title: "All your leads in one list",
-    description:
-      "99acres, MagicBricks, Housing, Facebook ads, walk-ins and referrals in one place. The same phone number never shows up twice.",
-    icon: Inbox
-  },
-  {
-    title: "Site visits that don't slip",
-    description:
-      "Schedule the visit, get a reminder, and note what the buyer liked or didn't like before you forget.",
-    icon: CalendarCheck
-  },
-  {
-    title: "Your own listings page",
-    description:
-      "A simple page with only your properties and your number. Put the link in your WhatsApp status and on your visiting card.",
-    icon: Globe
-  }
+// brix4.com: the property portal. Brokers use the app on agent.brix4.com (see src/proxy.ts).
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "Brix4 — homes for sale and rent, direct from local agents",
+  description: "Flats, villas, plots and offices for sale and rent across India. Call or WhatsApp the listing agent directly.",
+  openGraph: { title: "Brix4 — homes for sale and rent, direct from local agents" }
+};
+
+const POPULAR = ["Bengaluru", "Hyderabad", "Chennai", "Pune", "Mumbai", "Delhi", "Gurugram", "Noida", "Kolkata", "Ahmedabad"];
+
+const promises = [
+  { title: "Talk to the agent directly", description: "Call or WhatsApp the agent who listed the home. No call centres, no paid callbacks.", icon: PhoneCall },
+  { title: "Listed by local agents", description: "Every home is listed by a broker who knows the area and can show it to you this week.", icon: BadgeCheck },
+  { title: "Your number stays private", description: "When you ask about a home, only that agent gets your number. We never sell it.", icon: ShieldCheck }
 ];
 
-// The four pillars from the Brix4 logo, each tied to something the product actually does.
-const pillars = [
-  {
-    title: "Trust",
-    description: "Your leads belong to your agency. Only your team sees them, and owner numbers and commission stay private.",
-    icon: ShieldCheck,
-    color: "#1d5fe0"
-  },
-  {
-    title: "Assurance",
-    description: "Every lead has a next step. Follow-ups, site visits and reminders, so no enquiry goes cold.",
-    icon: BadgeCheck,
-    color: "#0e9a83"
-  },
-  {
-    title: "Growth",
-    description: "Your own listings site, one-tap WhatsApp sharing and reports on which lead sources actually close.",
-    icon: TrendingUp,
-    color: "#ea7a0c"
-  },
-  {
-    title: "Partnership",
-    description: "Free while we pilot. Tell us what's missing and we build it with you. We grow when you grow.",
-    icon: Handshake,
-    color: "#6d3fd8"
-  }
-];
-
-const dueLabel = { overdue: "Overdue", today: "Today", upcoming: "Upcoming" } as const;
-
-export default function HomePage() {
-  const preview = followUps.slice(0, 4);
+export default async function PortalHomePage() {
+  const [{ listings, total }, cities] = await Promise.all([searchListings(parseFilters({})), getPortalCities()]);
+  const liveCities = cities.map((c) => c.city);
+  const cityChips = [...liveCities.slice(0, 8), ...POPULAR.filter((c) => !liveCities.includes(c))].slice(0, 10);
+  const types = LISTING_PROPERTY_TYPES.filter((t) => ["apartment", "villa", "independent_house", "plot", "commercial_office", "pg_hostel"].includes(t.value));
 
   return (
     <main>
-      <section className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_0.95fr] lg:items-center lg:px-8 lg:py-20">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--brand)]">Four pillars. Endless growth.</p>
-          <h1 className="mt-3 max-w-xl text-balance font-heading text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-            The CRM for property brokers who run their business on WhatsApp.
+      <section className="border-b border-[color:var(--border)] bg-gradient-to-b from-[color:var(--surface-muted)]/70 to-transparent">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-10 pt-12 sm:px-6 lg:px-8 lg:pt-16">
+          <h1 className="max-w-3xl text-balance font-heading text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+            Find your next home. Talk straight to the agent.
           </h1>
-          <p className="mt-5 max-w-lg text-pretty text-base leading-7 text-[color:var(--muted-foreground)] sm:text-lg">
-            Keep every buyer, owner and listing in one place. Brix4 tells you who to call today, so a lead from 99acres or a
-            walk-in never goes cold because you forgot.
+          <p className="mt-4 max-w-2xl text-pretty text-base text-[color:var(--muted-foreground)] sm:text-lg">
+            Flats, villas, plots and offices for sale and rent across India, listed by local agents you can call or WhatsApp in one tap.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/register" className="btn-primary">
-              Start free
-            </Link>
-            <Link href="/login" className="btn-secondary">
-              Log in
-            </Link>
+          <div className="mt-8">
+            <SearchBar cities={liveCities} />
           </div>
-          <p className="mt-4 text-sm text-[color:var(--muted-foreground)]">
-            Works on your phone and laptop. No card needed.
-          </p>
-        </div>
-
-        <div className="surface-panel p-0">
-          <div className="flex items-center justify-between border-b border-[color:var(--border)] px-5 py-3">
-            <p className="font-semibold">Today&apos;s follow-ups</p>
-            <span className="text-xs text-[color:var(--muted-foreground)]">Sample data</span>
-          </div>
-          <ul className="divide-y divide-[color:var(--border)]">
-            {preview.map((lead) => (
-              <li key={lead.id} className="flex items-start justify-between gap-4 px-5 py-3.5">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">
-                    {lead.name}
-                    <span
-                      className={`ml-2 text-xs font-medium ${
-                        lead.due === "overdue" ? "text-rose-600 dark:text-rose-300" : "text-[color:var(--muted-foreground)]"
-                      }`}
-                    >
-                      {dueLabel[lead.due]} · {lead.dueLabel}
-                    </span>
-                  </p>
-                  <p className="mt-0.5 truncate text-sm text-[color:var(--muted-foreground)]">{lead.requirement}</p>
-                </div>
-                <div className="flex shrink-0 gap-1.5">
-                  <span className="icon-btn" aria-hidden>
-                    <Phone className="h-4 w-4" />
-                  </span>
-                  <span className="icon-btn text-emerald-600 dark:text-emerald-400" aria-hidden>
-                    <MessageCircle className="h-4 w-4" />
-                  </span>
-                </div>
-              </li>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {cityChips.map((c) => (
+              <Link key={c} href={`/explore?city=${encodeURIComponent(c)}`} className="search-chip">
+                {c}
+              </Link>
             ))}
-          </ul>
+          </div>
         </div>
       </section>
 
-      <section id="pillars" className="border-t border-[color:var(--border)]">
-        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
-          {pillars.map(({ title, description, icon: Icon, color }) => (
-            <div key={title} className="text-center sm:text-left">
-              <span
-                className="inline-flex h-12 w-12 items-center justify-center rounded-full text-white shadow-sm"
-                style={{ backgroundColor: color }}
+      <section className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-2xl font-semibold tracking-tight">Just listed</h2>
+            <p className="text-sm text-[color:var(--muted-foreground)]">
+              {total ? `${total.toLocaleString("en-IN")} listing${total === 1 ? "" : "s"} from Brix4 agents` : "New homes are being added by agents every day"}
+            </p>
+          </div>
+          {total ? (
+            <Link href="/explore" className="inline-flex items-center gap-1 text-sm font-semibold text-[color:var(--brand)]">
+              See all <ArrowRight className="h-4 w-4" />
+            </Link>
+          ) : null}
+        </div>
+        {listings.length ? (
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {listings.slice(0, 8).map((l, i) => (
+              <ListingCard key={l.id} listing={l} priority={i < 4} />
+            ))}
+          </ul>
+        ) : (
+          <p className="surface-panel mt-5 text-sm text-[color:var(--muted-foreground)]">
+            No listings yet. Are you an agent?{" "}
+            <a href={appUrl("/register")} className="font-semibold text-[color:var(--brand)]">
+              List your properties free
+            </a>
+            .
+          </p>
+        )}
+      </section>
+
+      <section className="border-t border-[color:var(--border)]">
+        <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+          <h2 className="font-heading text-2xl font-semibold tracking-tight">Browse by type</h2>
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {types.map((t) => (
+              <Link
+                key={t.value}
+                href={`/explore?type=${t.value}`}
+                className="surface-panel flex items-center gap-2 p-4 text-sm font-semibold hover:border-[color:var(--brand)]"
               >
-                <Icon className="h-6 w-6" />
-              </span>
-              <h3 className="mt-3 font-heading text-lg font-semibold uppercase tracking-wide" style={{ color }}>
-                {title}
-              </h3>
+                <Building2 className="h-4 w-4 text-[color:var(--brand)]" /> {t.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-[color:var(--border)] bg-[color:var(--surface-muted)]/50">
+        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3 sm:px-6 lg:px-8">
+          {promises.map(({ title, description, icon: Icon }) => (
+            <div key={title}>
+              <Icon className="h-5 w-5 text-[color:var(--brand)]" />
+              <h3 className="mt-3 font-semibold">{title}</h3>
               <p className="mt-1.5 text-sm leading-6 text-[color:var(--muted-foreground)]">{description}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section id="features" className="border-t border-[color:var(--border)] bg-[color:var(--surface-muted)]/50">
-        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-          <h2 className="max-w-xl font-heading text-3xl font-semibold tracking-tight">
-            Built around what a broker does every day
-          </h2>
-          <div className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map(({ title, description, icon: Icon }) => (
-              <div key={title}>
-                <Icon className="h-5 w-5 text-[color:var(--brand)]" />
-                <h3 className="mt-3 font-semibold">{title}</h3>
-                <p className="mt-1.5 text-sm leading-6 text-[color:var(--muted-foreground)]">{description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="pricing" className="border-t border-[color:var(--border)]">
-        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
+      <section className="border-t border-[color:var(--border)]">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <div>
-            <h2 className="font-heading text-3xl font-semibold tracking-tight">Free while we pilot</h2>
-            <p className="mt-4 max-w-md text-sm leading-7 text-[color:var(--muted-foreground)]">
-              We&apos;re building Brix4 with a small group of brokers. Use it free, tell us what&apos;s missing, and we&apos;ll
-              build it. Paid plans come later, and pilot brokers will hear about them first.
+            <h2 className="font-heading text-xl font-semibold">Are you a property agent?</h2>
+            <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">
+              List on Brix4 for free and get buyer enquiries on WhatsApp, with a CRM that reminds you who to call.
             </p>
           </div>
-          <div className="surface-panel flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-            <div>
-              <p className="font-semibold">Pilot plan</p>
-              <p className="mt-1 font-heading text-3xl font-semibold">₹0</p>
-              <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">Leads, listings, follow-ups and site visits.</p>
-            </div>
-            <Link href="/register" className="btn-primary justify-center">
-              Join the pilot
-            </Link>
+          <div className="flex gap-2">
+            <a href={appUrl("/register")} className="btn-primary">
+              <MessageCircle className="h-4 w-4" /> List properties free
+            </a>
+            <a href={appUrl("/")} className="btn-secondary">
+              Learn more
+            </a>
           </div>
         </div>
       </section>
 
-      <section className="border-t border-[color:var(--border)]">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p className="text-sm text-[color:var(--muted-foreground)]">
-            Looking for a home, not a CRM? Browse listings from Brix4 brokers.
-          </p>
-          <Link href="/explore" className="text-sm font-semibold text-[color:var(--brand)]">
-            Browse homes →
-          </Link>
-        </div>
-      </section>
-
-      <footer className="border-t border-[color:var(--border)]">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap gap-x-5 gap-y-2 px-4 py-6 text-xs text-[color:var(--muted-foreground)] sm:px-6 lg:px-8">
-          <span>© {new Date().getFullYear()} Brix4</span>
-          <Link href="/privacy" className="hover:text-[color:var(--foreground)]">
-            Privacy
-          </Link>
-          <Link href="/terms" className="hover:text-[color:var(--foreground)]">
-            Terms
-          </Link>
-          <CookieSettingsButton />
-        </div>
-      </footer>
+      <PortalFooter />
     </main>
   );
 }

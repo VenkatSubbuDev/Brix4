@@ -2,10 +2,25 @@ import { expect, test } from "@playwright/test";
 
 // Pages anyone can open. These need no account, so they also run in CI.
 
-test("landing page explains the product and links to sign-up", async ({ page }) => {
+test("portal home page has a property search", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Find your next home");
+  await expect(page.getByRole("search")).toBeVisible();
+  await page.getByRole("search").getByPlaceholder("City").fill("bangalore");
+  await page.getByRole("search").getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(/\/explore\?.*city=bangalore/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("in Bengaluru");
+});
+
+test("broker landing page explains the product and links to sign-up", async ({ page }) => {
+  await page.goto("/agents");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("CRM for property brokers");
   await expect(page.getByRole("link", { name: "Start free" }).first()).toBeVisible();
+});
+
+test("unknown portal listing shows not found", async ({ page }) => {
+  const res = await page.goto("/property/00000000-0000-4000-8000-000000000000");
+  expect(res?.status()).toBe(404);
 });
 
 test("register page offers Google sign-up", async ({ page }) => {

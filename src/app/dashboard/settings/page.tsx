@@ -1,15 +1,40 @@
 import { ExternalLink } from "lucide-react";
+import { CopyAddress } from "@/components/lead-sources";
 import { AgencyProfileForm, NewTemplateForm } from "@/components/settings-forms";
-import { getOrgProfile, getTemplates } from "@/lib/org";
-import { deleteTemplate } from "@/lib/settings-actions";
+import { getInboundKey, getOrgProfile, getTemplates } from "@/lib/org";
+import { deleteTemplate, rotateInboundKey } from "@/lib/settings-actions";
 import { getSession } from "@/lib/session";
-import { agentSiteUrl } from "@/lib/site";
+import { agentSiteUrl, appUrl } from "@/lib/site";
+
+// How to get each portal's leads into Brix4 automatically.
+const SOURCES = [
+  {
+    name: "99acres, MagicBricks, Housing.com",
+    how: "These send each new lead to your email. Forward those emails to the address above with a free email-to-webhook tool (Zapier Email Parser, Make or Pabbly). If your portal account manager offers \"CRM integration\" or a lead push API, give them the address above with ?source=99acres (or magicbricks / housing) at the end."
+  },
+  {
+    name: "Facebook and Instagram lead ads",
+    how: "In Zapier or Make, use \"New lead in Facebook Lead Ads\" and send it to the address above as a webhook (POST). Add ?source=facebook at the end."
+  },
+  {
+    name: "Your own website or landing page",
+    how: "Post the form to the address above with name, phone, email and message fields."
+  },
+  {
+    name: "NoBroker",
+    how: "NoBroker connects owners and tenants without brokers, so it has no lead feed for agents. Add those enquiries by hand or with CSV import."
+  }
+];
 
 export default async function SettingsPage() {
   const session = await getSession();
-  const [org, { templates, saved }] = await Promise.all([getOrgProfile(session.org.orgId), getTemplates(session.org.orgId)]);
-  if (!org) throw new Error("Agency not found.");
   const canManage = session.canSeeAllLeads;
+  const [org, { templates, saved }, inboundKey] = await Promise.all([
+    getOrgProfile(session.org.orgId),
+    getTemplates(session.org.orgId),
+    canManage ? getInboundKey(session.org.orgId) : null
+  ]);
+  if (!org) throw new Error("Agency not found.");
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -57,6 +82,32 @@ export default async function SettingsPage() {
         </ul>
         <NewTemplateForm />
       </section>
+
+      {inboundKey ? (
+        <section id="lead-sources" className="surface-panel space-y-4">
+          <div>
+            <h2 className="font-semibold">Get leads from 99acres, MagicBricks and ads automatically</h2>
+            <p className="text-sm text-[color:var(--muted-foreground)]">
+              Leads sent to this address appear in Leads, due for a call right away. The same phone number is never added twice.
+              Keep it private: anyone with it can add leads.
+            </p>
+          </div>
+          <CopyAddress url={appUrl(`/api/inbound/${inboundKey}`)} />
+          <ul className="space-y-3 text-sm">
+            {SOURCES.map((s) => (
+              <li key={s.name}>
+                <p className="font-medium">{s.name}</p>
+                <p className="text-[color:var(--muted-foreground)]">{s.how}</p>
+              </li>
+            ))}
+          </ul>
+          <form action={rotateInboundKey}>
+            <button type="submit" className="text-xs text-rose-600 hover:underline">
+              Make a new address (the old one stops working)
+            </button>
+          </form>
+        </section>
+      ) : null}
 
       <section className="surface-panel space-y-1">
         <h2 className="font-semibold">Plan</h2>
