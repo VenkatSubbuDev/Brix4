@@ -13,10 +13,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (r.kind === "locality") return `/in/${placeSlug(r.key)}/${placeSlug(r.sub ?? "")}`;
     return `/agency/${r.key}`;
   };
+  const seen = new Set<string>();
   return [
     { url: portalUrl("/"), changeFrequency: "daily", priority: 1 },
     { url: portalUrl("/explore"), changeFrequency: "hourly", priority: 0.9 },
-    ...rows.map((r) => ({
+    // Cities typed with different capitals map to one page.
+    ...rows.filter((r) => !seen.has(path(r)) && !!seen.add(path(r))).map((r) => ({
       url: portalUrl(path(r)),
       lastModified: r.updated_at,
       changeFrequency: r.kind === "listing" ? ("weekly" as const) : ("daily" as const),
