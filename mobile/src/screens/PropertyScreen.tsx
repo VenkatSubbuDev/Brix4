@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Linking, ScrollView, Text, View } from "react-native";
+import { Alert, Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { Button, Card, Centered, ContactIcons, ErrorText, SectionTitle, StatusPill, colors, openWhatsApp, styles } from "../components/ui";
 import { getMatchingLeads, getOrgProfile, getProperty, siteUrl } from "../lib/data";
+import { MAX_PHOTOS, addListingPhotos, choosePhotos, currentLocation, removeListingPhoto, saveListingLocation } from "../lib/device";
+import { mapsUrl } from "../lib/logic";
 import { formatINR, labelFor, propertyLabel } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { Property } from "../lib/types";
@@ -14,6 +16,7 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
   const [matches, setMatches] = useState<Match[]>([]);
   const [site, setSite] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"photos" | "location" | null>(null);
 
   useEffect(() => {
     if (!org) return;
@@ -29,6 +32,61 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
     })();
   }, [org, id]);
 
+  async function addPhotos(source: "camera" | "gallery") {
+    if (!org || !p) return;
+    const photos = p.media_urls ?? [];
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) return Alert.alert("Photo limit reached", `A listing can have up to ${MAX_PHOTOS} photos. Remove one to add another.`);
+    setError(null);
+    try {
+      const picked = await choosePhotos(source, room);
+      if (!picked.length) return;
+      setBusy("photos");
+      const urls = await addListingPhotos(org.orgId, p.id, photos, picked.slice(0, room));
+      setP({ ...p, media_urls: urls });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function confirmRemove(url: string) {
+    if (!org || !p) return;
+    Alert.alert("Remove this photo?", "It will be removed from the listing and your site.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            const urls = await removeListingPhoto(org.orgId, p.id, p.media_urls ?? [], url);
+            setP({ ...p, media_urls: urls });
+          } catch (e) {
+            setError((e as Error).message);
+          }
+        }
+      }
+    ]);
+  }
+
+  async function pinLocation() {
+    if (!org || !p) return;
+    setError(null);
+    setBusy("location");
+    try {
+      const here = await currentLocation();
+      if (!here) return;
+      await saveListingLocation(org.orgId, p.id, here.latitude, here.longitude);
+      setP({ ...p, latitude: here.latitude, longitude: here.longitude });
+      Alert.alert("Location saved", here.locality ? `Pinned near ${here.locality}.` : "This listing is now on the map.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   if (!p) return <Centered>{error ? <ErrorText message={error} /> : <Text style={styles.muted}>Loading…</Text>}</Centered>;
 
   const price = `${formatINR(p.price)}${p.listing_kind === "rent" ? "/month" : ""}`;
@@ -38,7 +96,16 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
     p.furnishing ? propertyLabel("furnishing", p.furnishing) : null,
     p.possession === "ready" ? "Ready to move" : p.possession === "under_construction" ? "Under construction" : null
   ].filter(Boolean);
-  const shareText = [p.title, `${price} · ${[p.locality, p.city].filter(Boolean).join(", ")}`, details.join(" · "), site && p.is_public ? `More: ${site}` : null]
+  const map = p.latitude != null && p.longitude != null ? mapsUrl(p.latitude, p.longitude) : null;
+  const photos = p.media_urls ?? [];
+  const shareText = [
+    p.title,
+    `${price} · ${[p.locality, p.city].filter(Boolean).join(", ")}`,
+    details.join(" · "),
+    map ? `Location: ${map}` : null,
+    photos[0] ? `Photo: ${photos[0]}` : null,
+    site && p.is_public ? `More: ${site}` : null
+  ]
     .filter(Boolean)
     .join("\n");
 
@@ -56,6 +123,44 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
       </View>
       {details.length ? <Text style={{ color: colors.foreground }}>{details.join(" · ")}</Text> : null}
       {p.description ? <Text style={{ color: colors.foreground }}>{p.description}</Text> : null}
+
+      <SectionTitle title="Photos" count={photos.length} />
+      {photos.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {photos.map((url, i) => (
+            <Pressable key={url} onLongPress={() => confirmRemove(url)} accessibilityLabel={`Photo ${i + 1}. Long press to remove.`}>
+              <Image source={{ uri: url }} style={{ width: 140, height: 105, borderRadius: 10, backgroundColor: colors.border }} />
+              {i === 0 ? <Text style={[styles.muted, { fontSize: 11, marginTop: 2 }]}>Cover photo</Text> : null}
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : (
+        <Text style={styles.muted}>No photos yet. Listings with photos get more enquiries.</Text>
+      )}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Button title="Take photo" icon="camera-outline" variant="secondary" loading={busy === "photos"} onPress={() => addPhotos("camera")} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button title="From gallery" icon="images-outline" variant="secondary" disabled={busy === "photos"} onPress={() => addPhotos("gallery")} />
+        </View>
+      </View>
+      {photos.length ? <Text style={[styles.muted, { fontSize: 12 }]}>Long-press a photo to remove it.</Text> : null}
+
+      <SectionTitle title="Location" />
+      {map ? (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Button title="Open in Maps" icon="map-outline" variant="secondary" onPress={() => Linking.openURL(map)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button title="Update" icon="locate-outline" variant="secondary" loading={busy === "location"} onPress={pinLocation} />
+          </View>
+        </View>
+      ) : (
+        <Button title="Save location (I'm at the property)" icon="locate-outline" variant="secondary" loading={busy === "location"} onPress={pinLocation} />
+      )}
+      <ErrorText message={error} />
 
       <Button title="Share on WhatsApp" icon="logo-whatsapp" variant="whatsapp" onPress={() => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(shareText)}`)} />
 

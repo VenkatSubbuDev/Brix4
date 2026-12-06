@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { getMemberships } from "./data";
+import { Platform } from "react-native";
+import { getMemberships, recordActivity } from "./data";
 import { supabase } from "./supabase";
 import type { Membership } from "./types";
 
@@ -48,6 +49,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     setLoadingOrgs(true);
     setError(null);
+    // Last-active for the admin panel; never blocks sign-in.
+    recordActivity(Platform.OS === "ios" ? "ios" : "android").catch(() => {});
     Promise.all([getMemberships(userId), AsyncStorage.getItem(ORG_KEY)])
       .then(([list, saved]) => {
         if (cancelled) return;

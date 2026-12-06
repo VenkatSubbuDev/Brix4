@@ -96,3 +96,49 @@ export function validateNewLead(input: NewLeadInput) {
       : null
   };
 }
+
+// ---------------------------------------------------------------------------
+// Device features (photos, location, contacts)
+// ---------------------------------------------------------------------------
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** Decodes base64 (from the image picker) to bytes for Supabase Storage. No atob needed. */
+export function base64ToBytes(b64: string): Uint8Array {
+  const clean = b64.replace(/[^A-Za-z0-9+/]/g, "");
+  const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let buffer = 0;
+  let bits = 0;
+  let i = 0;
+  for (const ch of clean) {
+    buffer = (buffer << 6) | B64.indexOf(ch);
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out[i++] = (buffer >> bits) & 0xff;
+    }
+  }
+  return out.subarray(0, i);
+}
+
+/** "<org>/<property>/<file>.jpg" from a property-media public URL, for deleting the file. */
+export function storagePathFromPublicUrl(url: string, bucket = "property-media"): string | null {
+  const marker = `/storage/v1/object/public/${bucket}/`;
+  const at = url.indexOf(marker);
+  return at === -1 ? null : decodeURIComponent(url.slice(at + marker.length).split("?")[0]);
+}
+
+/** Google Maps link for a saved listing location (opens the Maps app on phones). */
+export function mapsUrl(latitude: number, longitude: number) {
+  return `https://www.google.com/maps/search/?api=1&query=${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+}
+
+/** The number to use from a contact: prefer an Indian mobile, then anything labelled mobile, then the first. */
+export function pickContactPhone(phones: { number?: string | null; label?: string | null }[]): string | null {
+  const numbers = phones.filter((p) => p.number?.trim());
+  // Strip only the country code: "080 2222 3333" is a Bengaluru landline, not a mobile.
+  const digits = (n: string) => n.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+  const indianMobile = numbers.find((p) => /^[6-9]\d{9}$/.test(digits(p.number!)));
+  const labelled = numbers.find((p) => /mobile|cell/i.test(p.label ?? ""));
+  return (indianMobile ?? labelled ?? numbers[0])?.number?.trim() ?? null;
+}
