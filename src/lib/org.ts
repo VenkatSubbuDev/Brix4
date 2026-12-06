@@ -30,3 +30,10 @@ export async function getTemplates(orgId: string): Promise<{ templates: MessageT
   const { data } = await supabase.from("message_templates").select("id, name, body").eq("org_id", orgId).order("created_at");
   return data?.length ? { templates: data, saved: true } : { templates: DEFAULT_TEMPLATES, saved: false };
 }
+
+/** The agency's lead import key (created on first use). Owners and managers only. */
+export async function getInboundKey(orgId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_inbound_key", { p_org: orgId });
+  return error ? null : (data as string);
+}

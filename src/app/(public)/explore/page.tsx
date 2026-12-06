@@ -1,122 +1,197 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarRange, Heart, Search, SlidersHorizontal } from "lucide-react";
-import { customerProperties, exploreFilters, localityInsightCards } from "@/lib/mock-data";
+import { SlidersHorizontal, X } from "lucide-react";
+import { ListingCard } from "@/components/portal/listing-card";
+import { PortalFooter } from "@/components/portal/portal-footer";
+import { SearchBar } from "@/components/portal/search-bar";
+import { formatINR } from "@/lib/format";
+import { INDIA_STATES } from "@/lib/india-locations";
+import { LISTING_PROPERTY_TYPES } from "@/lib/properties/constants";
+import {
+  BUDGETS,
+  PAGE_SIZE,
+  SORTS,
+  describeSearch,
+  filtersToQuery,
+  getPortalCities,
+  parseFilters,
+  searchListings,
+  type PortalFilters
+} from "@/lib/portal";
+import { appUrl } from "@/lib/site";
 
-export default function ExplorePage() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const f = parseFilters(await searchParams);
+  const title = describeSearch(f);
+  return { title: `${title} | Brix4`, description: `${title}. Call or WhatsApp local agents directly on Brix4.` };
+}
+
+export default async function ExplorePage({ searchParams }: Props) {
+  const f = parseFilters(await searchParams);
+  const [{ listings, total }, cities] = await Promise.all([searchListings(f), getPortalCities()]);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const budgets = f.kind === "rent" ? BUDGETS.rent : BUDGETS.sale;
+
+  // Chips for each active filter, each linking to the same search without it.
+  const chips: { label: string; without: Partial<PortalFilters> }[] = [];
+  if (f.kind) chips.push({ label: f.kind === "rent" ? "Rent" : "Buy", without: { kind: null } });
+  if (f.state) chips.push({ label: f.state, without: { state: null } });
+  if (f.city) chips.push({ label: f.city, without: { city: null } });
+  if (f.q) chips.push({ label: `“${f.q}”`, without: { q: null } });
+  if (f.type) chips.push({ label: LISTING_PROPERTY_TYPES.find((t) => t.value === f.type)?.label ?? f.type, without: { type: null } });
+  if (f.bhk) chips.push({ label: `${f.bhk}${f.bhk === 4 ? "+" : ""} BHK`, without: { bhk: null } });
+  if (f.min) chips.push({ label: `From ${formatINR(f.min)}`, without: { min: null } });
+  if (f.max) chips.push({ label: `Up to ${formatINR(f.max)}`, without: { max: null } });
+
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      <section>
-        <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">Homes for sale and rent in Bengaluru</h1>
-        <p className="mt-2 max-w-2xl text-sm text-[color:var(--muted-foreground)] sm:text-base">
-          Listed by local brokers who have visited each property and checked its papers.
-        </p>
-
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <label className="flex flex-1 items-center gap-3 rounded-lg border border-[color:var(--border)] bg-[color:var(--card)] px-3 py-2.5">
-            <Search className="h-4 w-4 text-[color:var(--muted-foreground)]" />
-            <input
-              className="w-full bg-transparent text-sm outline-none placeholder:text-[color:var(--muted-foreground)]"
-              placeholder="Locality, project or landmark"
-            />
-          </label>
-          <button type="button" className="btn-primary justify-center">
-            Search
-          </button>
-        </div>
-
-        <div className="mt-3 flex flex-wrap gap-2">
-          {exploreFilters.map((filter) => (
-            <button key={filter} type="button" className="search-chip">
-              {filter}
-            </button>
-          ))}
-          <button type="button" className="search-chip">
-            <SlidersHorizontal className="h-4 w-4 text-[color:var(--brand)]" />
-            More filters
-          </button>
+    <main>
+      <section className="border-b border-[color:var(--border)] bg-[color:var(--surface-muted)]/40">
+        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+          <SearchBar filters={f} cities={cities.map((c) => c.city)} compact />
         </div>
       </section>
 
-      <section className="mt-10 grid gap-8 lg:grid-cols-[1fr_300px]">
-        <div className="space-y-4">
-          <p className="text-sm text-[color:var(--muted-foreground)]">{customerProperties.length} properties</p>
-
-          {customerProperties.map((property) => (
-            <article key={property.slug} className="surface-panel overflow-hidden p-0">
-              <div className="grid sm:grid-cols-[220px_1fr]">
-                <div className={`relative min-h-[160px] bg-gradient-to-br ${property.imageTheme}`}>
-                  <span className="absolute left-3 top-3 rounded-md bg-black/40 px-2 py-0.5 text-xs font-medium text-white">
-                    {property.badge}
-                  </span>
-                  <button
-                    type="button"
-                    className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/30 text-white"
-                    aria-label="Save property"
-                  >
-                    <Heart className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h2 className="font-semibold">
-                        <Link href={`/property/${property.slug}`} className="hover:text-[color:var(--brand)]">
-                          {property.title}
-                        </Link>
-                      </h2>
-                      <p className="text-sm text-[color:var(--muted-foreground)]">{property.location}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-heading text-xl font-semibold">{property.price}</p>
-                      <p className="text-xs text-[color:var(--muted-foreground)]">{property.pricePerSqft}</p>
-                    </div>
-                  </div>
-
-                  <p className="mt-3 text-sm text-[color:var(--muted-foreground)]">
-                    {[property.beds, property.area, property.possession].join(" · ")}
-                  </p>
-                  <p className="mt-2 text-sm leading-6">{property.summary}</p>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {property.tags.map((tag) => (
-                      <span key={tag} className="status-pill">
-                        {tag}
-                      </span>
-                    ))}
-                    <span className="text-xs text-[color:var(--muted-foreground)]">Trust score {property.trustScore}/100</span>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Link href={`/property/${property.slug}`} className="btn-primary">
-                      View details
-                    </Link>
-                    <button type="button" className="btn-secondary">
-                      <CalendarRange className="h-4 w-4" />
-                      Book a visit
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-
+      <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[240px_1fr] lg:px-8">
         <aside>
-          <section className="surface-panel">
-            <h2 className="font-semibold">Price per sq.ft. by locality</h2>
-            <div className="mt-4 space-y-4">
-              {localityInsightCards.map((card) => (
-                <div key={card.title}>
-                  <p className="text-sm font-semibold">{card.title}</p>
-                  <p className="text-sm text-[color:var(--brand)]">{card.priceBand}</p>
-                  <p className="mt-1 text-sm leading-6 text-[color:var(--muted-foreground)]">{card.description}</p>
-                </div>
-              ))}
-            </div>
-          </section>
+          <details className="surface-panel" open>
+            <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">
+              <SlidersHorizontal className="h-4 w-4 text-[color:var(--brand)]" /> Filters
+            </summary>
+            <form action="/explore" method="get" className="mt-4 space-y-4 text-sm">
+              {/* Keep the search box's choices when filtering. */}
+              {f.kind ? <input type="hidden" name="kind" value={f.kind} /> : null}
+              {f.city ? <input type="hidden" name="city" value={f.city} /> : null}
+              {f.q ? <input type="hidden" name="q" value={f.q} /> : null}
+              {f.bhk ? <input type="hidden" name="bhk" value={f.bhk} /> : null}
+              <label className="block space-y-1.5">
+                <span className="font-medium">Property type</span>
+                <select name="type" defaultValue={f.type ?? ""} className="input-field">
+                  <option value="">Any type</option>
+                  {LISTING_PROPERTY_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="font-medium">State</span>
+                <select name="state" defaultValue={f.state ?? ""} className="input-field">
+                  <option value="">All of India</option>
+                  {INDIA_STATES.map((s) => (
+                    <option key={s.code} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block space-y-1.5">
+                  <span className="font-medium">Min</span>
+                  <select name="min" defaultValue={f.min ? String(f.min) : ""} className="input-field">
+                    <option value="">No min</option>
+                    {budgets.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="font-medium">Max</span>
+                  <select name="max" defaultValue={f.max ? String(f.max) : ""} className="input-field">
+                    <option value="">No max</option>
+                    {budgets.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label className="block space-y-1.5">
+                <span className="font-medium">Sort</span>
+                <select name="sort" defaultValue={f.sort} className="input-field">
+                  {SORTS.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className="btn-primary w-full justify-center">
+                Apply
+              </button>
+            </form>
+          </details>
         </aside>
-      </section>
+
+        <section>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">{describeSearch(f)}</h1>
+          <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">
+            {total ? `${total.toLocaleString("en-IN")} result${total === 1 ? "" : "s"}` : "No results yet"}
+            {pages > 1 ? ` · page ${f.page} of ${pages}` : ""}
+          </p>
+          {chips.length ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {chips.map((c) => (
+                <Link key={c.label} href={`/explore${filtersToQuery({ ...f, ...c.without, page: 1 })}`} className="search-chip" aria-label={`Remove ${c.label}`}>
+                  {c.label} <X className="h-3.5 w-3.5" />
+                </Link>
+              ))}
+              <Link href="/explore" className="search-chip text-[color:var(--muted-foreground)]">
+                Clear all
+              </Link>
+            </div>
+          ) : null}
+
+          {listings.length ? (
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {listings.map((l, i) => (
+                <ListingCard key={l.id} listing={l} priority={i < 3} />
+              ))}
+            </ul>
+          ) : (
+            <div className="surface-panel mt-5 space-y-2 text-sm">
+              <p className="font-semibold">Nothing matches yet.</p>
+              <p className="text-[color:var(--muted-foreground)]">
+                Try another locality, a wider budget, or{" "}
+                <Link href="/explore" className="font-semibold text-[color:var(--brand)]">
+                  see every listing
+                </Link>
+                . Agents add new homes every day.
+              </p>
+              <p className="text-[color:var(--muted-foreground)]">
+                Are you an agent with homes here?{" "}
+                <a href={appUrl("/register")} className="font-semibold text-[color:var(--brand)]">
+                  List them free
+                </a>
+                .
+              </p>
+            </div>
+          )}
+
+          {pages > 1 ? (
+            <nav className="mt-6 flex items-center justify-between" aria-label="Pages">
+              {f.page > 1 ? (
+                <Link href={`/explore${filtersToQuery({ ...f, page: f.page - 1 })}`} className="btn-secondary">
+                  ← Previous
+                </Link>
+              ) : (
+                <span />
+              )}
+              {f.page < pages ? (
+                <Link href={`/explore${filtersToQuery({ ...f, page: f.page + 1 })}`} className="btn-secondary">
+                  Next →
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
+        </section>
+      </div>
+      <PortalFooter />
     </main>
   );
 }

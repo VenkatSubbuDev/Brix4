@@ -4,13 +4,11 @@ import { InviteForm, InviteLink, ReassignForm, RemoveForm, RoleForm } from "@/co
 import { requestTime, timeAgo } from "@/lib/admin";
 import { ROLE_LABELS } from "@/lib/leads/constants";
 import { getSession } from "@/lib/session";
+import { appUrl } from "@/lib/site";
 import { PERIODS, countUnassignedLeads, getOpenInvites, getTeamPerformance } from "@/lib/team";
 import { cancelInvite } from "@/lib/team-actions";
 
-function inviteUrl(token: string) {
-  const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
-  return `${root.startsWith("localhost") ? "http" : "https"}://${root}/join/${token}`;
-}
+const inviteUrl = (token: string) => appUrl(`/join/${token}`);
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const session = await getSession();

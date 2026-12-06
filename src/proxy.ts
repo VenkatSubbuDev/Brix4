@@ -1,20 +1,36 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { slugFromHost } from "@/lib/site";
+import { appUrl, isAgentHost, isPortalHost, slugFromHost } from "@/lib/site";
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 // Paths that work the same on every host, including agent subdomains (ravi.brix4.com/dashboard).
 const APP_PATHS = ["/dashboard", "/login", "/register", "/auth", "/join"];
 
 /**
- * 1. Agent subdomains: ravi.brix4.com/ is served by /b/ravi (the agent's public site).
- * 2. Refreshes the Supabase session cookie and keeps signed-out users out of /dashboard.
+ * 1. brix4.com is the property portal. The broker app lives on agent.brix4.com, so app pages opened on
+ *    brix4.com move there, and agent.brix4.com/ shows the broker landing page (/agents).
+ * 2. Agency subdomains: ravi.brix4.com/ is served by /b/ravi (the agency's own site).
+ * 3. Refreshes the Supabase session cookie and keeps signed-out users out of /dashboard.
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isAppPath = APP_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const host = request.headers.get("host");
 
-  const slug = slugFromHost(request.headers.get("host"));
+  if (isPortalHost(host)) {
+    if (isAppPath) return NextResponse.redirect(appUrl(pathname + search));
+    // Old sign-in emails can land on the portal's home page with ?code=; finish signing in on the app.
+    if (pathname === "/" && request.nextUrl.searchParams.has("code")) {
+      return NextResponse.redirect(appUrl(`/auth/callback${search}`));
+    }
+  }
+  if (isAgentHost(host) && pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/agents";
+    return NextResponse.rewrite(url);
+  }
+
+  const slug = slugFromHost(host);
   if (slug && !isAppPath) {
     const url = request.nextUrl.clone();
     url.pathname = pathname === "/" ? `/b/${slug}` : `/b/${slug}${pathname}`;

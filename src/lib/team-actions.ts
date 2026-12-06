@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ACTIVE_ORG_COOKIE, getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { appUrl } from "@/lib/site";
 
 export type TeamState = { ok?: boolean; error?: string; message?: string; link?: string };
 
@@ -16,12 +17,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INVITE_ROLES = ["manager", "telecaller", "field_agent"];
 const ROLES = ["owner", ...INVITE_ROLES];
 
-/** The link to send the invitee, on the main domain. */
-function inviteLink(token: string) {
-  const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000";
-  const local = root.startsWith("localhost");
-  return `${local ? "http" : "https"}://${root}/join/${token}`;
-}
+/** The link to send the invitee, on the broker app (agent.brix4.com). */
+const inviteLink = (token: string) => appUrl(`/join/${token}`);
 
 export async function inviteMember(_prev: TeamState, fd: FormData): Promise<TeamState> {
   const session = await getSession();
