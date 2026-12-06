@@ -14,7 +14,8 @@ async function logIn(page: Page) {
   await page.getByLabel("Email").fill(email!);
   await page.getByLabel("Password").fill(password!);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
+  // The first dashboard load compiles on the dev server, so allow more than the default 5 s.
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 30_000 });
 }
 
 test("dashboard welcome shows today's counts", async ({ page }) => {
@@ -43,7 +44,7 @@ test("add a listing, add a matching lead, log a call", async ({ page }, testInfo
   await page.goto("/dashboard/leads/new");
   await page.getByLabel(/^Name/).fill(`E2E Buyer ${tag}`);
   await page.getByLabel(/^Phone/).fill(`98${Date.now().toString().slice(-8)}`);
-  await page.getByLabel("No follow-up").check();
+  await page.getByText("No follow-up", { exact: true }).click();
   await page.locator('input[name="bhk_min"]').fill("3");
   await page.locator('input[name="bhk_max"]').fill("3");
   await page.locator('input[name="budget_max_lakh"]').fill("160");
@@ -58,7 +59,7 @@ test("add a listing, add a matching lead, log a call", async ({ page }, testInfo
   const log = page.locator("form").filter({ has: page.getByText("How did it go?") });
   await log.getByLabel("How did it go?").selectOption("connected");
   await log.getByPlaceholder("Wants east facing, will visit Sunday").fill("E2E: wants to visit Saturday");
-  await log.getByLabel("Tomorrow").check();
+  await log.getByText("Tomorrow", { exact: true }).click();
   await log.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("E2E: wants to visit Saturday")).toBeVisible();
 });

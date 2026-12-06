@@ -34,7 +34,7 @@ export function FollowUpFields({
           .map((p) => (
             <label
               key={p.value}
-              className={`search-chip cursor-pointer py-1 text-xs ${preset === p.value ? "border-[color:var(--brand)] text-[color:var(--brand)]" : ""}`}
+              className={`search-chip relative cursor-pointer py-1 text-xs ${preset === p.value ? "border-[color:var(--brand)] text-[color:var(--brand)]" : ""}`}
             >
               <input
                 type="radio"

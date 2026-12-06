@@ -42,7 +42,7 @@ export function LogInteractionForm({ leadId, collapsible = false }: { leadId: st
         {INTERACTION_KINDS.slice(0, 4).map((k) => (
           <label
             key={k.value}
-            className={`search-chip cursor-pointer py-1 text-xs ${kind === k.value ? "border-[color:var(--brand)] text-[color:var(--brand)]" : ""}`}
+            className={`search-chip relative cursor-pointer py-1 text-xs ${kind === k.value ? "border-[color:var(--brand)] text-[color:var(--brand)]" : ""}`}
           >
             <input
               type="radio"
