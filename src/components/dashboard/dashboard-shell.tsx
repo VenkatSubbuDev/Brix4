@@ -3,7 +3,23 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { usePathname } from "next/navigation";
-import { Building2, ChartNoAxesColumn, Ellipsis, LayoutDashboard, LogOut, Megaphone, Menu, Search, Settings2, ShieldCheck, Users, X } from "lucide-react";
+import {
+  Building2,
+  CalendarCheck,
+  ChartNoAxesColumn,
+  Contact,
+  Ellipsis,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Menu,
+  Search,
+  Settings2,
+  ShieldCheck,
+  UserCog,
+  Users,
+  X
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ROLE_LABELS } from "@/lib/leads/constants";
@@ -13,6 +29,9 @@ const navigation = [
   { href: "/dashboard", label: "Today", icon: LayoutDashboard },
   { href: "/dashboard/leads", label: "Leads", icon: Users },
   { href: "/dashboard/properties", label: "Properties", icon: Building2 },
+  { href: "/dashboard/visits", label: "Site visits", icon: CalendarCheck },
+  { href: "/dashboard/owners", label: "Owners", icon: Contact },
+  { href: "/dashboard/team", label: "Team", icon: UserCog, managers: true },
   { href: "/dashboard/campaigns", label: "Ad campaigns", icon: Megaphone },
   { href: "/dashboard/analytics", label: "Reports", icon: ChartNoAxesColumn },
   { href: "/dashboard/settings", label: "Settings", icon: Settings2 }
@@ -32,7 +51,9 @@ const adminLink = { href: "/dashboard/admin", label: "Admin", icon: ShieldCheck 
 export function DashboardShell({ user, children }: { user: ShellUser; children: ReactNode }) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
-  const links = user.isPlatformAdmin ? [...navigation, adminLink] : navigation;
+  const canManage = user.role === "owner" || user.role === "manager";
+  const visible = navigation.filter((l) => !("managers" in l) || canManage);
+  const links = user.isPlatformAdmin ? [...visible, adminLink] : visible;
 
   return (
     <div className="min-h-screen bg-[color:var(--background)]">

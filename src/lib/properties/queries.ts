@@ -28,6 +28,7 @@ export type Property = {
   media_urls: string[] | null;
   latitude: number | null;
   longitude: number | null;
+  state: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -40,7 +41,7 @@ export type PropertyPrivate = {
 };
 
 export const PROPERTY_COLUMNS =
-  "id, title, property_type, listing_kind, market, city, locality, price, status, bedrooms, bathrooms, area_sqft, description, project_name, tower, floor_number, unit_number, facing, furnishing, possession, rera_number, is_public, media_urls, latitude, longitude, created_at, updated_at";
+  "id, title, property_type, listing_kind, market, city, state, locality, price, status, bedrooms, bathrooms, area_sqft, description, project_name, tower, floor_number, unit_number, facing, furnishing, possession, rera_number, is_public, media_urls, latitude, longitude, created_at, updated_at";
 
 export type PropertyFilters = { status?: string; kind?: string; q?: string };
 

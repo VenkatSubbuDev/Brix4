@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, ScrollView, Text, View } from "react-native";
 import { Button, Chip, ErrorText, LeadRow, SearchBox, styles } from "../components/ui";
+import { RowSkeleton } from "../components/Skeleton";
 import { PAGE_SIZE, listLeads } from "../lib/data";
 import { LEAD_STATUSES } from "../lib/shared";
 import { useSession } from "../lib/session";
@@ -70,7 +71,7 @@ export function LeadsScreen({ openLead, addLead }: { openLead: (id: string) => v
           ))}
         </ScrollView>
         <ErrorText message={error} />
-        <Text style={styles.muted}>{loading && page === 0 ? "Loading…" : `${total} lead${total === 1 ? "" : "s"}`}</Text>
+        <Text style={styles.muted}>{loading && page === 0 ? " " : `${total} lead${total === 1 ? "" : "s"}`}</Text>
       </View>
       <FlatList
         data={leads}
@@ -78,10 +79,10 @@ export function LeadsScreen({ openLead, addLead }: { openLead: (id: string) => v
         renderItem={({ item }) => <LeadRow lead={item} onPress={() => openLead(item.id)} />}
         onEndReached={() => hasMore && !loading && load(page + 1)}
         onEndReachedThreshold={0.5}
-        refreshing={loading && page === 0}
+        refreshing={loading && page === 0 && leads.length > 0}
         onRefresh={() => load(0)}
         ListEmptyComponent={
-          !loading ? <Text style={[styles.muted, { padding: 16 }]}>No leads here. Try another stage or search.</Text> : undefined
+          loading ? <RowSkeleton /> : <Text style={[styles.muted, { padding: 16 }]}>No leads here. Try another stage or search.</Text>
         }
       />
     </View>

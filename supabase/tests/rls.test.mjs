@@ -268,5 +268,34 @@ ok(!!(await fails("anon", "select record_activity('web', 'X')")), "anon cannot r
 ok(!(await fails(A, "update properties set latitude = 12.97, longitude = 77.75 where id = $1", [P3])), "member saves listing location");
 ok(/properties_lat_lng_together/.test(await fails(A, "update properties set latitude = 12.97, longitude = null where id = $1", [P3]) ?? ""), "latitude without longitude rejected");
 
+
+console.log("\nTeam invites and performance");
+ok(!(await fails(A, "insert into org_invites (org_id, email, role) values ($1, 'neha@example.com', 'telecaller')", [orgA])), "owner invites a teammate");
+ok(!!(await fails(B, "insert into org_invites (org_id, email, role) values ($1, 'x@example.com', 'telecaller')", [orgA])), "telecaller cannot invite");
+ok(!!(await fails(C, "insert into org_invites (org_id, email, role) values ($1, 'y@example.com', 'telecaller')", [orgA])), "another agency cannot invite into this one");
+ok(!!(await fails(A, "insert into org_invites (org_id, email, role) values ($1, 'z@example.com', 'owner')", [orgA])), "invites cannot make owners");
+ok((await as(B, "select * from org_invites")).rows.length === 0, "telecaller cannot see invites");
+const invite = await one("select token from org_invites where email = 'neha@example.com'");
+const shown = (await as("anon", "select * from get_invite($1)", [invite.token])).rows[0];
+ok(shown?.role === "telecaller" && !shown.accepted, "invite page shows agency and role", JSON.stringify(shown));
+// A new signup with the invited email joins the agency instead of getting its own.
+const N = "00000000-0000-4000-8000-0000000000e1";
+await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'Neha@Example.com', '{"full_name":"Neha"}')`, [N]);
+const nMembers = (await db.query("select org_id, role from organization_members where user_id = $1", [N])).rows;
+ok(nMembers.length === 1 && nMembers[0].org_id === orgA && nMembers[0].role === "telecaller", "invited signup joins the agency", JSON.stringify(nMembers));
+// An existing user accepts with the matching email only.
+await as(A, "insert into org_invites (org_id, email, role) values ($1, 'c@example.com', 'field_agent')", [orgA]);
+const cInvite = await one("select token from org_invites where org_id = $1 and accepted_at is null", [orgA]);
+ok(/Sign in with that email/.test((await fails(N, "select accept_invite($1)", [cInvite.token])) ?? ""), "wrong account cannot accept");
+ok(!(await fails(C, "select accept_invite($1)", [cInvite.token])), "invited user accepts");
+ok((await one("select role from organization_members where org_id = $1 and user_id = $2", [orgA, C]))?.role === "field_agent", "accepted user joins with the invited role");
+ok(!(await fails(C, "select accept_invite($1)", [cInvite.token])), "accepting twice is harmless");
+const perf = (await as(A, "select * from team_performance($1, now() - interval '30 days')", [orgA])).rows;
+ok(perf.length >= 3 && perf.some((r) => r.user_id === A && r.role === "owner"), "owner sees team performance", String(perf.length));
+ok(/Only owners and managers/.test((await fails(B, "select * from team_performance($1, now())", [orgA])) ?? ""), "telecaller cannot see team performance");
+ok(/Only owners and managers/.test((await fails(A, "select * from team_performance($1, now())", [orgC])) ?? ""), "owner cannot see another agency's team");
+await as(A, "delete from organization_members where org_id = $1 and user_id = $2", [orgA, C]);
+ok(!(await fails(A, "update properties set state = 'Karnataka' where id = $1", [P3])), "listing state saved");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

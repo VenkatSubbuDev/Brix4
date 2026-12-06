@@ -14,6 +14,7 @@ import {
   openWhatsApp,
   styles
 } from "../components/ui";
+import { DetailSkeleton } from "../components/Skeleton";
 import { useCalls } from "../lib/calls";
 import {
   changeStatus,
@@ -86,7 +87,7 @@ export function LeadScreen({
     );
   }
   if (!lead || !org) {
-    return <Centered>{error ? <ErrorText message={error} /> : <Text style={styles.muted}>Loading…</Text>}</Centered>;
+    return error ? <Centered><ErrorText message={error} /></Centered> : <DetailSkeleton />;
   }
 
   const req = describeRequirement(primaryRequirement(lead));

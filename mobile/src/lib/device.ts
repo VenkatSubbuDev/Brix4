@@ -71,11 +71,17 @@ export async function pickContact(): Promise<{ name: string; phone: string | nul
 // ---------------------------------------------------------------------------
 
 /** Current position while the app is open. Never in the background. */
-export async function currentLocation(): Promise<{ latitude: number; longitude: number; locality: string | null } | null> {
+export async function currentLocation(): Promise<{
+  latitude: number;
+  longitude: number;
+  locality: string | null;
+  city: string | null;
+  region: string | null;
+} | null> {
   const ok = await ensure("Location", Location.getForegroundPermissionsAsync, Location.requestForegroundPermissionsAsync, {
     title: "Save where this property is",
     message:
-      "Brix4 uses your location once, now, to pin this listing on the map. It doesn't track you or use location in the background."
+      "Brix4 uses your location once, now, to fill in the area and pin this listing on the map. It doesn't track you or use location in the background."
   });
   if (!ok) return null;
   if (!(await Location.hasServicesEnabledAsync())) {
@@ -85,13 +91,17 @@ export async function currentLocation(): Promise<{ latitude: number; longitude: 
   const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
   const { latitude, longitude } = pos.coords;
   let locality: string | null = null;
+  let city: string | null = null;
+  let region: string | null = null;
   try {
     const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
     locality = place?.district || place?.subregion || place?.city || null;
+    city = place?.city || place?.subregion || null;
+    region = place?.region || null;
   } catch {
     // Address lookup is a bonus; the pin is what matters.
   }
-  return { latitude, longitude, locality };
+  return { latitude, longitude, locality, city, region };
 }
 
 export async function saveListingLocation(orgId: string, propertyId: string, latitude: number, longitude: number) {

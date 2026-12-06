@@ -8,6 +8,7 @@ import { CallProvider } from "./lib/calls";
 import { SessionProvider, useSession } from "./lib/session";
 import { supabase } from "./lib/supabase";
 import { AddLeadScreen } from "./screens/AddLeadScreen";
+import { AddPropertyScreen } from "./screens/AddPropertyScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { LeadScreen } from "./screens/LeadScreen";
 import { LeadsScreen } from "./screens/LeadsScreen";
@@ -17,7 +18,7 @@ import { PropertiesScreen } from "./screens/PropertiesScreen";
 import { PropertyScreen } from "./screens/PropertyScreen";
 
 type Tab = "home" | "leads" | "properties" | "more";
-type Route = { name: "lead"; id: string } | { name: "property"; id: string } | { name: "addLead" };
+type Route = { name: "lead"; id: string } | { name: "property"; id: string } | { name: "addLead" } | { name: "addProperty" };
 
 const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] = [
   { key: "home", label: "Home", icon: "home-outline", activeIcon: "home" },
@@ -69,6 +70,8 @@ function Main() {
   const [stack, setStack] = useState<Route[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const top = stack[stack.length - 1];
+  const [visited, setVisited] = useState<Record<Tab, boolean>>({ home: true, leads: false, properties: false, more: false });
+  useEffect(() => setVisited((v) => (v[tab] ? v : { ...v, [tab]: true })), [tab]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -85,9 +88,7 @@ function Main() {
   const back = () => setStack((s) => s.slice(0, -1));
   const refresh = () => setRefreshKey((k) => k + 1);
 
-  let content;
-  if (top) {
-    content = (
+  const stackView = top ? (
       <View style={{ flex: 1 }}>
         <Pressable
           onPress={back}
@@ -101,21 +102,42 @@ function Main() {
           <LeadScreen key={top.id} id={top.id} onBack={back} openProperty={openProperty} refreshKey={refreshKey} />
         ) : top.name === "property" ? (
           <PropertyScreen key={top.id} id={top.id} openLead={openLead} />
+        ) : top.name === "addProperty" ? (
+          <AddPropertyScreen
+            onCreated={(id) => {
+              refresh();
+              setStack((s) => [...s.slice(0, -1), { name: "property", id }]);
+            }}
+          />
         ) : (
           <AddLeadScreen onCreated={(id) => setStack((s) => [...s.slice(0, -1), { name: "lead", id }])} />
         )}
       </View>
-    );
-  } else {
-    content = (
-      <View style={{ flex: 1 }}>
+    ) : null;
+
+  // The tabs stay mounted under an open lead or listing, so going back doesn't reload them.
+  const tabsView = (
+      <View style={{ flex: 1, display: top ? "none" : "flex" }}>
         <View style={{ flex: 1 }}>
-          {tab === "home" ? (
-            <HomeScreen openLead={openLead} addLead={() => push({ name: "addLead" })} goTo={setTab} refreshKey={refreshKey} />
-          ) : null}
-          {tab === "leads" ? <LeadsScreen openLead={openLead} addLead={() => push({ name: "addLead" })} /> : null}
-          {tab === "properties" ? <PropertiesScreen openProperty={openProperty} /> : null}
-          {tab === "more" ? <MoreScreen /> : null}
+          {/* Tabs stay mounted once opened, so switching back is instant instead of reloading. */}
+          <TabPane show={tab === "home"} visited={visited.home}>
+            <HomeScreen
+              openLead={openLead}
+              addLead={() => push({ name: "addLead" })}
+              addProperty={() => push({ name: "addProperty" })}
+              goTo={setTab}
+              refreshKey={refreshKey}
+            />
+          </TabPane>
+          <TabPane show={tab === "leads"} visited={visited.leads}>
+            <LeadsScreen openLead={openLead} addLead={() => push({ name: "addLead" })} />
+          </TabPane>
+          <TabPane show={tab === "properties"} visited={visited.properties}>
+            <PropertiesScreen openProperty={openProperty} addProperty={() => push({ name: "addProperty" })} refreshKey={refreshKey} />
+          </TabPane>
+          <TabPane show={tab === "more"} visited={visited.more}>
+            <MoreScreen />
+          </TabPane>
         </View>
         <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
           {TABS.map((t) => {
@@ -135,13 +157,18 @@ function Main() {
           })}
         </View>
       </View>
-    );
-  }
+  );
 
   return (
     <>
-      {content}
+      {stackView}
+      {tabsView}
       <CallPrompt onSaved={refresh} />
     </>
   );
+}
+
+function TabPane({ show, visited, children }: { show: boolean; visited: boolean; children: React.ReactNode }) {
+  if (!visited) return null;
+  return <View style={{ flex: 1, display: show ? "flex" : "none" }}>{children}</View>;
 }

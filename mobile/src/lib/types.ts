@@ -52,6 +52,7 @@ export type Property = {
   property_type: string;
   listing_kind: "sale" | "rent";
   city: string;
+  state: string | null;
   locality: string | null;
   price: number;
   status: string;
@@ -68,4 +69,4 @@ export type Property = {
 
 export type DashboardStats = { openLeads: number; newThisWeek: number; wonThisMonth: number; activeListings: number };
 
-export type OrgProfile = { name: string; slug: string | null; city: string | null };
+export type OrgProfile = { name: string; slug: string | null; city: string | null; state: string | null };

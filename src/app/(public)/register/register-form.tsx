@@ -7,9 +7,9 @@ import { createClient } from "@/lib/supabase/client";
 
 const emptyForm = { fullName: "", companyName: "", email: "", password: "", confirmPassword: "" };
 
-export function RegisterForm({ disabled }: { disabled: boolean }) {
+export function RegisterForm({ disabled, initialEmail }: { disabled: boolean; initialEmail?: string }) {
   const router = useRouter();
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState({ ...emptyForm, email: initialEmail ?? "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
