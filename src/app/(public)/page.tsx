@@ -10,6 +10,12 @@ import { appUrl } from "@/lib/site";
 // brix4.com: the property portal. Brokers use the app on agent.brix4.com (see src/proxy.ts).
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "Brix4 — homes for sale and rent, direct from local agents",
+  description: "Flats, villas, plots and offices for sale and rent across India. Call or WhatsApp the listing agent directly.",
+  openGraph: { title: "Brix4 — homes for sale and rent, direct from local agents" }
+};
+
 const POPULAR = ["Bengaluru", "Hyderabad", "Chennai", "Pune", "Mumbai", "Delhi", "Gurugram", "Noida", "Kolkata", "Ahmedabad"];
 
 const promises = [
@@ -52,7 +58,7 @@ export default async function PortalHomePage() {
           <div>
             <h2 className="font-heading text-2xl font-semibold tracking-tight">Just listed</h2>
             <p className="text-sm text-[color:var(--muted-foreground)]">
-              {total ? `${total.toLocaleString("en-IN")} homes and offices from Brix4 agents` : "New homes are being added by agents every day"}
+              {total ? `${total.toLocaleString("en-IN")} listing${total === 1 ? "" : "s"} from Brix4 agents` : "New homes are being added by agents every day"}
             </p>
           </div>
           {total ? (

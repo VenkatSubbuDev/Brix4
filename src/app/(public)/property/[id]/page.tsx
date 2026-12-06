@@ -81,7 +81,8 @@ export default async function ListingPage({ params }: Props) {
               <p className="text-xs font-semibold uppercase tracking-wide text-[color:var(--brand)]">
                 For {l.listing_kind === "rent" ? "rent" : "sale"}
               </p>
-              <h1 className="mt-1 font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{headline}</h1>
+              <h1 className="mt-1 font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{l.title}</h1>
+              <p className="text-sm text-[color:var(--muted-foreground)]">{headline}</p>
               <p className="mt-1 font-heading text-3xl font-semibold">{listingPrice(l)}</p>
               {place ? (
                 <p className="mt-2 flex items-center gap-1 text-sm text-[color:var(--muted-foreground)]">
@@ -115,7 +116,6 @@ export default async function ListingPage({ params }: Props) {
                 <p className="mt-2 whitespace-pre-line text-sm leading-6">{l.description}</p>
               </section>
             ) : null}
-            <p className="text-xs text-[color:var(--muted-foreground)]">Listing title from the agent: {l.title}</p>
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">

@@ -36,6 +36,8 @@ test("add a listing, add a matching lead, log a call", async ({ page }, testInfo
   await page.getByLabel(/^Locality/).fill("Whitefield");
   await page.getByLabel(/^City/).fill("Bengaluru");
   await page.getByLabel(/^BHK/).fill("3");
+  // Test listings stay off the public portal.
+  await page.getByLabel("Show on my public site").uncheck();
   await page.getByRole("button", { name: "Save listing" }).click();
   await expect(page.getByRole("heading", { name: `E2E 3 BHK Whitefield ${tag}` })).toBeVisible();
   await expect(page.getByText("₹1.5 Cr").first()).toBeVisible();
@@ -62,4 +64,24 @@ test("add a listing, add a matching lead, log a call", async ({ page }, testInfo
   await log.getByText("Tomorrow", { exact: true }).click();
   await log.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("E2E: wants to visit Saturday")).toBeVisible();
+});
+
+test("a 99acres lead sent to the import address lands in Leads", async ({ page, request }, testInfo) => {
+  const tag = `${stamp}${testInfo.project.name === "phone" ? "p" : "d"}`;
+  await logIn(page);
+  await page.goto("/dashboard/settings");
+  const address = await page.getByLabel("Lead import address").inputValue();
+  expect(address).toMatch(/\/api\/inbound\/[0-9a-f]{64}$/);
+
+  // The same text a 99acres lead email has, as an email-to-webhook tool would post it.
+  const phone = `97${stamp}${testInfo.project.name === "phone" ? "22" : "11"}`;
+  // Node cannot resolve agent.localhost; the address works on any host, so post to the same path here.
+  const res = await request.post(new URL(address).pathname, {
+    headers: { "content-type": "text/plain" },
+    data: `You have received a response on 99acres.com\nName: E2E Portal Lead ${tag}\nMobile: +91 ${phone}\nMessage: 3 BHK in Whitefield`
+  });
+  expect(await res.json()).toMatchObject({ ok: true, source: "99acres" });
+
+  await page.goto(`/dashboard/leads?q=${encodeURIComponent(`E2E Portal Lead ${tag}`)}`);
+  await expect(page.getByRole("link", { name: `E2E Portal Lead ${tag}` }).first()).toBeVisible();
 });

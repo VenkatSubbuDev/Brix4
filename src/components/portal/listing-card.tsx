@@ -39,11 +39,11 @@ export function ListingCard({ listing: l, priority = false }: { listing: PortalL
       <div className="flex flex-1 flex-col gap-1 p-4">
         <p className="font-heading text-xl font-semibold">{listingPrice(l)}</p>
         <h3 className="font-semibold leading-snug">
-          <Link href={`/property/${l.id}`} className="after:absolute after:inset-0">
-            {listingHeadline(l)}
-            {l.project_name ? ` in ${l.project_name}` : ""}
+          <Link href={`/property/${l.id}`} className="line-clamp-2 after:absolute after:inset-0">
+            {l.title}
           </Link>
         </h3>
+        <p className="text-sm">{listingHeadline(l)}</p>
         {place ? (
           <p className="flex items-center gap-1 text-sm text-[color:var(--muted-foreground)]">
             <MapPin className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{place}</span>

@@ -94,9 +94,9 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
         <label className="flex items-start gap-2 text-sm sm:col-span-2">
           <input type="checkbox" name="is_public" defaultChecked={p?.is_public ?? true} className="mt-0.5" />
           <span>
-            Show on my public site
+            Show on my public site and brix4.com
             <span className="block text-xs text-[color:var(--muted-foreground)]">
-              Only available listings are shown. Owner details are never public.
+              Buyers can call or WhatsApp you from it. Only available listings are shown; owner details are never public.
             </span>
           </span>
         </label>
