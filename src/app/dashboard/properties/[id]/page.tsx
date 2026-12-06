@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { ContactButtons } from "@/components/leads/contact-buttons";
+import { ListingPhotos } from "@/components/properties/listing-photos";
 import { PropertyForm } from "@/components/properties/property-form";
 import { formatINR, whatsappUrl } from "@/lib/format";
 import { labelFor } from "@/lib/leads/constants";
@@ -27,6 +28,8 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
     [p.bedrooms ? `${p.bedrooms} BHK` : null, p.area_sqft ? `${p.area_sqft} sq ft` : null, propertyLabel("furnishing", p.furnishing) !== "—" ? propertyLabel("furnishing", p.furnishing) : null]
       .filter(Boolean)
       .join(" · "),
+    p.latitude != null && p.longitude != null ? `Location: https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` : null,
+    p.media_urls?.[0] ? `Photo: ${p.media_urls[0]}` : null,
     siteLink ? `More: ${siteLink}` : null
   ]
     .filter(Boolean)
@@ -62,6 +65,14 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
         <PropertyForm action={updateProperty.bind(null, p.id)} property={p} owner={ownerDetails} submitLabel="Save changes" />
 
         <aside className="space-y-4">
+          <ListingPhotos
+            orgId={session.org.orgId}
+            propertyId={p.id}
+            photos={p.media_urls ?? []}
+            latitude={p.latitude}
+            longitude={p.longitude}
+          />
+
           <section className="surface-panel p-0">
             <h2 className="border-b border-[color:var(--border)] px-4 py-2.5 text-sm font-semibold">
               Matching buyers <span className="font-normal text-[color:var(--muted-foreground)]">({matchingLeads.length})</span>

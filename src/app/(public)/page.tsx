@@ -8,6 +8,7 @@ import {
   MessageCircle,
   Phone
 } from "lucide-react";
+import { CookieSettingsButton } from "@/components/analytics";
 import { followUps } from "@/lib/mock-data";
 
 const features = [
@@ -164,8 +165,15 @@ export default function HomePage() {
       </section>
 
       <footer className="border-t border-[color:var(--border)]">
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 text-xs text-[color:var(--muted-foreground)] sm:px-6 lg:px-8">
-          © {new Date().getFullYear()} Brix4
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap gap-x-5 gap-y-2 px-4 py-6 text-xs text-[color:var(--muted-foreground)] sm:px-6 lg:px-8">
+          <span>© {new Date().getFullYear()} Brix4</span>
+          <Link href="/privacy" className="hover:text-[color:var(--foreground)]">
+            Privacy
+          </Link>
+          <Link href="/terms" className="hover:text-[color:var(--foreground)]">
+            Terms
+          </Link>
+          <CookieSettingsButton />
         </div>
       </footer>
     </main>

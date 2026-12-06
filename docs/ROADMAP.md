@@ -1,6 +1,6 @@
 # Brix4 — what's built and what's next
 
-Updated 5 Dec 2026.
+Updated 6 Dec 2026.
 
 ## Where Brix4 stands against the portals
 
@@ -53,7 +53,7 @@ What a broker gets from Brix4 that the portals don't give:
 Ship the first four before charging anyone. Then let the pilot brokers reorder the rest.
 
 1. ~~**Go live on brix4.com**~~ Done 5 Dec 2026: Vercel project `brix4`, domains `brix4.com`, `www` (redirects), `*.brix4.com`, nameservers on Vercel DNS.
-2. **Photos on listings** (2 days). Supabase Storage `property-media` bucket, upload from phone camera, first photo on the agent site and in WhatsApp shares.
+2. ~~**Photos on listings**~~ Built 6 Dec 2026: upload on web and from the Android camera/gallery, cover photo on the agent site and in shares, map pin from the phone.
 3. **Team invites** (2 days). Owner invites by phone/email, picks role; assignment of new website leads round-robin.
 4. **Site visits** (2 days). Schedule from a lead, reminder on the day, feedback after (liked / not liked / why).
 5. **Portal lead capture** (3–5 days). Forward 99acres / MagicBricks / Housing lead emails to a Brix4 address → parsed into leads automatically.
@@ -71,7 +71,16 @@ Ship the first four before charging anyone. Then let the pilot brokers reorder t
     Limits enforced in the database. GST invoice from Razorpay.
 12. **Custom domains** for agencies that want `raviproperties.in` instead of `ravi.brix4.com` (Vercel domains API).
 
+**Platform admin** (built 6 Dec 2026): `/dashboard/admin` for Brix4 staff. Agencies with plan, status (trial, active, payment due,
+suspended, cancelled) and paid-until date, set by hand until Razorpay; users with last active, app and approximate city; listings by category.
+
 ## Needs you (not code)
+
+- **Apply `supabase/migrations/20261206000000_platform_admin.sql`** in the Supabase SQL editor, then make yourself admin:
+  `insert into public.platform_admins (user_id) select id from auth.users where email = '<your email>';`
+- **Analytics (optional)**: create a GA4 property and a Clarity project, add `NEXT_PUBLIC_GA_MEASUREMENT_ID` and
+  `NEXT_PUBLIC_CLARITY_PROJECT_ID` in Vercel → Settings → Environment Variables, redeploy.
+- **support@brix4.com**: the privacy and terms pages use it. Set up the mailbox or forwarding (Vercel DNS → MX records), or change `src/lib/legal.ts`.
 
 - **Google sign-in**: create an OAuth client in Google Cloud Console, paste the Client ID and Secret into Supabase → Authentication → Providers → Google.
 - **GitHub secrets** (repo Settings → Secrets → Actions): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` for the APK;

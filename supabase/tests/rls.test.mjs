@@ -227,5 +227,46 @@ ok((await as(C, "select * from message_templates")).rows.length === 0, "outsider
 ok((await as(B, "update message_templates set body = 'x'")).affectedRows === 0, "telecaller cannot edit templates");
 ok((await as(A, "update message_templates set body = 'Hello {name}'")).affectedRows === 1, "owner edits template");
 
+console.log("\nPlatform admin");
+ok(/Only Brix4 admins/.test(await fails(A, "select admin_overview()") ?? ""), "agency owner cannot open the admin overview");
+ok(/Only Brix4 admins/.test(await fails(B, "select * from admin_agencies()") ?? ""), "member cannot list all agencies");
+ok(!!(await fails("anon", "select * from admin_users()")), "anon cannot list users");
+ok(!!(await fails(A, "insert into platform_admins (user_id) values ($1)", [A])), "nobody can make themselves admin");
+ok((await as(A, "select is_platform_admin() as v")).rows[0].v === false, "owner is not an admin");
+ok(!!(await fails(A, "update organizations set subscription_status = 'active', plan = 'pro' where id = $1", [orgA])), "owner cannot change their own plan or status");
+ok(/Only Brix4 admins/.test(await fails(A, "select admin_update_subscription($1, 'pro', 'active')", [orgA]) ?? ""), "owner cannot call the admin plan update");
+
+await db.query("insert into platform_admins (user_id) values ($1)", [C]);
+ok((await as(C, "select is_platform_admin() as v")).rows[0].v === true, "admin row makes C an admin");
+const overview = (await as(C, "select admin_overview() as o")).rows[0].o;
+ok(overview.agencies >= 3 && overview.leads >= 1 && overview.listings >= 1, "admin sees platform totals", JSON.stringify(overview).slice(0, 200));
+const agencies = (await as(C, "select * from admin_agencies()")).rows;
+const rowA = agencies.find((r) => r.id === orgA);
+ok(!!rowA && Number(rowA.members) >= 2 && Number(rowA.leads) >= 1, "admin lists every agency with team and lead counts");
+ok((await as(C, "select * from admin_users()")).rows.length >= 3, "admin lists users");
+ok((await as(C, "select * from admin_listings(p_org => $1)", [orgA])).rows.length >= 1, "admin lists another agency's listings");
+ok((await as(C, "select * from admin_agency_members($1)", [orgA])).rows.length >= 2, "admin sees an agency's team");
+ok(!(await fails(C, "select admin_update_subscription($1, 'pro', 'active', now() + interval '30 days', 'Paid by UPI')", [orgA])), "admin changes plan and status");
+const subA = await one("select plan, subscription_status, admin_notes from organizations where id = $1", [orgA]);
+ok(subA.plan === "pro" && subA.subscription_status === "active" && subA.admin_notes === "Paid by UPI", "plan change is saved");
+ok(/subscription_status_check/.test(await fails(C, "select admin_update_subscription($1, 'pro', 'bogus')", [orgA]) ?? ""), "unknown status rejected");
+ok((await as(A, "select subscription_status from organizations where id = $1", [orgA])).rows[0].subscription_status === "active", "owner can read their own status");
+
+await as(C, "select admin_update_subscription($1, 'pro', 'suspended')", [orgA]);
+ok((await as("anon", "select * from get_agent_site('ravi')")).rows.length === 0, "suspended agency's site goes offline");
+await as(C, "select admin_update_subscription($1, 'pro', 'active')", [orgA]);
+ok((await as("anon", "select * from get_agent_site('ravi')")).rows.length === 1, "site is back after reactivating");
+await db.query("delete from platform_admins where user_id = $1", [C]);
+
+console.log("\nActivity and listing location");
+ok(!(await fails(B, "select record_activity('web', 'Bengaluru', 'Karnataka', 'IN')")), "user records activity");
+const seen = await one("select last_platform, last_city, last_country, last_seen_at is not null as seen from profiles where id = $1", [B]);
+ok(seen.seen && seen.last_platform === "web" && seen.last_city === "Bengaluru" && seen.last_country === "IN", "activity saved", JSON.stringify(seen));
+await as(B, "select record_activity('android')");
+ok((await one("select last_platform, last_city from profiles where id = $1", [B])).last_city === "Bengaluru", "phone activity keeps the last known city");
+ok(!!(await fails("anon", "select record_activity('web', 'X')")), "anon cannot record activity");
+ok(!(await fails(A, "update properties set latitude = 12.97, longitude = 77.75 where id = $1", [P3])), "member saves listing location");
+ok(/properties_lat_lng_together/.test(await fails(A, "update properties set latitude = 12.97, longitude = null where id = $1", [P3]) ?? ""), "latitude without longitude rejected");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

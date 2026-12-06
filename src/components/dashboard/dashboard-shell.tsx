@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, ChartNoAxesColumn, Ellipsis, LayoutDashboard, LogOut, Megaphone, Menu, Search, Settings2, Users, X } from "lucide-react";
+import { Building2, ChartNoAxesColumn, Ellipsis, LayoutDashboard, LogOut, Megaphone, Menu, Search, Settings2, ShieldCheck, Users, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ROLE_LABELS } from "@/lib/leads/constants";
@@ -23,11 +23,15 @@ export type ShellUser = {
   orgName: string;
   role: string;
   memberships: { orgId: string; orgName: string; role: string }[];
+  isPlatformAdmin?: boolean;
 };
+
+const adminLink = { href: "/dashboard/admin", label: "Admin", icon: ShieldCheck };
 
 export function DashboardShell({ user, children }: { user: ShellUser; children: ReactNode }) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const links = user.isPlatformAdmin ? [...navigation, adminLink] : navigation;
 
   return (
     <div className="min-h-screen bg-[color:var(--background)]">
@@ -84,7 +88,7 @@ export function DashboardShell({ user, children }: { user: ShellUser; children: 
           className={`fixed inset-y-[3.5rem] left-0 z-30 flex w-[220px] flex-col border-r border-[color:var(--border)] bg-[color:var(--background)] px-3 py-4 transition-transform duration-200 lg:sticky lg:top-[3.5rem] lg:h-[calc(100vh-3.5rem)] lg:translate-x-0 ${isOpen ? "translate-x-0" : "-translate-x-full"}`}
         >
           <nav className="space-y-1">
-            {navigation.map(({ href, label, icon: Icon }) => {
+            {links.map(({ href, label, icon: Icon }) => {
               const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
 
               return (
