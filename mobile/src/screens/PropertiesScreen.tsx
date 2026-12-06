@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
-import { Chip, ErrorText, Icon, SearchBox, StatusPill, colors, styles } from "../components/ui";
+import { Button, Chip, ErrorText, Icon, SearchBox, StatusPill, colors, styles } from "../components/ui";
+import { CardSkeleton } from "../components/Skeleton";
 import { listProperties } from "../lib/data";
 import { formatINR, propertyLabel } from "../lib/shared";
 import { useSession } from "../lib/session";
@@ -14,7 +15,15 @@ const TABS = [
   { value: "all", label: "All" }
 ];
 
-export function PropertiesScreen({ openProperty }: { openProperty: (id: string) => void }) {
+export function PropertiesScreen({
+  openProperty,
+  addProperty,
+  refreshKey
+}: {
+  openProperty: (id: string) => void;
+  addProperty: () => void;
+  refreshKey: number;
+}) {
   const { org } = useSession();
   const [status, setStatus] = useState("active");
   const [search, setSearch] = useState("");
@@ -43,12 +52,15 @@ export function PropertiesScreen({ openProperty }: { openProperty: (id: string) 
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   return (
     <View style={styles.screen}>
       <View style={{ padding: 16, paddingBottom: 8, gap: 10 }}>
-        <Text style={styles.h1}>Listings</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text style={styles.h1}>Listings</Text>
+          <Button title="Add listing" icon="add" onPress={addProperty} />
+        </View>
         <SearchBox placeholder="Title, locality or project" value={search} onChangeText={setSearch} autoCapitalize="none" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {TABS.map((t) => (
@@ -61,7 +73,7 @@ export function PropertiesScreen({ openProperty }: { openProperty: (id: string) 
         data={items}
         keyExtractor={(p) => p.id}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 10 }}
-        refreshing={loading}
+        refreshing={loading && items.length > 0}
         onRefresh={load}
         renderItem={({ item: p }) => (
           <Pressable onPress={() => openProperty(p.id)} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
@@ -87,11 +99,13 @@ export function PropertiesScreen({ openProperty }: { openProperty: (id: string) 
           </Pressable>
         )}
         ListEmptyComponent={
-          !loading ? (
+          loading ? (
+            <CardSkeleton />
+          ) : (
             <Text style={[styles.muted, { paddingVertical: 16 }]}>
-              No listings here. Add properties on the Brix4 website; they show up here and on your public site.
+              No listings here. Tap "Add listing" to add one with photos and location; it also shows on your website.
             </Text>
-          ) : undefined
+          )
         }
       />
     </View>

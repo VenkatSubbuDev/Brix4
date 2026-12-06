@@ -1,0 +1,284 @@
+import { useEffect, useMemo, useState } from "react";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Button, Chip, ChipRow, ErrorText, Field, Icon, colors, styles } from "../components/ui";
+import { createProperty, getOrgProfile } from "../lib/data";
+import { MAX_PHOTOS, addListingPhotos, choosePhotos, currentLocation } from "../lib/device";
+import {
+  INDIA_STATES,
+  LISTING_PROPERTY_TYPES,
+  canonicalCity,
+  citySuggestions,
+  formatINR,
+  parseIndianAmount,
+  stateByName,
+  stateForCity
+} from "../lib/shared";
+import { useSession } from "../lib/session";
+
+const BHK = ["1", "2", "3", "4", "5+"];
+const NO_BHK = new Set(["plot", "commercial_office", "commercial_shop", "warehouse", "agricultural_land"]);
+
+/** Add a listing from the phone, standing at the property: location from GPS, photos from the camera. */
+export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => void }) {
+  const { org } = useSession();
+  const [kind, setKind] = useState<"sale" | "rent">("sale");
+  const [type, setType] = useState<string>("apartment");
+  const [bhk, setBhk] = useState<string | null>(null);
+  const [price, setPrice] = useState("");
+  const [area, setArea] = useState("");
+  const [title, setTitle] = useState("");
+  const [locality, setLocality] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("");
+  const [showStates, setShowStates] = useState(false);
+  const [pin, setPin] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [ownerName, setOwnerName] = useState("");
+  const [ownerPhone, setOwnerPhone] = useState("");
+  const [isPublic, setIsPublic] = useState(true);
+  const [busy, setBusy] = useState<null | "location" | "photos" | "save">(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Start from the agency's city.
+  useEffect(() => {
+    if (!org) return;
+    getOrgProfile(org.orgId)
+      .then((p) => {
+        if (p?.city) setCity((c) => c || p.city!);
+        if (p?.state || p?.city) setState((s) => s || p?.state || stateForCity(p?.city ?? "")?.name || "");
+      })
+      .catch(() => {});
+  }, [org]);
+
+  const parsedPrice = parseIndianAmount(price);
+  const needsBhk = !NO_BHK.has(type);
+  const typeLabel = LISTING_PROPERTY_TYPES.find((t) => t.value === type)?.label ?? "Property";
+  const autoTitle = [needsBhk && bhk ? `${bhk} BHK` : "", typeLabel, locality.trim() ? `in ${locality.trim()}` : ""]
+    .filter(Boolean)
+    .join(" ");
+
+  const cityOptions = useMemo(() => {
+    const q = city.trim().toLowerCase();
+    const all = citySuggestions(state || null);
+    if (!q) return all.slice(0, 8);
+    const exact = all.some((c) => c.toLowerCase() === q);
+    return exact ? [] : all.filter((c) => c.toLowerCase().includes(q)).slice(0, 8);
+  }, [city, state]);
+
+  function pickCity(c: string) {
+    const clean = canonicalCity(c);
+    setCity(clean);
+    const s = stateForCity(clean);
+    if (s) setState(s.name);
+  }
+
+  async function useMyLocation() {
+    setError(null);
+    setBusy("location");
+    try {
+      const here = await currentLocation();
+      if (!here) return;
+      setPin({ latitude: here.latitude, longitude: here.longitude });
+      if (here.locality && !locality) setLocality(here.locality);
+      if (here.city) pickCity(here.city);
+      const s = stateByName(here.region);
+      if (s) setState(s.name);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function addPhotos(source: "camera" | "gallery") {
+    setError(null);
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) return setError(`A listing can have up to ${MAX_PHOTOS} photos.`);
+    setBusy("photos");
+    try {
+      const picked = await choosePhotos(source, room);
+      setPhotos((p) => [...p, ...picked].slice(0, MAX_PHOTOS));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function save() {
+    if (!org) return;
+    setError(null);
+    if (!parsedPrice) return setError(kind === "rent" ? "Enter the rent per month, like 25000." : "Enter the price, like 85 L or 1.2 Cr.");
+    const cleanCity = canonicalCity(city);
+    if (!cleanCity) return setError("Enter the city.");
+    const areaNum = area.trim() ? Number.parseInt(area, 10) : null;
+    if (areaNum !== null && (!Number.isFinite(areaNum) || areaNum <= 0)) return setError("Area should be in sq ft, like 1250.");
+    setBusy("save");
+    const res = await createProperty(
+      org.orgId,
+      {
+        title: title.trim() || autoTitle,
+        property_type: type,
+        listing_kind: kind,
+        price: parsedPrice,
+        city: cleanCity,
+        state: stateByName(state)?.name ?? stateForCity(cleanCity)?.name ?? null,
+        locality: locality.trim() || null,
+        bedrooms: needsBhk && bhk ? Number.parseInt(bhk, 10) : null,
+        area_sqft: areaNum,
+        is_public: isPublic,
+        latitude: pin?.latitude ?? null,
+        longitude: pin?.longitude ?? null
+      },
+      { owner_name: ownerName.trim() || null, owner_phone: ownerPhone.trim() || null }
+    );
+    if (!res.id) {
+      setBusy(null);
+      return setError(res.error ?? "Couldn't save the listing.");
+    }
+    if (photos.length) {
+      try {
+        await addListingPhotos(org.orgId, res.id, [], photos);
+      } catch (e) {
+        setBusy(null);
+        setError(`Listing saved, but photos didn't upload: ${(e as Error).message}. Add them from the listing.`);
+        return onCreated(res.id);
+      }
+    }
+    setBusy(null);
+    if (res.error) setError(res.error);
+    onCreated(res.id);
+  }
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView style={styles.screen} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <Text style={styles.h1}>Add listing</Text>
+
+        <ChipRow>
+          <Chip label="For sale" selected={kind === "sale"} onPress={() => setKind("sale")} />
+          <Chip label="For rent" selected={kind === "rent"} onPress={() => setKind("rent")} />
+        </ChipRow>
+
+        <Text style={styles.label}>Type</Text>
+        <ChipRow>
+          {LISTING_PROPERTY_TYPES.map((t) => (
+            <Chip key={t.value} label={t.label} selected={type === t.value} onPress={() => setType(t.value)} />
+          ))}
+        </ChipRow>
+
+        {needsBhk ? (
+          <>
+            <Text style={styles.label}>BHK</Text>
+            <ChipRow>
+              {BHK.map((b) => (
+                <Chip key={b} label={b} selected={bhk === b} onPress={() => setBhk(bhk === b ? null : b)} />
+              ))}
+            </ChipRow>
+          </>
+        ) : null}
+
+        <Field
+          label={kind === "rent" ? "Rent per month" : "Price"}
+          placeholder={kind === "rent" ? "25000" : "85 L or 1.2 Cr"}
+          value={price}
+          onChangeText={setPrice}
+          keyboardType="default"
+        />
+        {parsedPrice ? <Text style={[styles.muted, { marginTop: -8 }]}>{formatINR(parsedPrice)}</Text> : null}
+        <Field label="Area (sq ft)" placeholder="1250" value={area} onChangeText={setArea} keyboardType="number-pad" />
+
+        <View style={[styles.card, { gap: 12 }]}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={{ fontWeight: "700", fontSize: 15, color: colors.foreground }}>Location</Text>
+            {pin ? (
+              <Text style={{ color: colors.whatsapp, fontSize: 12, fontWeight: "600" }}>Pinned on map</Text>
+            ) : null}
+          </View>
+          <Button
+            title={pin ? "Update from my location" : "Use my location (I'm at the property)"}
+            icon="locate-outline"
+            variant="secondary"
+            loading={busy === "location"}
+            onPress={useMyLocation}
+          />
+          <Field label="Locality / area" placeholder="Whitefield" value={locality} onChangeText={setLocality} />
+          <Field label="City" placeholder="Bengaluru" value={city} onChangeText={setCity} onBlur={() => city && pickCity(city)} />
+          {cityOptions.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+              {cityOptions.map((c) => (
+                <Chip key={c} label={c} onPress={() => pickCity(c)} />
+              ))}
+            </ScrollView>
+          ) : null}
+          <Pressable
+            onPress={() => setShowStates((v) => !v)}
+            style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4 }}
+            accessibilityRole="button"
+          >
+            <Text style={styles.label}>State</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Text style={{ color: state ? colors.foreground : colors.muted, fontSize: 15 }}>{state || "Choose state"}</Text>
+              <Icon name={showStates ? "chevron-up" : "chevron-down"} color={colors.muted} />
+            </View>
+          </Pressable>
+          {showStates ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {INDIA_STATES.map((s) => (
+                <Chip
+                  key={s.code}
+                  label={s.name}
+                  selected={state === s.name}
+                  onPress={() => {
+                    setState(s.name);
+                    setShowStates(false);
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        <View style={[styles.card, { gap: 10 }]}>
+          <Text style={{ fontWeight: "700", fontSize: 15, color: colors.foreground }}>
+            Photos <Text style={styles.muted}>({photos.length}/{MAX_PHOTOS}) · the first is the cover</Text>
+          </Text>
+          {photos.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {photos.map((b64, i) => (
+                <Pressable key={i} onLongPress={() => setPhotos((p) => p.filter((_, j) => j !== i))} accessibilityHint="Long-press to remove">
+                  <Image source={{ uri: `data:image/jpeg;base64,${b64}` }} style={{ width: 96, height: 72, borderRadius: 8 }} />
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Button title="Take photo" icon="camera-outline" variant="secondary" loading={busy === "photos"} onPress={() => addPhotos("camera")} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button title="Gallery" icon="images-outline" variant="secondary" onPress={() => addPhotos("gallery")} />
+            </View>
+          </View>
+          {photos.length ? <Text style={[styles.muted, { fontSize: 12 }]}>Long-press a photo to remove it.</Text> : null}
+        </View>
+
+        <Field label="Title (optional)" placeholder={autoTitle} value={title} onChangeText={setTitle} />
+
+        <View style={[styles.card, { gap: 10 }]}>
+          <Text style={{ fontWeight: "700", fontSize: 15, color: colors.foreground }}>Owner (only your team sees this)</Text>
+          <Field label="Owner name" value={ownerName} onChangeText={setOwnerName} />
+          <Field label="Owner phone" value={ownerPhone} onChangeText={setOwnerPhone} keyboardType="phone-pad" />
+        </View>
+
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text style={{ fontSize: 15, color: colors.foreground, flex: 1 }}>Show on my website</Text>
+          <Switch value={isPublic} onValueChange={setIsPublic} trackColor={{ true: colors.brand }} />
+        </View>
+
+        <ErrorText message={error} />
+        <Button title={busy === "save" ? "Saving…" : "Save listing"} onPress={save} loading={busy === "save"} />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

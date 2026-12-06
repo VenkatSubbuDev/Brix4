@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseIndianAmount } from "@/lib/format";
+import { canonicalCity, stateByName, stateForCity } from "@/lib/india-locations";
 import { getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, isPropertyStatus } from "./constants";
@@ -23,7 +24,8 @@ const oneOf = <T extends readonly { value: string }[]>(list: T, v: string) => (l
 
 function fieldsFromForm(fd: FormData) {
   const title = str(fd, "title");
-  const city = str(fd, "city");
+  const city = canonicalCity(str(fd, "city"));
+  const state = stateByName(str(fd, "state"))?.name ?? stateForCity(city)?.name ?? null;
   const price = parseIndianAmount(str(fd, "price"));
   const type = oneOf(LISTING_PROPERTY_TYPES, str(fd, "property_type"));
   const status = str(fd, "status");
@@ -42,6 +44,7 @@ function fieldsFromForm(fd: FormData) {
       listing_kind: str(fd, "listing_kind") === "rent" ? "rent" : "sale",
       market: market === "resale" || market === "new_project" ? market : null,
       city,
+      state,
       locality: optional(fd, "locality"),
       price,
       status: isPropertyStatus(status) ? status : "available",

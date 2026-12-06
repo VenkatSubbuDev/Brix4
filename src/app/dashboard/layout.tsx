@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
+import { after } from "next/server";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
-import { getSubscriptionStatus, recordWebActivity } from "@/lib/activity";
+import { recordWebActivity } from "@/lib/activity";
 import { getSession } from "@/lib/session";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   // proxy.ts already redirects signed-out visitors; getSession() checks again and loads the agency.
   const session = await getSession();
-  const [status] = await Promise.all([getSubscriptionStatus(session.org.orgId), recordWebActivity()]);
-  const suspended = status === "suspended" && !session.isPlatformAdmin;
+  // Last-active is written after the response is sent, so it never slows the page down.
+  after(await recordWebActivity());
+  const suspended = session.org.subscriptionStatus === "suspended" && !session.isPlatformAdmin;
 
   return (
     <DashboardShell

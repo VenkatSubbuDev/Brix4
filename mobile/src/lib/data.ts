@@ -169,7 +169,7 @@ export async function createLead(
 // ---------------------------------------------------------------------------
 
 const PROPERTY_COLUMNS =
-  "id, title, property_type, listing_kind, city, locality, price, status, bedrooms, area_sqft, furnishing, possession, description, is_public, media_urls, latitude, longitude";
+  "id, title, property_type, listing_kind, city, state, locality, price, status, bedrooms, area_sqft, furnishing, possession, description, is_public, media_urls, latitude, longitude";
 const ACTIVE_PROPERTY_STATUSES = ["available", "token_received", "under_negotiation"];
 
 export async function getDashboardStats(orgId: string, onlyUserId?: string): Promise<DashboardStats> {
@@ -200,8 +200,42 @@ export async function getProfileName(userId: string) {
 }
 
 export async function getOrgProfile(orgId: string): Promise<OrgProfile | null> {
-  const { data } = await supabase.from("organizations").select("name, slug, city").eq("id", orgId).maybeSingle();
+  const { data } = await supabase.from("organizations").select("name, slug, city, state").eq("id", orgId).maybeSingle();
   return (data as OrgProfile | null) ?? null;
+}
+
+export type NewProperty = {
+  title: string;
+  property_type: string;
+  listing_kind: "sale" | "rent";
+  price: number;
+  city: string;
+  state: string | null;
+  locality: string | null;
+  bedrooms: number | null;
+  area_sqft: number | null;
+  is_public: boolean;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+/** Saves a listing (and the private owner details, if given). Same rules as the web's createProperty. */
+export async function createProperty(
+  orgId: string,
+  p: NewProperty,
+  owner: { owner_name: string | null; owner_phone: string | null }
+): Promise<{ id?: string; error?: string }> {
+  const { data, error } = await supabase
+    .from("properties")
+    .insert({ ...p, org_id: orgId, status: "available" })
+    .select("id")
+    .single();
+  if (error) return { error: error.message };
+  if (owner.owner_name || owner.owner_phone) {
+    const { error: ownerError } = await supabase.from("property_private").upsert({ property_id: data.id, org_id: orgId, ...owner });
+    if (ownerError) return { id: data.id, error: `Listing saved, but the owner details weren't: ${ownerError.message}` };
+  }
+  return { id: data.id };
 }
 
 export async function listProperties(orgId: string, opts: { status: string; q: string }) {

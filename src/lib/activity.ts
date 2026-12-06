@@ -21,26 +21,22 @@ export function locationFromHeaders(h: Headers) {
 
 /**
  * Marks the signed-in user as active, with the city their network is in (no GPS, no prompt).
- * The database writes at most every 10 minutes per user. Never blocks the page on failure.
+ * Reads the request now and returns the write to run later with after(), so it never slows a page down.
+ * The database writes at most every 10 minutes per user. Failures are ignored.
  */
-export async function recordWebActivity() {
-  try {
-    const location = locationFromHeaders(await headers());
-    const supabase = await createClient();
-    await supabase.rpc("record_activity", {
-      p_platform: "web",
-      p_city: location.city,
-      p_region: location.region,
-      p_country: location.country
-    });
-  } catch {
-    // Activity is nice to have; the dashboard must still load.
-  }
-}
-
-/** The active agency's subscription status, or null if unknown (e.g. migration not applied). */
-export async function getSubscriptionStatus(orgId: string): Promise<string | null> {
+export async function recordWebActivity(): Promise<() => Promise<void>> {
+  const location = locationFromHeaders(await headers());
   const supabase = await createClient();
-  const { data } = await supabase.from("organizations").select("subscription_status").eq("id", orgId).maybeSingle();
-  return (data as { subscription_status?: string } | null)?.subscription_status ?? null;
+  return async () => {
+    try {
+      await supabase.rpc("record_activity", {
+        p_platform: "web",
+        p_city: location.city,
+        p_region: location.region,
+        p_country: location.country
+      });
+    } catch {
+      // Activity is nice to have; the dashboard must still load.
+    }
+  };
 }

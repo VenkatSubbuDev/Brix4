@@ -2,6 +2,7 @@
 
 import { useActionState, type ReactNode } from "react";
 import { submitKeepingValues } from "@/components/leads/submit";
+import { LocationFields } from "@/components/location-fields";
 import { formatINR } from "@/lib/format";
 import type { PropertyActionState } from "@/lib/properties/actions";
 import { FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PROPERTY_STATUSES } from "@/lib/properties/constants";
@@ -13,6 +14,7 @@ type Props = {
   owner?: PropertyPrivate | null;
   submitLabel: string;
   defaultCity?: string;
+  defaultState?: string;
 };
 
 function Field({ label, hint, children, wide }: { label: string; hint?: string; children: ReactNode; wide?: boolean }) {
@@ -32,7 +34,7 @@ function priceInput(price: number | undefined) {
   return String(price);
 }
 
-export function PropertyForm({ action, property: p, owner, submitLabel, defaultCity }: Props) {
+export function PropertyForm({ action, property: p, owner, submitLabel, defaultCity, defaultState }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
@@ -69,12 +71,7 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
             ))}
           </select>
         </Field>
-        <Field label="Locality">
-          <input name="locality" defaultValue={p?.locality ?? ""} className="input-field" placeholder="Whitefield" />
-        </Field>
-        <Field label="City">
-          <input name="city" required defaultValue={p?.city ?? defaultCity ?? ""} className="input-field" placeholder="Bengaluru" />
-        </Field>
+        <LocationFields city={p?.city ?? defaultCity} state={p?.state ?? defaultState} locality={p?.locality} cityRequired />
         <Field label="BHK">
           <input name="bedrooms" type="number" min={0} max={20} defaultValue={p?.bedrooms ?? ""} className="input-field" />
         </Field>

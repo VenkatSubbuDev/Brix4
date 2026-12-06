@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { canonicalCity, stateByName, stateForCity } from "@/lib/india-locations";
 import { getSession } from "@/lib/session";
 import { RESERVED_SLUGS, SLUG_PATTERN, toSlug } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -30,7 +31,8 @@ export async function updateAgencyProfile(_prev: SettingsState, fd: FormData): P
     .update({
       name,
       slug,
-      city: str(fd, "city") || null,
+      city: canonicalCity(str(fd, "city")) || null,
+      state: stateByName(str(fd, "state"))?.name ?? stateForCity(str(fd, "city"))?.name ?? null,
       phone: str(fd, "phone") || null,
       whatsapp_number: str(fd, "whatsapp_number") || null,
       rera_agent_number: str(fd, "rera_agent_number") || null

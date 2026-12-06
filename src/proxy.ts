@@ -4,7 +4,7 @@ import { slugFromHost } from "@/lib/site";
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 // Paths that work the same on every host, including agent subdomains (ravi.brix4.com/dashboard).
-const APP_PATHS = ["/dashboard", "/login", "/register", "/auth"];
+const APP_PATHS = ["/dashboard", "/login", "/register", "/auth", "/join"];
 
 /**
  * 1. Agent subdomains: ravi.brix4.com/ is served by /b/ravi (the agent's public site).
@@ -52,10 +52,10 @@ export async function proxy(request: NextRequest) {
     }
   });
 
-  // getUser() validates the token with Supabase; don't trust getSession() on the server.
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
+  // getClaims() verifies the token's signature (locally with the project's signing keys, else via Supabase Auth)
+  // and refreshes an expired session. Don't trust getSession() on the server.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims?.sub ? claimsData.claims : null;
 
   if (isDashboard && !user) {
     return redirectTo("/login", { next: pathname + search });

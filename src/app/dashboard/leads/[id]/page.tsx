@@ -7,6 +7,7 @@ import { LogInteractionForm } from "@/components/leads/log-interaction-form";
 import { StatusBadge } from "@/components/leads/status-badge";
 import { StatusForm } from "@/components/leads/status-form";
 import { WhatsAppTemplates } from "@/components/leads/whatsapp-templates";
+import { ScheduleVisitForm, VisitOutcomeForm } from "@/components/visits/visit-forms";
 import { formatDate, formatDateTime, formatINR, formatPhone, toIstInputValue } from "@/lib/format";
 import { updateLead } from "@/lib/leads/actions";
 import { labelFor } from "@/lib/leads/constants";
@@ -16,6 +17,7 @@ import { getOrgProfile, getTemplates } from "@/lib/org";
 import { getMatchingProperties } from "@/lib/properties/queries";
 import { getSession } from "@/lib/session";
 import { agentSiteUrl } from "@/lib/site";
+import { getLeadVisits } from "@/lib/visits/queries";
 
 /** "new → lost: Bought elsewhere" -> "New → Lost: Bought elsewhere". Only the stage names are relabelled. */
 function formatStatusNote(note: string) {
@@ -30,12 +32,13 @@ function formatStatusNote(note: string) {
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await getSession();
-  const [result, team, properties, org, { templates }] = await Promise.all([
+  const [result, team, properties, org, { templates }, visits] = await Promise.all([
     getLead(session.org.orgId, id),
     getTeam(session.org.orgId),
     getPropertyOptions(session.org.orgId),
     getOrgProfile(session.org.orgId),
-    getTemplates(session.org.orgId)
+    getTemplates(session.org.orgId),
+    getLeadVisits(session.org.orgId, id)
   ]);
   if (!result) notFound();
 
@@ -138,6 +141,34 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <aside className="space-y-6">
           <section className="surface-panel">
             <StatusForm leadId={lead.id} status={lead.status} />
+          </section>
+
+          <section className="surface-panel space-y-3">
+            <h2 className="font-semibold">Site visits</h2>
+            {visits.length ? (
+              <ul className="space-y-3 text-sm">
+                {visits.map((v) => (
+                  <li key={v.id} className="space-y-1.5 border-b border-[color:var(--border)] pb-3 last:border-0 last:pb-0">
+                    <p className="font-medium">
+                      {formatDateTime(v.scheduled_for)}
+                      <span className="font-normal text-[color:var(--muted-foreground)]">
+                        {" "}
+                        · {v.status === "completed" ? "Done" : v.status === "no_show" ? "No-show" : v.status === "cancelled" ? "Cancelled" : "Scheduled"}
+                      </span>
+                    </p>
+                    {v.properties ? <p className="text-[color:var(--muted-foreground)]">{v.properties.title}</p> : null}
+                    {v.feedback_reason ? <p>{v.feedback_reason}</p> : null}
+                    {v.status === "scheduled" ? <VisitOutcomeForm visitId={v.id} /> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <details className="group" open={visits.length === 0}>
+              <summary className="cursor-pointer text-sm font-medium text-[color:var(--brand)]">Schedule a site visit</summary>
+              <div className="mt-3">
+                <ScheduleVisitForm leadId={lead.id} properties={properties} defaultPropertyId={matches[0]?.id ?? lead.properties?.id ?? null} />
+              </div>
+            </details>
           </section>
 
           {lead.phone ? (

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { submitKeepingValues } from "@/components/leads/submit";
+import { LocationFields } from "@/components/location-fields";
 import { saveTemplate, updateAgencyProfile, type SettingsState } from "@/lib/settings-actions";
 import { ROOT_DOMAIN, toSlug } from "@/lib/site";
 import type { OrgProfile } from "@/lib/org";
@@ -23,10 +24,8 @@ export function AgencyProfileForm({ org, canEdit }: { org: OrgProfile; canEdit: 
           <span className="text-sm font-medium">Agency name</span>
           <input name="name" required defaultValue={org.name} className="input-field" />
         </label>
-        <label className="block space-y-1.5">
-          <span className="text-sm font-medium">City</span>
-          <input name="city" defaultValue={org.city ?? ""} className="input-field" placeholder="Bengaluru" />
-        </label>
+        <span className="hidden sm:block" />
+        <LocationFields city={org.city} state={org.state} showLocality={false} />
         <label className="block space-y-1.5 sm:col-span-2">
           <span className="text-sm font-medium">Your site address</span>
           <div className="flex items-center gap-1">

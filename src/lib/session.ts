@@ -7,7 +7,7 @@ export const ACTIVE_ORG_COOKIE = "brix4-org";
 
 export type Role = "owner" | "manager" | "telecaller" | "field_agent";
 
-export type Membership = { orgId: string; orgName: string; role: Role };
+export type Membership = { orgId: string; orgName: string; role: Role; subscriptionStatus: string | null };
 
 export type Session = {
   userId: string;
@@ -25,15 +25,16 @@ export type Session = {
  */
 export const getSession = cache(async (): Promise<Session> => {
   const supabase = await createClient();
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  // Verified JWT claims: no round trip to Supabase Auth when the project uses asymmetric signing keys.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  if (!claims?.sub) redirect("/login");
+  const user = { id: claims.sub, email: (claims.email as string | undefined) ?? null };
 
   const [{ data: memberRows, error }, { data: profile }, { data: isAdmin }] = await Promise.all([
     supabase
       .from("organization_members")
-      .select("org_id, role, created_at, organizations(name)")
+      .select("org_id, role, created_at, organizations(name, subscription_status)")
       .eq("user_id", user.id)
       .order("created_at"),
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
@@ -45,7 +46,8 @@ export const getSession = cache(async (): Promise<Session> => {
   const memberships: Membership[] = (memberRows ?? []).map((m) => ({
     orgId: m.org_id,
     role: m.role as Role,
-    orgName: (m.organizations as unknown as { name: string } | null)?.name ?? "My agency"
+    orgName: (m.organizations as unknown as { name: string } | null)?.name ?? "My agency",
+    subscriptionStatus: (m.organizations as unknown as { subscription_status?: string } | null)?.subscription_status ?? null
   }));
   if (memberships.length === 0) {
     // Signup trigger creates an agency for every user, so this only happens if the migrations weren't applied.
@@ -57,7 +59,7 @@ export const getSession = cache(async (): Promise<Session> => {
 
   return {
     userId: user.id,
-    email: user.email ?? null,
+    email: user.email,
     fullName: profile?.full_name ?? null,
     memberships,
     org,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { Button, ErrorText, Icon, LeadRow, SectionTitle, StatCard, colors, styles } from "../components/ui";
+import { RowSkeleton, StatsSkeleton } from "../components/Skeleton";
 import { getDashboardStats, getFollowUps, getProfileName } from "../lib/data";
 import { formatDate } from "../lib/shared";
 import { useSession } from "../lib/session";
@@ -16,11 +17,13 @@ function greeting() {
 export function HomeScreen({
   openLead,
   addLead,
+  addProperty,
   goTo,
   refreshKey
 }: {
   openLead: (id: string) => void;
   addLead: () => void;
+  addProperty: () => void;
   goTo: (tab: "leads" | "properties") => void;
   refreshKey: number;
 }) {
@@ -95,7 +98,12 @@ export function HomeScreen({
         </Text>
       </View>
 
-      <View style={{ marginTop: -44, paddingHorizontal: 16, flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+      {!stats && !error ? (
+        <View style={{ marginTop: -44, paddingHorizontal: 16 }}>
+          <StatsSkeleton />
+        </View>
+      ) : null}
+      <View style={{ marginTop: -44, paddingHorizontal: 16, flexDirection: "row", flexWrap: "wrap", gap: 10, display: stats || error ? "flex" : "none" }}>
         <StatCard
           label="Calls due today"
           value={dueNow}
@@ -125,14 +133,14 @@ export function HomeScreen({
           <Button title="Add lead" icon="person-add-outline" onPress={addLead} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button title="Listings" icon="business-outline" variant="secondary" onPress={() => goTo("properties")} />
+          <Button title="Add listing" icon="business-outline" variant="secondary" onPress={addProperty} />
         </View>
       </View>
 
       <View style={{ paddingHorizontal: 16 }}>
         <ErrorText message={error} />
       </View>
-      {!data && !error ? <Text style={[styles.muted, { paddingHorizontal: 16 }]}>Loading…</Text> : null}
+      {!data && !error ? <RowSkeleton count={5} /> : null}
       {data ? (
         <>
           {section("Overdue", data.overdue, true)}
