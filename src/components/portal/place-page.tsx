@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Star } from "lucide-react";
 import { formatINR } from "@/lib/format";
-import { filtersToQuery, placeSlug, type LocalityStats, type PortalListing } from "@/lib/portal";
+import { filtersToQuery, placeSlug, type LocalityReview, type LocalityReviewSummary, type LocalityStats, type PortalListing, type TrendPoint } from "@/lib/portal";
 import { portalUrl } from "@/lib/site";
 import { ListingCard } from "./listing-card";
+import { LocalityReviewForm } from "./locality-reviews";
 import { PortalFooter } from "./portal-footer";
+import { PriceTrend } from "./price-trend";
 
 type Crumb = { name: string; href: string };
 
@@ -17,7 +19,10 @@ export function PlacePage({
   stats,
   listings,
   total,
-  localities
+  localities,
+  trend,
+  reviews,
+  projects
 }: {
   title: string;
   crumbs: Crumb[];
@@ -27,6 +32,9 @@ export function PlacePage({
   listings: PortalListing[];
   total: number;
   localities?: LocalityStats[];
+  trend: TrendPoint[];
+  reviews?: { reviews: LocalityReview[]; summary: LocalityReviewSummary | null };
+  projects?: React.ReactNode;
 }) {
   const explore = (kind?: "sale" | "rent") => `/explore${filtersToQuery({ city, locality: locality ?? null, kind: kind ?? null })}`;
   const jsonLd = {
@@ -86,6 +94,61 @@ export function PlacePage({
             ))}
           </ul>
         </section>
+
+        <PriceTrend points={trend} />
+
+        {projects}
+
+        {reviews && locality ? (
+          <section className="grid gap-6 lg:grid-cols-[1fr_380px]">
+            <div className="space-y-3">
+              <h2 className="font-heading text-xl font-semibold">What people say about {locality}</h2>
+              {reviews.summary ? (
+                <dl className="surface-panel grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                  {(
+                    [
+                      ["Overall", reviews.summary.avg],
+                      ["Getting around", reviews.summary.connectivity],
+                      ["Safety", reviews.summary.safety],
+                      ["Shops, schools, hospitals", reviews.summary.amenities]
+                    ] as [string, number | null][]
+                  ).map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-xs text-[color:var(--muted-foreground)]">{k}</dt>
+                      <dd className="inline-flex items-center gap-1 font-semibold">
+                        {v ?? "—"} {v ? <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> : null}
+                      </dd>
+                    </div>
+                  ))}
+                  <p className="col-span-full text-xs text-[color:var(--muted-foreground)]">
+                    From {reviews.summary.total} review{reviews.summary.total === 1 ? "" : "s"}
+                  </p>
+                </dl>
+              ) : null}
+              {reviews.reviews.length ? (
+                <ul className="space-y-3">
+                  {reviews.reviews.map((r, i) => (
+                    <li key={i} className="surface-panel space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium">
+                          {r.reviewer}
+                          {r.lives_here ? <span className="ml-2 text-xs font-normal text-[color:var(--muted-foreground)]">Lives or works here</span> : null}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-sm">
+                          {r.rating} <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                        </span>
+                      </div>
+                      {r.comment ? <p className="whitespace-pre-line text-sm">{r.comment}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-[color:var(--muted-foreground)]">No reviews yet. Know the area? Be the first to rate it.</p>
+              )}
+            </div>
+            <LocalityReviewForm city={city} locality={locality} path={crumbs[crumbs.length - 1].href} />
+          </section>
+        ) : null}
 
         {localities?.length ? (
           <section className="space-y-3">

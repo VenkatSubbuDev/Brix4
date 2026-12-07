@@ -22,11 +22,15 @@ const LIST_COLUMNS = `id, full_name, phone, email, source, status, next_follow_u
 export const PAGE_SIZE = 50;
 
 export async function getMemberships(userId: string): Promise<Membership[]> {
-  const { data, error } = await supabase
-    .from("organization_members")
-    .select("org_id, role, organizations(name)")
-    .eq("user_id", userId)
-    .order("created_at");
+  const query = () =>
+    supabase.from("organization_members").select("org_id, role, organizations(name)").eq("user_id", userId).order("created_at");
+  let { data, error } = await query();
+  if (!error && !data?.length) {
+    // Sign-up doesn't create an agency any more (brix4.com buyers don't need one); create it on first app start.
+    const ensured = await supabase.rpc("ensure_my_agency");
+    if (ensured.error) throw ensured.error;
+    ({ data, error } = await query());
+  }
   if (error) throw error;
   return (data ?? []).map((m) => {
     const org = m.organizations as unknown as { name: string } | null;

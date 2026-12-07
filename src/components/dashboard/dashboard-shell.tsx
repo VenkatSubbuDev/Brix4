@@ -5,6 +5,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { usePathname } from "next/navigation";
 import {
   Building2,
+  Landmark,
   CalendarCheck,
   ChartNoAxesColumn,
   Contact,
@@ -29,6 +30,7 @@ const navigation = [
   { href: "/dashboard", label: "Today", icon: LayoutDashboard },
   { href: "/dashboard/leads", label: "Leads", icon: Users },
   { href: "/dashboard/properties", label: "Properties", icon: Building2 },
+  { href: "/dashboard/projects", label: "New projects", icon: Landmark },
   { href: "/dashboard/visits", label: "Site visits", icon: CalendarCheck },
   { href: "/dashboard/owners", label: "Owners", icon: Contact },
   { href: "/dashboard/team", label: "Team", icon: UserCog, managers: true },

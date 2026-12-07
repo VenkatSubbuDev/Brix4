@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { PlacePage } from "@/components/portal/place-page";
-import { EMPTY_FILTERS, getLocalities, getPortalCities, placeSlug, searchListings } from "@/lib/portal";
+import { ProjectGrid } from "@/components/portal/project-card";
+import { EMPTY_FILTERS, getLocalities, getLocalityReviews, getLocalityTrend, getPortalCities, getPortalProjects, placeSlug, searchListings } from "@/lib/portal";
 import { portalUrl } from "@/lib/site";
 
 type Props = { params: Promise<{ city: string; locality: string }> };
@@ -30,7 +31,12 @@ export default async function LocalityPage({ params }: Props) {
   const { city, locality } = await params;
   const p = await findPlace(city, locality);
   if (!p) notFound();
-  const { listings, total } = await searchListings({ ...EMPTY_FILTERS, city: p.city, locality: p.locality.locality }, { limit: 12 });
+  const [{ listings, total }, trend, reviews, projects] = await Promise.all([
+    searchListings({ ...EMPTY_FILTERS, city: p.city, locality: p.locality.locality }, { limit: 12 }),
+    getLocalityTrend(p.city, p.locality.locality),
+    getLocalityReviews(p.city, p.locality.locality),
+    getPortalProjects(p.city, p.locality.locality, 6)
+  ]);
   return (
     <PlacePage
       title={`Property in ${p.locality.locality}, ${p.city}`}
@@ -44,6 +50,9 @@ export default async function LocalityPage({ params }: Props) {
       stats={p.locality}
       listings={listings}
       total={total}
+      trend={trend}
+      reviews={reviews}
+      projects={<ProjectGrid projects={projects} title={`New projects in ${p.locality.locality}`} />}
     />
   );
 }

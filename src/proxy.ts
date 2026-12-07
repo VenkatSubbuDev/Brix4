@@ -36,10 +36,13 @@ export async function proxy(request: NextRequest) {
     url.pathname = pathname === "/" ? `/b/${slug}` : `/b/${slug}${pathname}`;
     return NextResponse.rewrite(url);
   }
-  if (!isAppPath) return NextResponse.next();
+  // brix4.com buyer accounts: keep a signed-in buyer's session fresh (only when they have a session cookie).
+  const hasSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+  const isPortalAccount = isPortalHost(host) && (pathname.startsWith("/account") || hasSession);
+  if (!isAppPath && !isPortalAccount) return NextResponse.next();
 
   const isDashboard = pathname.startsWith("/dashboard");
-  const isAuthPage = pathname === "/login" || pathname === "/register";
+  const isAuthPage = isAppPath && (pathname === "/login" || pathname === "/register");
 
   const redirectTo = (path: string, params: Record<string, string> = {}) => {
     const url = request.nextUrl.clone();

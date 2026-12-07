@@ -17,6 +17,7 @@ export type Property = {
   area_sqft: number | null;
   description: string | null;
   project_name: string | null;
+  project_id: string | null;
   tower: string | null;
   floor_number: number | null;
   unit_number: string | null;
@@ -50,7 +51,7 @@ export type PropertyPrivate = {
 };
 
 export const PROPERTY_COLUMNS =
-  "id, title, property_type, listing_kind, market, city, state, locality, price, status, bedrooms, bathrooms, area_sqft, description, project_name, tower, floor_number, unit_number, facing, furnishing, possession, rera_number, is_public, media_urls, latitude, longitude, amenities, video_url, floor_plan_url, maintenance_monthly, deposit, available_from, parking, pets_allowed, verified_at, created_at, updated_at";
+  "id, title, property_type, listing_kind, market, city, state, locality, price, status, bedrooms, bathrooms, area_sqft, description, project_name, project_id, tower, floor_number, unit_number, facing, furnishing, possession, rera_number, is_public, media_urls, latitude, longitude, amenities, video_url, floor_plan_url, maintenance_monthly, deposit, available_from, parking, pets_allowed, verified_at, created_at, updated_at";
 
 export type PropertyFilters = { status?: string; kind?: string; q?: string };
 

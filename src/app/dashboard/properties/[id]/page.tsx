@@ -7,6 +7,7 @@ import { PropertyForm } from "@/components/properties/property-form";
 import { formatINR, whatsappUrl } from "@/lib/format";
 import { labelFor } from "@/lib/leads/constants";
 import { getOrgProfile } from "@/lib/org";
+import { getProjectOptions } from "@/lib/projects/queries";
 import { deleteProperty, updateProperty } from "@/lib/properties/actions";
 import { propertyLabel } from "@/lib/properties/constants";
 import { getProperty } from "@/lib/properties/queries";
@@ -16,7 +17,7 @@ import { agentSiteUrl } from "@/lib/site";
 export default async function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await getSession();
-  const [result, org] = await Promise.all([getProperty(session.org.orgId, id), getOrgProfile(session.org.orgId)]);
+  const [result, org, projects] = await Promise.all([getProperty(session.org.orgId, id), getOrgProfile(session.org.orgId), getProjectOptions(session.org.orgId)]);
   if (!result) notFound();
   const { property: p, ownerDetails, interestedLeads, matchingLeads } = result;
 
@@ -67,7 +68,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
-        <PropertyForm action={updateProperty.bind(null, p.id)} property={p} owner={ownerDetails} submitLabel="Save changes" />
+        <PropertyForm action={updateProperty.bind(null, p.id)} projects={projects} property={p} owner={ownerDetails} submitLabel="Save changes" />
 
         <aside className="space-y-4">
           <ListingPhotos

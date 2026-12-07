@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
 import { formatDate, formatINR, formatPhone } from "@/lib/format";
-import { getAgencyReviews, getDuplicates, getReports } from "@/lib/admin";
-import { hideReview, moderateListing } from "@/lib/admin-actions";
+import { getAgencyReviews, getDuplicates, getLocalityReviewsForAdmin, getReports } from "@/lib/admin";
+import { hideLocalityReview, hideReview, moderateListing } from "@/lib/admin-actions";
 import { REPORT_REASONS } from "@/lib/portal-format";
 
 export const metadata = { title: "Reports and reviews · Admin · Brix4" };
@@ -23,7 +23,7 @@ function Action({ fn, fields, label, danger }: { fn: (fd: FormData) => Promise<v
 }
 
 export default async function AdminModerationPage() {
-  const [reports, duplicates, reviews] = await Promise.all([getReports(), getDuplicates(), getAgencyReviews()]);
+  const [reports, duplicates, reviews, areaReviews] = await Promise.all([getReports(), getDuplicates(), getAgencyReviews(), getLocalityReviewsForAdmin()]);
   const groups = Map.groupBy(duplicates, (d) => d.group_key);
 
   return (
@@ -117,6 +117,39 @@ export default async function AdminModerationPage() {
                   </td>
                   <td className="px-4 py-2.5">
                     <Action fn={hideReview} fields={{ id: r.id, hidden: r.hidden ? "no" : "yes" }} label={r.hidden ? "Show again" : "Hide"} danger={!r.hidden} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="surface-panel overflow-x-auto p-0">
+        <h2 className="border-b border-[color:var(--border)] px-4 py-2.5 text-sm font-semibold">Area reviews ({areaReviews.length})</h2>
+        {areaReviews.length === 0 ? (
+          <p className="px-4 py-3 text-sm text-[color:var(--muted-foreground)]">No area reviews yet.</p>
+        ) : (
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <tbody className="divide-y divide-[color:var(--border)]">
+              {areaReviews.map((r) => (
+                <tr key={r.id} className={`align-top ${r.hidden ? "opacity-60" : ""}`}>
+                  <td className="px-4 py-2.5 font-medium">
+                    {r.locality}, {r.city}
+                  </td>
+                  <td className="px-4 py-2.5 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-0.5">
+                      {r.rating} <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <p className="max-w-md">{r.comment || <span className="text-[color:var(--muted-foreground)]">No comment</span>}</p>
+                    <p className="text-xs text-[color:var(--muted-foreground)]">
+                      {r.reviewer_name} · {formatDate(r.created_at)}
+                    </p>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <Action fn={hideLocalityReview} fields={{ id: r.id, hidden: r.hidden ? "no" : "yes" }} label={r.hidden ? "Show again" : "Hide"} danger={!r.hidden} />
                   </td>
                 </tr>
               ))}
