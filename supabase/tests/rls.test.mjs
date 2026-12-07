@@ -4,6 +4,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { readFileSync, readdirSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -473,6 +474,91 @@ ok((await as("anon", "select * from portal_sitemap()")).rows.some((r) => r.kind 
 await as(B, "delete from projects where id = $1", [PJ]);
 ok(!!(await one("select id from projects where id = $1", [PJ])), "telecaller cannot delete projects");
 
+
+console.log("\nPhase 3: owner listings");
+const OWN = "00000000-0000-4000-8000-0000000000a1";
+await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('${OWN}', 'owner@example.com', '{"full_name":"Lakshmi Nair"}')`);
+ok(/mobile number/.test((await fails(OWN, "select ensure_owner_account('Lakshmi Nair')")) ?? ""), "owner account needs a mobile number");
+const orgO = (await as(OWN, "select ensure_owner_account('Lakshmi Nair', '98450 77777') as o")).rows[0].o;
+ok((await one("select kind, plan from organizations where id = $1", [orgO])).kind === "owner", "owner account is an owner-kind organization");
+ok((await as(OWN, "select ensure_owner_account() as o")).rows[0].o === orgO, "ensure_owner_account is idempotent");
+ok((await as(OWN, "select ensure_my_agency() as o")).rows[0].o !== orgO, "agent app never uses the owner account");
+await as(C, "insert into organizations (name, created_by, kind, plan, featured_credits, subscription_status) values ('Sneaky', $1, 'owner', 'enterprise', 99, 'active')", [C]);
+const sneaky = await one("select kind, plan, featured_credits, subscription_status from organizations where name = 'Sneaky'");
+ok(sneaky.kind === "agency" && sneaky.plan === "pilot" && sneaky.featured_credits === 0 && sneaky.subscription_status === "trial", "users can't give a new organization a plan, credits or owner kind", JSON.stringify(sneaky));
+const OP = ["00000000-0000-4000-8000-0000000000a2", "00000000-0000-4000-8000-0000000000a3", "00000000-0000-4000-8000-0000000000a4", "00000000-0000-4000-8000-0000000000a5"];
+for (const id of OP.slice(0, 3)) {
+  await as(OWN, "insert into properties (id, org_id, title, property_type, listing_kind, city, locality, price, status, is_public, created_by) values ($1, $2, 'Owner flat', 'apartment', 'rent', 'Bengaluru', 'Indiranagar', 45000, 'available', true, $3)", [id, orgO, OWN]);
+}
+ok(/PLAN_LIMIT/.test((await fails(OWN, "insert into properties (id, org_id, title, property_type, city, price, status, is_public, created_by) values ($1, $2, 'Fourth', 'apartment', 'Bengaluru', 1, 'available', true, $3)", [OP[3], orgO, OWN])) ?? ""), "owners can have 3 live listings");
+ok(!(await fails(OWN, "insert into properties (id, org_id, title, property_type, city, price, status, is_public, created_by) values ($1, $2, 'Fourth', 'apartment', 'Bengaluru', 1, 'available', false, $3)", [OP[3], orgO, OWN])), "a 4th can be saved off the site");
+ok(/PLAN_LIMIT/.test((await fails(OWN, "update properties set is_public = true where id = $1", [OP[3]])) ?? ""), "and can't go live past the limit");
+const ownerRows = (await as("anon", "select * from portal_search(p_posted_by => 'owner')")).rows;
+ok(ownerRows.length === 3 && ownerRows.every((r) => r.posted_by === "owner" && r.agency_slug === null), "owner filter shows owner listings, marked Owner", JSON.stringify(ownerRows.map((r) => r.posted_by)));
+ok(ownerRows.every((r) => r.agency_phone === null && r.agency_whatsapp === null), "owner's number hidden from signed-out visitors");
+ok((await as(BUY, "select * from portal_search(p_posted_by => 'owner')")).rows.every((r) => r.agency_phone === "98450 77777"), "signed-in buyers see the owner's number");
+ok((await as("anon", "select * from portal_search(p_posted_by => 'agent')")).rows.every((r) => r.posted_by === "agent"), "agent filter hides owners");
+ok((await as("anon", "select * from portal_listing($1)", [OP[0]])).rows[0]?.agency_phone === null, "listing page hides the owner's number when signed out");
+await as(A, "update organizations set phone = '98450 00001' where id = $1", [orgA]);
+ok((await as("anon", "select * from portal_listing($1)", [P4])).rows[0]?.agency_phone === "98450 00001", "agency numbers stay public");
+ok(/Sign in/.test((await fails("anon", "select submit_portal_inquiry($1, 'Arjun', '97400 55512')", [OP[0]])) ?? ""), "contacting an owner needs sign-in");
+ok(!(await fails(BUY, "select submit_portal_inquiry($1, 'Kavya Rao', '97400 55513', 'Is it pet friendly?')", [OP[0]])), "signed-in buyer contacts the owner");
+ok(!!(await one("select id from leads where org_id = $1 and full_name = 'Kavya Rao'", [orgO])), "enquiry lands in the owner's leads");
+ok(!!(await one("select id from email_outbox where to_email = 'owner@example.com' and html like '%brix4.com/my-listings%'")), "owner is emailed a brix4.com link");
+
+console.log("\nPhase 3: plans, featured, payments");
+ok((await as("anon", "select * from plan_limits")).rows.length === 4 && (await as("anon", "select * from billing_products where active")).rows.length >= 7, "anyone reads plans and prices");
+ok(!!(await fails(A, "update billing_products set price_paise = 100")) || Number((await one("select min(price_paise) as m from billing_products")).m) > 100, "users can't change prices");
+ok(!!(await fails(A, "select admin_update_product('basic_month', 100, true)")), "only Brix4 staff edit prices");
+await as(A, "update properties set featured_until = now() + interval '1 year' where id = $1", [P4]);
+ok((await one("select featured_until from properties where id = $1", [P4])).featured_until === null, "agency cannot feature its own listing for free");
+ok(/No featured credits/.test((await fails(A, "select use_featured_credit($1)", [P4])) ?? ""), "no credits on the free plan");
+const sig = (data, key) => createHmac("sha256", key).update(data).digest("hex");
+const KEY = "test_key_secret", HOOK = "test_webhook_secret";
+const orderSig = (order, org, product, prop, amount) => sig(`${order}|${org}|${product}|${prop ?? ""}|${amount}`, KEY);
+ok(/not set up/.test((await fails(A, "select record_payment_order('order_1', $1, 'basic_month', null, 49900, 'x')", [orgA])) ?? ""), "payments off until Razorpay keys are in Vault");
+await db.exec(`create schema if not exists vault; create table if not exists vault.decrypted_secrets (name text, decrypted_secret text);
+  insert into vault.decrypted_secrets values ('razorpay_key_secret', '${KEY}'), ('razorpay_webhook_secret', '${HOOK}');`);
+ok(!!(await fails(A, "select record_payment_order('order_1', $1, 'basic_month', null, 49900, 'bad')", [orgA])), "order without the server's signature rejected");
+ok(/price/.test((await fails(A, "select record_payment_order('order_1', $1, 'basic_month', null, 100, $2)", [orgA, orderSig("order_1", orgA, "basic_month", null, 100)])) ?? ""), "order at the wrong price rejected");
+ok(!!(await fails(B, "select record_payment_order('order_1', $1, 'basic_month', null, 49900, $2)", [orgA, orderSig("order_1", orgA, "basic_month", null, 49900)])), "only the agency owner buys a plan");
+ok(/agencies/.test((await fails(OWN, "select record_payment_order('order_o', $1, 'basic_month', null, 49900, $2)", [orgO, orderSig("order_o", orgO, "basic_month", null, 49900)])) ?? ""), "private owners don't buy plans");
+ok(!(await fails(A, "select record_payment_order('order_1', $1, 'basic_month', null, 49900, $2)", [orgA, orderSig("order_1", orgA, "basic_month", null, 49900)])), "owner records a plan order");
+ok(!!(await fails(A, "select confirm_payment('order_1', 'pay_1', 'bad')")), "payment with a bad signature rejected");
+ok((await one("select plan from organizations where id = $1", [orgA])).plan === "pro", "plan unchanged until paid");
+ok((await as(A, "select confirm_payment('order_1', 'pay_1', $1) as ok", [sig("order_1|pay_1", KEY)])).rows[0].ok === true, "verified payment accepted");
+await as(A, "select confirm_payment('order_1', 'pay_1', $1)", [sig("order_1|pay_1", KEY)]);
+const paid = await one("select plan, subscription_status, featured_credits, plan_ends_at > now() + interval '29 days' as ends from organizations where id = $1", [orgA]);
+ok(paid.plan === "basic" && paid.subscription_status === "active" && paid.featured_credits === 2 && paid.ends, "plan active with its featured credits (once)", JSON.stringify(paid));
+ok((await as(A, "select * from org_billing($1)", [orgA])).rows[0]?.listing_limit === 50, "billing shows the plan's listing limit");
+ok(!!(await as(A, "select use_featured_credit($1) as u", [P4])).rows[0].u, "owner features a listing with a credit");
+ok((await one("select featured_credits from organizations where id = $1", [orgA])).featured_credits === 1, "credit spent");
+const top = (await as("anon", "select * from portal_search(p_city => 'Bengaluru')")).rows[0];
+ok(top?.id === P4 && top.featured === true, "featured listing comes first", JSON.stringify(top?.title));
+ok((await as("anon", "select * from portal_search(p_city => 'Bengaluru', p_sort => 'price_low')")).rows[0]?.id !== P4, "price sort ignores featured");
+const before = (await one("select featured_until from properties where id = $1", [P4])).featured_until;
+await as(A, "select record_payment_order('order_2', $1, 'featured_week', $2, 19900, $3)", [orgA, P4, orderSig("order_2", orgA, "featured_week", P4, 19900)]);
+const hook = (amount) => JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: "pay_2", order_id: "order_2", amount, status: "captured" } } } });
+ok(!!(await fails("anon", "select razorpay_webhook($1, 'bad')", [hook(19900)])), "webhook with a bad signature rejected");
+ok((await as("anon", "select razorpay_webhook($1, $2) as ok", [hook(100), sig(hook(100), HOOK)])).rows[0].ok === false, "underpaid webhook ignored");
+ok((await as("anon", "select razorpay_webhook($1, $2) as ok", [hook(19900), sig(hook(19900), HOOK)])).rows[0].ok === true, "webhook marks the featured order paid");
+const after7 = (await one("select featured_until from properties where id = $1", [P4])).featured_until;
+ok(after7 - before >= 6.9 * 86400000, "paid featuring adds 7 days");
+ok((await as(A, "select * from payment_orders")).rows.length === 2 && (await as(C, "select * from payment_orders")).rows.length === 0, "payment history is private to the agency");
+ok(!!(await fails(A, "select apply_payment('order_x', 'p', null)")), "nobody calls apply_payment directly");
+await db.query("update organizations set plan_ends_at = now() - interval '4 days' where id = $1", [orgA]);
+await db.query("select expire_plans()");
+ok((await one("select plan from organizations where id = $1", [orgA])).plan === "pilot", "lapsed plan drops to free after 3 days");
+
+console.log("\nPhase 3: WhatsApp");
+await as(A, "update organizations set whatsapp_number = '98450 12345' where id = $1", [orgA]);
+await as("anon", "select submit_portal_inquiry($1, 'Ravi', '97400 55520')", [P4]);
+ok(Number((await one("select count(*) as n from whatsapp_outbox")).n) === 0, "no WhatsApp messages until it's set up");
+await db.exec("insert into vault.decrypted_secrets values ('whatsapp_token', 't'), ('whatsapp_phone_number_id', '1')");
+await as("anon", "select submit_portal_inquiry($1, 'Ravi', '97400 55520', 'Call me')", [P4]);
+const wa = await one("select to_phone, template, params from whatsapp_outbox");
+ok(wa?.to_phone === "919845012345" && wa.template === "new_enquiry" && wa.params[0] === "Ravi", "new enquiry queued to the agency's WhatsApp", JSON.stringify(wa));
+ok(!!(await fails(A, "select * from whatsapp_outbox")) || (await as(A, "select * from whatsapp_outbox")).rows.length === 0, "WhatsApp queue not readable by users");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

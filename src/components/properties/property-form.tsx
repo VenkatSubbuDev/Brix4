@@ -17,6 +17,8 @@ type Props = {
   defaultState?: string;
   /** The agency's new projects, for linking a listing to its project page. */
   projects?: { id: string; name: string }[];
+  /** "owner": a private owner posting on brix4.com (no team-only owner section). */
+  variant?: "agent" | "owner";
 };
 
 function Field({ label, hint, children, wide }: { label: string; hint?: string; children: ReactNode; wide?: boolean }) {
@@ -36,7 +38,7 @@ function priceInput(price: number | undefined) {
   return String(price);
 }
 
-export function PropertyForm({ action, property: p, owner, submitLabel, defaultCity, defaultState, projects }: Props) {
+export function PropertyForm({ action, property: p, owner, submitLabel, defaultCity, defaultState, projects, variant = "agent" }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
@@ -95,12 +97,21 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
         </Field>
         <label className="flex items-start gap-2 text-sm sm:col-span-2">
           <input type="checkbox" name="is_public" defaultChecked={p?.is_public ?? true} className="mt-0.5" />
-          <span>
-            Show on my public site and brix4.com
-            <span className="block text-xs text-[color:var(--muted-foreground)]">
-              Buyers can call or WhatsApp you from it. Only available listings are shown; owner details are never public.
+          {variant === "owner" ? (
+            <span>
+              Show on brix4.com
+              <span className="block text-xs text-[color:var(--muted-foreground)]">
+                Signed-in buyers can call or WhatsApp you. Your number is hidden from visitors who aren&apos;t signed in.
+              </span>
             </span>
-          </span>
+          ) : (
+            <span>
+              Show on my public site and brix4.com
+              <span className="block text-xs text-[color:var(--muted-foreground)]">
+                Buyers can call or WhatsApp you from it. Only available listings are shown; owner details are never public.
+              </span>
+            </span>
+          )}
         </label>
       </section>
 
@@ -209,24 +220,27 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
         </Field>
       </section>
 
-      <section className="surface-panel grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <h2 className="font-semibold">Owner (private)</h2>
-          <p className="text-xs text-[color:var(--muted-foreground)]">Only your team sees this. Never shown on your public site.</p>
-        </div>
-        <Field label="Owner name">
-          <input name="owner_name" defaultValue={owner?.owner_name ?? ""} className="input-field" />
-        </Field>
-        <Field label="Owner phone">
-          <input name="owner_phone" type="tel" defaultValue={owner?.owner_phone ?? ""} className="input-field" />
-        </Field>
-        <Field label="Commission %">
-          <input name="commission_pct" type="number" step="0.1" min={0} max={100} defaultValue={owner?.commission_pct ?? ""} className="input-field" />
-        </Field>
-        <Field label="Notes about the owner" wide>
-          <textarea name="owner_notes" rows={2} defaultValue={owner?.owner_notes ?? ""} className="input-field" />
-        </Field>
-      </section>
+      {variant === "owner" ? null : (
+        <section className="surface-panel grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <h2 className="font-semibold">Owner (private)</h2>
+            <p className="text-xs text-[color:var(--muted-foreground)]">Only your team sees this. Never shown on your public site.</p>
+          </div>
+          <Field label="Owner name">
+            <input name="owner_name" defaultValue={owner?.owner_name ?? ""} className="input-field" />
+          </Field>
+          <Field label="Owner phone">
+            <input name="owner_phone" type="tel" defaultValue={owner?.owner_phone ?? ""} className="input-field" />
+          </Field>
+          <Field label="Commission %">
+            <input name="commission_pct" type="number" step="0.1" min={0} max={100} defaultValue={owner?.commission_pct ?? ""} className="input-field" />
+          </Field>
+          <Field label="Notes about the owner" wide>
+            <textarea name="owner_notes" rows={2} defaultValue={owner?.owner_notes ?? ""} className="input-field" />
+          </Field>
+        </section>
+
+      )}
 
       {state.error ? <p className="text-sm text-rose-600 dark:text-rose-300">{state.error}</p> : null}
       {state.message ? <p className="text-sm text-emerald-700 dark:text-emerald-300">{state.message}</p> : null}

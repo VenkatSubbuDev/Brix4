@@ -23,7 +23,12 @@ export const PAGE_SIZE = 50;
 
 export async function getMemberships(userId: string): Promise<Membership[]> {
   const query = () =>
-    supabase.from("organization_members").select("org_id, role, organizations(name)").eq("user_id", userId).order("created_at");
+    supabase
+      .from("organization_members")
+      .select("org_id, role, organizations!inner(name, kind)")
+      .eq("user_id", userId)
+      .neq("organizations.kind", "owner") // a private owner's brix4.com account isn't an agency
+      .order("created_at");
   let { data, error } = await query();
   if (!error && !data?.length) {
     // Sign-up doesn't create an agency any more (brix4.com buyers don't need one); create it on first app start.

@@ -34,9 +34,11 @@ export const getSession = cache(async (): Promise<Session> => {
   const memberQuery = () =>
     supabase
       .from("organization_members")
-      .select("org_id, role, created_at, organizations(name, subscription_status)")
+      .select("org_id, role, created_at, organizations(name, subscription_status, kind)")
       .eq("user_id", user.id)
-      .order("created_at");
+      .order("created_at")
+      // A private owner's brix4.com account isn't an agency; the agent app ignores it.
+      .then((r) => ({ ...r, data: r.data?.filter((m) => (m.organizations as unknown as { kind?: string } | null)?.kind !== "owner") ?? null }));
   const [first, { data: profile }, { data: isAdmin }] = await Promise.all([
     memberQuery(),
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),

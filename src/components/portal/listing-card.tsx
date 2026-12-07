@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, Camera, Home, MapPin, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Camera, Home, MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { propertyLabel } from "@/lib/properties/constants";
 import { listingHeadline, listingPrice, pricePerSqft, type PortalListing } from "@/lib/portal-format";
 import { CompareButton, ShortlistButton } from "./save-buttons";
@@ -31,6 +31,9 @@ export function ListingCard({ listing: l, priority = false }: { listing: PortalL
               <ShieldCheck className="h-3 w-3" /> Verified
             </span>
           ) : null}
+          {l.featured ? (
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 text-xs font-semibold text-amber-950">Featured</span>
+          ) : null}
         </span>
         <ShortlistButton id={l.id} className="absolute right-2 top-2" />
         {l.photo_count > 1 ? (
@@ -54,10 +57,19 @@ export function ListingCard({ listing: l, priority = false }: { listing: PortalL
         ) : null}
         {facts.length ? <p className="text-sm text-[color:var(--muted-foreground)]">{facts.join(" · ")}</p> : null}
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-          <p className="flex min-w-0 items-center gap-1 text-xs text-[color:var(--muted-foreground)]">
-            <BadgeCheck className={`h-3.5 w-3.5 shrink-0 ${l.agency_verified ? "text-emerald-600" : "opacity-50"}`} />
-            <span className="truncate">{l.agency_name}</span>
-          </p>
+          {l.posted_by === "owner" ? (
+            <p className="flex min-w-0 items-center gap-1 text-xs text-[color:var(--muted-foreground)]">
+              <span className="inline-flex items-center gap-1 rounded bg-sky-100 px-1.5 py-0.5 font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                <UserRound className="h-3 w-3" /> Owner
+              </span>
+              <span className="truncate">No brokerage</span>
+            </p>
+          ) : (
+            <p className="flex min-w-0 items-center gap-1 text-xs text-[color:var(--muted-foreground)]">
+              <BadgeCheck className={`h-3.5 w-3.5 shrink-0 ${l.agency_verified ? "text-emerald-600" : "opacity-50"}`} />
+              <span className="truncate">{l.agency_name}</span>
+            </p>
+          )}
           <CompareButton id={l.id} />
         </div>
       </div>
