@@ -26,6 +26,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # next-env.d.ts and route types are generated (gitignored); without them image imports fail to type-check.
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - name: Unit tests
         run: npm test
