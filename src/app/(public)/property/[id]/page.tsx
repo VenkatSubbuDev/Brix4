@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/json-ld";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Check, ChevronLeft, Home, LogIn, MapPin, MessageCircle, Phone, PlayCircle, ShieldCheck, Star, UserRound } from "lucide-react";
 import { StartChatForm } from "@/components/chat/chat-thread";
@@ -100,7 +101,21 @@ export default async function ListingPage({ params }: Props) {
 
   return (
     <main>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd
+        data={[
+          jsonLd,
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { name: "Brix4", path: "/" },
+              { name: l.city, path: `/in/${placeSlug(l.city)}` },
+              ...(l.locality ? [{ name: l.locality, path: `/in/${placeSlug(l.city)}/${placeSlug(l.locality)}` }] : []),
+              { name: l.title, path: `/property/${l.id}` }
+            ].map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: portalUrl(c.path) }))
+          }
+        ]}
+      />
       <RecordView id={l.id} />
       <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
         <nav className="flex flex-wrap items-center gap-1 text-sm text-[color:var(--muted-foreground)]" aria-label="Breadcrumb">

@@ -26,7 +26,12 @@ export const metadata: Metadata = {
   description,
   applicationName: "Brix4",
   openGraph: { type: "website", siteName: "Brix4", title: "Brix4 — CRM for real estate brokers", description, locale: "en_IN" },
-  twitter: { card: "summary_large_image" }
+  twitter: { card: "summary_large_image" },
+  // Google Search Console / Bing Webmaster Tools "HTML tag" verification codes, set in Vercel env.
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION } : undefined
+  }
 };
 
 const themeBootScript = `

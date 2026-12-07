@@ -20,7 +20,7 @@ import {
   searchListings,
   type PortalFilters
 } from "@/lib/portal";
-import { appUrl } from "@/lib/site";
+import { appUrl, portalUrl } from "@/lib/site";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -28,9 +28,19 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 const FILTER_AMENITIES = ["lift", "power_backup", "security", "gated", "gym", "pool", "clubhouse", "park", "ev_charging", "visitor_parking"];
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const f = parseFilters(await searchParams);
+  const params = await searchParams;
+  const f = parseFilters(params);
   const title = describeSearch(f);
-  return { title: `${title} | Brix4`, description: `${title}. Call or WhatsApp local agents directly on Brix4.` };
+  // Only searches people type into Google (place, buy/rent, type, BHK, owner) are indexed. Price ranges, free text,
+  // ticked extras, sort orders and the map view would make endless near-copies, so they stay out of the index.
+  const narrow = !!(f.q || f.min || f.max || f.furnishing || f.possession || f.amenities.length || f.verified || f.photos || f.pets);
+  const index = !narrow && f.sort === "newest" && params.view !== "map";
+  return {
+    title: `${title} | Brix4`,
+    description: `${title}. Call or WhatsApp the agent or owner directly on Brix4. Free for buyers and tenants.`,
+    alternates: { canonical: portalUrl(`/explore${filtersToQuery({ ...f, sort: "newest" })}`) },
+    robots: index ? undefined : { index: false, follow: true }
+  };
 }
 
 export default async function ExplorePage({ searchParams }: Props) {

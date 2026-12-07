@@ -3,6 +3,7 @@ import { ChevronRight, Star } from "lucide-react";
 import { formatINR } from "@/lib/format";
 import { filtersToQuery, placeSlug, type LocalityReview, type LocalityReviewSummary, type LocalityStats, type PortalListing, type TrendPoint } from "@/lib/portal";
 import { portalUrl } from "@/lib/site";
+import { JsonLd } from "@/components/json-ld";
 import { ListingCard } from "./listing-card";
 import { LocalityReviewForm } from "./locality-reviews";
 import { PortalFooter } from "./portal-footer";
@@ -22,7 +23,10 @@ export function PlacePage({
   localities,
   trend,
   reviews,
-  projects
+  projects,
+  intro,
+  faqs,
+  nearby
 }: {
   title: string;
   crumbs: Crumb[];
@@ -35,13 +39,33 @@ export function PlacePage({
   trend: TrendPoint[];
   reviews?: { reviews: LocalityReview[]; summary: LocalityReviewSummary | null };
   projects?: React.ReactNode;
+  intro?: string;
+  faqs?: { q: string; a: string }[];
+  /** Links to related place pages (nearby localities, other cities). */
+  nearby?: { title: string; links: { name: string; href: string }[] };
 }) {
   const explore = (kind?: "sale" | "rent") => `/explore${filtersToQuery({ city, locality: locality ?? null, kind: kind ?? null })}`;
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: portalUrl(c.href) }))
-  };
+  const jsonLd: object[] = [
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: portalUrl(c.href) }))
+    }
+  ];
+  if (listings.length)
+    jsonLd.push({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: title,
+      numberOfItems: total,
+      itemListElement: listings.map((l, i) => ({ "@type": "ListItem", position: i + 1, url: portalUrl(`/property/${l.id}`), name: l.title }))
+    });
+  if (faqs?.length)
+    jsonLd.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } }))
+    });
   const tiles: [string, string | null, string][] = [
     ["Homes for sale", stats.for_sale ? String(stats.for_sale) : "0", explore("sale")],
     ["Homes for rent", stats.for_rent ? String(stats.for_rent) : "0", explore("rent")],
@@ -51,7 +75,7 @@ export function PlacePage({
 
   return (
     <main>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={jsonLd} />
       <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
         <div className="space-y-2">
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-[color:var(--muted-foreground)]">
@@ -69,6 +93,7 @@ export function PlacePage({
             ))}
           </nav>
           <h1 className="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
+          {intro ? <p className="max-w-3xl text-sm text-[color:var(--muted-foreground)]">{intro}</p> : null}
         </div>
 
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -182,6 +207,38 @@ export function PlacePage({
               </table>
             </div>
           </section>
+        ) : null}
+
+        {faqs?.length ? (
+          <section className="space-y-3">
+            <h2 className="font-heading text-xl font-semibold">Questions people ask</h2>
+            <div className="surface-panel divide-y divide-[color:var(--border)] p-0">
+              {faqs.map((f) => (
+                <details key={f.q} className="group px-4 py-3">
+                  <summary className="cursor-pointer list-none font-medium">
+                    <span className="inline-flex items-center gap-2">
+                      <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+                      {f.q}
+                    </span>
+                  </summary>
+                  <p className="mt-2 pl-6 text-sm text-[color:var(--muted-foreground)]">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {nearby?.links.length ? (
+          <nav className="space-y-3" aria-label={nearby.title}>
+            <h2 className="font-heading text-xl font-semibold">{nearby.title}</h2>
+            <div className="flex flex-wrap gap-2">
+              {nearby.links.map((l) => (
+                <Link key={l.href} href={l.href} className="search-chip">
+                  {l.name}
+                </Link>
+              ))}
+            </div>
+          </nav>
         ) : null}
       </div>
       <PortalFooter />

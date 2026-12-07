@@ -1,10 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { appUrl, isAgentHost, isPortalHost, slugFromHost } from "@/lib/site";
+import { appUrl, isAgentHost, isPortalHost, portalUrl, slugFromHost } from "@/lib/site";
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 // Paths that work the same on every host, including agent subdomains (ravi.brix4.com/dashboard).
 const APP_PATHS = ["/dashboard", "/login", "/register", "/auth", "/join"];
+// Portal pages. On agent.brix4.com they move to brix4.com, so search engines see each page on one address only.
+const PORTAL_PATHS = ["/explore", "/in", "/property", "/project", "/projects", "/agency", "/post-property", "/my-listings", "/account", "/saved", "/compare", "/privacy", "/terms"];
 
 /**
  * 1. brix4.com is the property portal. The broker app lives on agent.brix4.com, so app pages opened on
@@ -25,6 +27,9 @@ export async function proxy(request: NextRequest) {
     if (pathname === "/" && request.nextUrl.searchParams.has("code")) {
       return NextResponse.redirect(appUrl(`/auth/callback${search}`));
     }
+  }
+  if (isAgentHost(host) && PORTAL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    return NextResponse.redirect(portalUrl(pathname + search), 308);
   }
   if (isAgentHost(host) && pathname === "/") {
     const url = request.nextUrl.clone();
