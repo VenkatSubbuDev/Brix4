@@ -17,6 +17,10 @@ import {
   Search,
   Settings2,
   CreditCard,
+  Bell,
+  MessageCircle,
+  HandCoins,
+  KeyRound,
   ShieldCheck,
   UserCog,
   Users,
@@ -33,6 +37,9 @@ const navigation = [
   { href: "/dashboard/properties", label: "Properties", icon: Building2 },
   { href: "/dashboard/projects", label: "New projects", icon: Landmark },
   { href: "/dashboard/visits", label: "Site visits", icon: CalendarCheck },
+  { href: "/dashboard/messages", label: "Messages", icon: MessageCircle },
+  { href: "/dashboard/deals", label: "Deals", icon: HandCoins },
+  { href: "/dashboard/rentals", label: "Rentals", icon: KeyRound },
   { href: "/dashboard/owners", label: "Owners", icon: Contact },
   { href: "/dashboard/team", label: "Team", icon: UserCog, managers: true },
   { href: "/dashboard/campaigns", label: "Ad campaigns", icon: Megaphone },
@@ -52,7 +59,7 @@ export type ShellUser = {
 
 const adminLink = { href: "/dashboard/admin", label: "Admin", icon: ShieldCheck };
 
-export function DashboardShell({ user, children }: { user: ShellUser; children: ReactNode }) {
+export function DashboardShell({ user, unread = 0, children }: { user: ShellUser; unread?: number; children: ReactNode }) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const canManage = user.role === "owner" || user.role === "manager";
@@ -91,6 +98,12 @@ export function DashboardShell({ user, children }: { user: ShellUser; children: 
           </form>
 
           <div className="flex items-center gap-3">
+            <Link href="/dashboard/notifications" className="icon-btn relative h-9 w-9" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} title="Notifications">
+              <Bell className="h-4 w-4" />
+              {unread ? (
+                <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">{unread > 99 ? "99+" : unread}</span>
+              ) : null}
+            </Link>
             <ThemeToggle />
             <div className="hidden text-right lg:block">
               <p className="text-sm font-semibold leading-tight text-[color:var(--foreground)]">{user.name}</p>

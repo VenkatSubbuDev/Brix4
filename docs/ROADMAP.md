@@ -65,8 +65,8 @@ Ship the first four before charging anyone. Then let the pilot brokers reorder t
    website/portal lead, visit reminders, and a shared WhatsApp inbox. Costs about ₹0.12–0.80 per conversation, charged by Meta.
 8. **Cloud calling** (1 week). Exotel or Knowlarity: click-to-call from the web (agent's phone rings first, then the buyer's),
    virtual number on the agent site, call recording and missed-call alerts, calls logged automatically. About ₹1–2 per minute plus a monthly number fee.
-9. **Deals and commission**. Token, agreement date, deal value, commission %, co-broking split, payment received.
-10. **Rentals**. Tenant, rent, deposit, agreement dates, renewal reminders.
+9. ~~**Deals and commission**~~ Built 7 Dec 2026 (Phase 4): token, agreement and registration dates, deal value, commission %, co-broking split, payment received, financial-year totals.
+10. ~~**Rentals**~~ Built 7 Dec 2026 (Phase 4): tenant, landlord, rent, deposit, agreement dates, one-click renewal, reminders 30 and 7 days before the end (in-app and email). Also in Phase 4: site-visit booking and buyer–agent chat on brix4.com, in-app notifications.
 11. **Billing** (after 5–10 brokers have used it for a month). Razorpay Subscriptions: Free (1 user, 50 leads), Pro (per user per month).
     Limits enforced in the database. GST invoice from Razorpay.
 12. **Custom domains** for agencies that want `raviproperties.in` instead of `ravi.brix4.com` (Vercel domains API).

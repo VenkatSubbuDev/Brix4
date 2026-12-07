@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MessageCircle, Phone, Plus } from "lucide-react";
+import { ConversationList } from "@/components/chat/conversation-list";
 import { PortalFooter } from "@/components/portal/portal-footer";
+import { orgConversations } from "@/lib/chat";
 import { formatDate, formatINR, phoneDigits, whatsappUrl } from "@/lib/format";
 import { getOwnerAccount, getOwnerListings } from "@/lib/owner";
 import { OwnerSetup } from "./owner-setup";
@@ -30,7 +32,7 @@ export default async function MyListingsPage() {
     );
   }
 
-  const { listings, enquiries } = await getOwnerListings(account.org.id);
+  const [{ listings, enquiries }, chats] = await Promise.all([getOwnerListings(account.org.id), orgConversations(account.org.id)]);
   const live = listings.filter((l) => l.is_public && l.status === "available").length;
   const titleOf = (id: string | null) => listings.find((l) => l.id === id)?.title ?? "your property";
 
@@ -90,6 +92,11 @@ export default async function MyListingsPage() {
             })}
           </ul>
         )}
+
+        <section className="space-y-3">
+          <h2 className="font-heading text-xl font-semibold">Messages</h2>
+          <ConversationList conversations={chats} side="agency" hrefBase="/my-listings/messages" empty="Buyers who sign in can message you about a listing. Their messages show here." />
+        </section>
 
         <section className="space-y-3">
           <h2 className="font-heading text-xl font-semibold">Enquiries</h2>

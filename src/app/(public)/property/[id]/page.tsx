@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Check, ChevronLeft, Home, LogIn, MapPin, MessageCircle, Phone, PlayCircle, ShieldCheck, Star, UserRound } from "lucide-react";
+import { StartChatForm } from "@/components/chat/chat-thread";
+import { BookVisitForm } from "@/components/portal/book-visit";
 import { ContactAgentForm } from "@/components/portal/contact-form";
 import { ListingCard } from "@/components/portal/listing-card";
 import { EmiCalculator, ReportListing } from "@/components/portal/listing-tools";
@@ -9,8 +11,9 @@ import { PortalFooter } from "@/components/portal/portal-footer";
 import { CompareButton, RecordView, ShortlistButton } from "@/components/portal/save-buttons";
 import { formatDate, formatINR, phoneDigits, whatsappUrl } from "@/lib/format";
 import { propertyLabel } from "@/lib/properties/constants";
-import { getListing, listingHeadline, listingPrice, placeSlug, pricePerSqft, similarListings, youtubeEmbed } from "@/lib/portal";
+import { getListing, nextVisitDays, listingHeadline, listingPrice, placeSlug, pricePerSqft, similarListings, youtubeEmbed } from "@/lib/portal";
 import { portalUrl } from "@/lib/site";
+import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -31,7 +34,16 @@ export default async function ListingPage({ params }: Props) {
   const { id } = await params;
   const l = await getListing(id);
   if (!l) notFound();
-  const similar = await similarListings(l.id);
+  const supabase = await createClient();
+  const [similar, { data: claims }] = await Promise.all([similarListings(l.id), supabase.auth.getClaims()]);
+  const viewer = claims?.claims?.sub ?? null;
+  const [{ data: profile }, { data: chat }] = viewer
+    ? await Promise.all([
+        supabase.from("profiles").select("full_name").eq("id", viewer).maybeSingle(),
+        supabase.from("conversations").select("id").eq("buyer_id", viewer).eq("property_id", l.id).maybeSingle()
+      ])
+    : [{ data: null }, { data: null }];
+  const myName = (profile?.full_name as string | undefined) ?? undefined;
 
   const place = [l.locality, l.city, l.state].filter(Boolean).join(", ");
   const headline = `${listingHeadline(l)}${l.project_name ? ` in ${l.project_name}` : ""}`;
@@ -284,13 +296,41 @@ export default async function ListingPage({ params }: Props) {
                 ) : null}
               </div>
               <div className={`border-t border-[color:var(--border)] pt-4 ${needsSignIn ? "hidden" : ""}`}>
-                <h2 className="mb-2 text-sm font-semibold">Ask for a call back or a site visit</h2>
+                <h2 className="mb-2 text-sm font-semibold">Ask for a call back</h2>
                 <ContactAgentForm
                   propertyId={l.id}
                   agencyName={l.agency_name}
                   defaultMessage={`I'm interested in this ${listingHeadline(l).toLowerCase()}. Please call me.`}
                 />
               </div>
+              <details className="border-t border-[color:var(--border)] pt-4">
+                <summary className="cursor-pointer text-sm font-semibold">Book a site visit</summary>
+                <div className="mt-3">
+                  {needsSignIn ? (
+                    <a href={signInHref} className="text-sm font-medium text-[color:var(--brand)]">
+                      Sign in to book a visit with the owner
+                    </a>
+                  ) : (
+                    <BookVisitForm propertyId={l.id} days={nextVisitDays(new Date())} defaultName={myName} />
+                  )}
+                </div>
+              </details>
+              <details className="border-t border-[color:var(--border)] pt-4">
+                <summary className="cursor-pointer text-sm font-semibold">Message {byOwner ? "the owner" : "the agent"}</summary>
+                <div className="mt-3">
+                  {chat ? (
+                    <Link href={`/account/messages/${chat.id}`} className="btn-secondary w-full justify-center">
+                      Open your conversation
+                    </Link>
+                  ) : viewer ? (
+                    <StartChatForm propertyId={l.id} defaultName={myName} />
+                  ) : (
+                    <a href={signInHref} className="text-sm font-medium text-[color:var(--brand)]">
+                      Sign in to chat here on Brix4
+                    </a>
+                  )}
+                </div>
+              </details>
             </div>
             {l.listing_kind === "sale" && l.price >= 500000 ? (
               <div className="hidden lg:block">
