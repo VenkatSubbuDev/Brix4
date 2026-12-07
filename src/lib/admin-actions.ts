@@ -68,3 +68,33 @@ export async function hideReview(fd: FormData) {
 export async function hideLocalityReview(fd: FormData) {
   await adminRpc("admin_hide_locality_review", { p_id: str(fd, "id"), p_hidden: str(fd, "hidden") === "yes" });
 }
+
+/** Price (in rupees) and on/off for a plan or featured product. */
+export async function updateProduct(fd: FormData) {
+  const session = await getSession();
+  if (!session.isPlatformAdmin) return;
+  const rupees = Number(str(fd, "price"));
+  if (!Number.isFinite(rupees) || rupees < 1) return;
+  const supabase = await createClient();
+  await supabase.rpc("admin_update_product", {
+    p_code: str(fd, "code"),
+    p_price_paise: Math.round(rupees * 100),
+    p_active: fd.get("active") === "on"
+  });
+  revalidatePath("/dashboard/admin/pricing");
+}
+
+/** Live-listing limit (blank = unlimited) and featured weeks a month for a plan. */
+export async function updatePlanLimits(fd: FormData) {
+  const session = await getSession();
+  if (!session.isPlatformAdmin) return;
+  const listings = str(fd, "public_listings");
+  const credits = Number.parseInt(str(fd, "featured_credits"), 10);
+  const supabase = await createClient();
+  await supabase.rpc("admin_update_plan_limits", {
+    p_plan: str(fd, "plan"),
+    p_public_listings: listings === "" ? null : Math.max(0, Number.parseInt(listings, 10) || 0),
+    p_featured_credits: Number.isFinite(credits) && credits >= 0 ? credits : 0
+  });
+  revalidatePath("/dashboard/admin/pricing");
+}

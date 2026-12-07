@@ -80,7 +80,7 @@ export function SiteHeader({ onAgentHost }: { onAgentHost: boolean }) {
               <a href={app("/")} className="hidden text-sm font-medium lg:inline-flex">
                 For agents
               </a>
-              <a href={app("/register")} className="btn-primary">
+              <a href={portal("/post-property")} className="btn-primary">
                 Post property <span className="rounded bg-white/20 px-1 text-[10px] font-semibold uppercase">Free</span>
               </a>
               <ThemeToggle />

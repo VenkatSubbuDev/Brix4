@@ -35,7 +35,12 @@ export default async function AccountPage() {
             <h1 className="font-heading text-3xl font-semibold tracking-tight">My account</h1>
             {email ? <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">{email}</p> : null}
           </div>
-          <SignOutButton />
+          <div className="flex items-center gap-3">
+            <Link href="/my-listings" className="btn-secondary text-sm">
+              My listings
+            </Link>
+            <SignOutButton />
+          </div>
         </div>
 
         <section className="space-y-3">

@@ -8,7 +8,8 @@ const tabs = [
   { href: "/dashboard/admin/agencies", label: "Agencies" },
   { href: "/dashboard/admin/users", label: "Users" },
   { href: "/dashboard/admin/listings", label: "Listings" },
-  { href: "/dashboard/admin/moderation", label: "Reports and reviews" }
+  { href: "/dashboard/admin/moderation", label: "Reports and reviews" },
+  { href: "/dashboard/admin/pricing", label: "Prices and plans" }
 ];
 
 export function AdminTabs() {

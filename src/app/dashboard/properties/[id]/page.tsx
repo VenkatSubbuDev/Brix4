@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BadgeCheck, MessageCircle } from "lucide-react";
+import { FeaturePanel } from "@/components/billing/feature-panel";
 import { ContactButtons } from "@/components/leads/contact-buttons";
 import { FloorPlan, ListingPhotos } from "@/components/properties/listing-photos";
 import { PropertyForm } from "@/components/properties/property-form";
+import { getBilling, getCatalog } from "@/lib/billing/queries";
+import { paymentsConfigured } from "@/lib/billing/razorpay";
 import { formatINR, whatsappUrl } from "@/lib/format";
 import { labelFor } from "@/lib/leads/constants";
 import { getOrgProfile } from "@/lib/org";
@@ -17,7 +20,13 @@ import { agentSiteUrl } from "@/lib/site";
 export default async function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await getSession();
-  const [result, org, projects] = await Promise.all([getProperty(session.org.orgId, id), getOrgProfile(session.org.orgId), getProjectOptions(session.org.orgId)]);
+  const [result, org, projects, billing, catalog] = await Promise.all([
+    getProperty(session.org.orgId, id),
+    getOrgProfile(session.org.orgId),
+    getProjectOptions(session.org.orgId),
+    session.canSeeAllLeads ? getBilling(session.org.orgId) : null,
+    session.canSeeAllLeads ? getCatalog() : null
+  ]);
   if (!result) notFound();
   const { property: p, ownerDetails, interestedLeads, matchingLeads } = result;
 
@@ -71,6 +80,16 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
         <PropertyForm action={updateProperty.bind(null, p.id)} projects={projects} property={p} owner={ownerDetails} submitLabel="Save changes" />
 
         <aside className="space-y-4">
+          {billing && catalog ? (
+            <FeaturePanel
+              propertyId={p.id}
+              live={p.is_public && p.status === "available"}
+              featuredUntil={p.featured_until}
+              credits={billing.featured_credits}
+              product={catalog.products.find((x) => x.kind === "featured" && x.active)}
+              paymentsOn={paymentsConfigured()}
+            />
+          ) : null}
           <ListingPhotos
             orgId={session.org.orgId}
             propertyId={p.id}

@@ -16,6 +16,7 @@ import {
   Menu,
   Search,
   Settings2,
+  CreditCard,
   ShieldCheck,
   UserCog,
   Users,
@@ -36,6 +37,7 @@ const navigation = [
   { href: "/dashboard/team", label: "Team", icon: UserCog, managers: true },
   { href: "/dashboard/campaigns", label: "Ad campaigns", icon: Megaphone },
   { href: "/dashboard/analytics", label: "Reports", icon: ChartNoAxesColumn },
+  { href: "/dashboard/billing", label: "Plan & billing", icon: CreditCard, managers: true },
   { href: "/dashboard/settings", label: "Settings", icon: Settings2 }
 ];
 

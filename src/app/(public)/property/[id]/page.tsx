@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Check, ChevronLeft, Home, MapPin, MessageCircle, Phone, PlayCircle, ShieldCheck, Star } from "lucide-react";
+import { BadgeCheck, Check, ChevronLeft, Home, LogIn, MapPin, MessageCircle, Phone, PlayCircle, ShieldCheck, Star, UserRound } from "lucide-react";
 import { ContactAgentForm } from "@/components/portal/contact-form";
 import { ListingCard } from "@/components/portal/listing-card";
 import { EmiCalculator, ReportListing } from "@/components/portal/listing-tools";
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${listingHeadline(l)} for ${l.listing_kind === "rent" ? "rent" : "sale"} in ${place} — ${listingPrice(l)}`;
   return {
     title: `${title} | Brix4`,
-    description: l.description?.slice(0, 160) || `${l.title}. Listed by ${l.agency_name}. Call or WhatsApp the agent directly.`,
+    description: l.description?.slice(0, 160) || `${l.title}. ${l.posted_by === "owner" ? "Listed by the owner, no brokerage." : `Listed by ${l.agency_name}. Call or WhatsApp the agent directly.`}`,
     alternates: { canonical: portalUrl(`/property/${l.id}`) },
     openGraph: { title, images: l.hero_image_url ? [l.hero_image_url] : undefined }
   };
@@ -40,6 +40,10 @@ export default async function ListingPage({ params }: Props) {
   const callDigits = phoneDigits(l.agency_phone || l.agency_whatsapp);
   const wa = whatsappUrl(l.agency_whatsapp, `Hi ${l.agency_name}, I saw "${l.title}" (${listingPrice(l)}) on Brix4. Is it available? ${link}`);
   const video = youtubeEmbed(l.video_url);
+  const byOwner = l.posted_by === "owner";
+  // Owners' numbers come back only for signed-in visitors.
+  const needsSignIn = byOwner && !l.agency_phone && !l.agency_whatsapp;
+  const signInHref = `/account/login?next=${encodeURIComponent(`/property/${l.id}`)}`;
   const perSqft = pricePerSqft(l);
 
   const facts: [string, string][] = [
@@ -79,7 +83,7 @@ export default async function ListingPage({ params }: Props) {
       address: { "@type": "PostalAddress", addressLocality: l.locality ?? l.city, addressRegion: l.state ?? undefined, addressCountry: "IN" },
       geo: l.latitude != null ? { "@type": "GeoCoordinates", latitude: l.latitude, longitude: l.longitude } : undefined
     },
-    seller: { "@type": "RealEstateAgent", name: l.agency_name }
+    seller: byOwner ? { "@type": "Person", name: l.agency_name } : { "@type": "RealEstateAgent", name: l.agency_name }
   };
 
   return (
@@ -131,6 +135,14 @@ export default async function ListingPage({ params }: Props) {
                 {l.verified ? (
                   <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 normal-case tracking-normal text-white">
                     <ShieldCheck className="h-3 w-3" /> Verified by Brix4
+                  </span>
+                ) : null}
+                {l.featured ? (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 normal-case tracking-normal text-amber-950">Featured</span>
+                ) : null}
+                {byOwner ? (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-sky-100 px-2 py-0.5 normal-case tracking-normal text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                    <UserRound className="h-3 w-3" /> Owner listing
                   </span>
                 ) : null}
               </p>
@@ -226,24 +238,39 @@ export default async function ListingPage({ params }: Props) {
 
           <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
             <div className="surface-panel space-y-4">
-              <div>
-                <p className="text-xs text-[color:var(--muted-foreground)]">Listed by</p>
-                <p className="flex items-center gap-1.5 font-semibold">
-                  <BadgeCheck className={`h-4 w-4 ${l.agency_verified ? "text-emerald-600" : "text-[color:var(--muted-foreground)]"}`} /> {l.agency_name}
-                  {l.agency_verified ? <span className="text-xs font-normal text-emerald-700 dark:text-emerald-300">Verified agent</span> : null}
-                </p>
-                {l.agency_reviews ? (
-                  <p className="flex items-center gap-1 text-xs">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {l.agency_rating} · {l.agency_reviews} review{l.agency_reviews === 1 ? "" : "s"}
+              {byOwner ? (
+                <div>
+                  <p className="text-xs text-[color:var(--muted-foreground)]">Listed by the owner</p>
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    <UserRound className="h-4 w-4 text-sky-700 dark:text-sky-300" /> {l.agency_name}
                   </p>
-                ) : null}
-                {l.agency_rera ? <p className="text-xs text-[color:var(--muted-foreground)]">Agent RERA {l.agency_rera}</p> : null}
-                {l.agency_slug ? (
-                  <Link href={`/agency/${l.agency_slug}`} className="text-xs font-medium text-[color:var(--brand)]">
-                    Agent profile and all listings
-                  </Link>
-                ) : null}
-              </div>
+                  <p className="text-xs text-[color:var(--muted-foreground)]">No brokerage. Visit the property before you pay anything.</p>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-xs text-[color:var(--muted-foreground)]">Listed by</p>
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    <BadgeCheck className={`h-4 w-4 ${l.agency_verified ? "text-emerald-600" : "text-[color:var(--muted-foreground)]"}`} /> {l.agency_name}
+                    {l.agency_verified ? <span className="text-xs font-normal text-emerald-700 dark:text-emerald-300">Verified agent</span> : null}
+                  </p>
+                  {l.agency_reviews ? (
+                    <p className="flex items-center gap-1 text-xs">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {l.agency_rating} · {l.agency_reviews} review{l.agency_reviews === 1 ? "" : "s"}
+                    </p>
+                  ) : null}
+                  {l.agency_rera ? <p className="text-xs text-[color:var(--muted-foreground)]">Agent RERA {l.agency_rera}</p> : null}
+                  {l.agency_slug ? (
+                    <Link href={`/agency/${l.agency_slug}`} className="text-xs font-medium text-[color:var(--brand)]">
+                      Agent profile and all listings
+                    </Link>
+                  ) : null}
+                </div>
+              )}
+              {needsSignIn ? (
+                <a href={signInHref} className="btn-primary w-full justify-center">
+                  <LogIn className="h-4 w-4" /> Sign in to see the owner&apos;s number
+                </a>
+              ) : null}
               <div className="grid grid-cols-2 gap-2">
                 {callDigits ? (
                   <a href={`tel:+${callDigits}`} className="btn-secondary justify-center">
@@ -256,7 +283,7 @@ export default async function ListingPage({ params }: Props) {
                   </a>
                 ) : null}
               </div>
-              <div className="border-t border-[color:var(--border)] pt-4">
+              <div className={`border-t border-[color:var(--border)] pt-4 ${needsSignIn ? "hidden" : ""}`}>
                 <h2 className="mb-2 text-sm font-semibold">Ask for a call back or a site visit</h2>
                 <ContactAgentForm
                   propertyId={l.id}

@@ -74,6 +74,7 @@ export default async function ExplorePage({ searchParams }: Props) {
   if (f.verified) chips.push({ label: "Verified", without: { verified: false } });
   if (f.photos) chips.push({ label: "With photos", without: { photos: false } });
   if (f.pets) chips.push({ label: "Pets allowed", without: { pets: false } });
+  if (f.postedBy) chips.push({ label: f.postedBy === "owner" ? "By owners" : "By agents", without: { postedBy: null } });
   const viewQuery = (v: string) => {
     const q = filtersToQuery({ ...f, page: 1 });
     return v === "map" ? `${q ? `${q}&` : "?"}view=map` : q;
@@ -174,6 +175,14 @@ export default async function ExplorePage({ searchParams }: Props) {
                   </label>
                 ))}
               </fieldset>
+              <label className="block space-y-1.5">
+                <span className="font-medium">Posted by</span>
+                <select name="by" defaultValue={f.postedBy ?? ""} className="input-field">
+                  <option value="">Owners and agents</option>
+                  <option value="owner">Owners only</option>
+                  <option value="agent">Agents only</option>
+                </select>
+              </label>
               <fieldset className="space-y-1.5">
                 <legend className="font-medium">Show only</legend>
                 <label className="flex items-center gap-2">

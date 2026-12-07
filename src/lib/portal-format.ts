@@ -31,6 +31,9 @@ export type PortalListing = {
   agency_phone: string | null;
   agency_whatsapp: string | null;
   agency_verified: boolean;
+  /** "owner": posted by a private owner (agency_* fields are the owner; phone hidden until the visitor signs in). */
+  posted_by: "owner" | "agent";
+  featured: boolean;
 };
 
 export type PortalListingDetail = Omit<PortalListing, "photo_count"> & {
@@ -68,6 +71,7 @@ export type PortalFilters = {
   verified: boolean;
   photos: boolean;
   pets: boolean;
+  postedBy: "owner" | "agent" | null;
   sort: "newest" | "price_low" | "price_high" | "verified";
   page: number;
 };
@@ -112,7 +116,7 @@ export const BUDGETS = {
 
 export const EMPTY_FILTERS: PortalFilters = {
   kind: null, state: null, city: null, locality: null, q: null, type: null, bhk: null, min: null, max: null,
-  furnishing: null, possession: null, amenities: [], verified: false, photos: false, pets: false, sort: "newest", page: 1
+  furnishing: null, possession: null, amenities: [], verified: false, photos: false, pets: false, postedBy: null, sort: "newest", page: 1
 };
 
 type Params = Record<string, string | string[] | undefined>;
@@ -131,6 +135,7 @@ export function parseFilters(params: Params): PortalFilters {
   const state = one(params.state);
   const furnishing = one(params.furnishing);
   const possession = one(params.possession);
+  const by = one(params.by);
   return {
     kind: kind === "sale" || kind === "rent" ? kind : null,
     state: state ? (stateByName(state)?.name ?? null) : null,
@@ -147,6 +152,7 @@ export function parseFilters(params: Params): PortalFilters {
     verified: flag(params.verified),
     photos: flag(params.photos),
     pets: flag(params.pets),
+    postedBy: by === "owner" || by === "agent" ? by : null,
     sort: sort === "price_low" || sort === "price_high" || sort === "verified" ? sort : "newest",
     page: Number.isInteger(page) && page > 1 && page < 500 ? page : 1
   };
@@ -170,6 +176,7 @@ export function filtersToQuery(f: Partial<PortalFilters>) {
   if (f.verified) q.set("verified", "1");
   if (f.photos) q.set("photos", "1");
   if (f.pets) q.set("pets", "1");
+  if (f.postedBy) q.set("by", f.postedBy);
   if (f.sort && f.sort !== "newest") q.set("sort", f.sort);
   if (f.page && f.page > 1) q.set("page", String(f.page));
   const s = q.toString();
