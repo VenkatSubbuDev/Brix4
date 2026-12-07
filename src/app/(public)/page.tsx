@@ -4,17 +4,47 @@ import { ListingCard } from "@/components/portal/listing-card";
 import { PortalFooter } from "@/components/portal/portal-footer";
 import { SearchBar } from "@/components/portal/search-bar";
 import { LISTING_PROPERTY_TYPES } from "@/lib/properties/constants";
-import { getPortalCities, parseFilters, searchListings } from "@/lib/portal";
-import { appUrl } from "@/lib/site";
+import { JsonLd } from "@/components/json-ld";
+import { getPortalCities, parseFilters, placeSlug, searchListings } from "@/lib/portal";
+import { appUrl, portalUrl } from "@/lib/site";
 
 // brix4.com: the property portal. Brokers use the app on agent.brix4.com (see src/proxy.ts).
 export const dynamic = "force-dynamic";
 
+const TITLE = "Brix4 — Buy and rent property in India, direct from owners and agents";
+const DESCRIPTION =
+  "Buy or rent flats, villas, houses, plots and offices across India. Call or WhatsApp the listing agent or owner directly. Owner listings with no brokerage. Free for buyers and tenants.";
+
 export const metadata = {
-  title: "Brix4 — homes for sale and rent, direct from local agents",
-  description: "Flats, villas, plots and offices for sale and rent across India. Call or WhatsApp the listing agent directly.",
-  openGraph: { title: "Brix4 — homes for sale and rent, direct from local agents" }
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: portalUrl("/") },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: portalUrl("/") }
 };
+
+// Tells search engines who runs the site and how to search it (the sitelinks search box).
+const siteJsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Brix4",
+    url: portalUrl("/"),
+    logo: portalUrl("/icon.png"),
+    areaServed: "IN"
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Brix4",
+    url: portalUrl("/"),
+    inLanguage: "en-IN",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: { "@type": "EntryPoint", urlTemplate: portalUrl("/explore?q={search_term_string}") },
+      "query-input": "required name=search_term_string"
+    }
+  }
+];
 
 const POPULAR = ["Bengaluru", "Hyderabad", "Chennai", "Pune", "Mumbai", "Delhi", "Gurugram", "Noida", "Kolkata", "Ahmedabad"];
 
@@ -32,6 +62,7 @@ export default async function PortalHomePage() {
 
   return (
     <main>
+      <JsonLd data={siteJsonLd} />
       <section className="border-b border-[color:var(--border)] bg-gradient-to-b from-[color:var(--surface-muted)]/70 to-transparent">
         <div className="mx-auto w-full max-w-6xl px-4 pb-10 pt-12 sm:px-6 lg:px-8 lg:pt-16">
           <h1 className="max-w-3xl text-balance font-heading text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
@@ -45,7 +76,7 @@ export default async function PortalHomePage() {
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             {cityChips.map((c) => (
-              <Link key={c} href={`/explore?city=${encodeURIComponent(c)}`} className="search-chip">
+              <Link key={c} href={liveCities.includes(c) ? `/in/${placeSlug(c)}` : `/explore?city=${encodeURIComponent(c)}`} className="search-chip">
                 {c}
               </Link>
             ))}

@@ -14,10 +14,33 @@ import {
 } from "lucide-react";
 import { CookieSettingsButton } from "@/components/analytics";
 import { followUps } from "@/lib/mock-data";
-import { portalUrl } from "@/lib/site";
+import { JsonLd } from "@/components/json-ld";
+import { appUrl, portalUrl } from "@/lib/site";
 
 // The broker landing page: agent.brix4.com/ (rewritten here by src/proxy.ts). brix4.com/ is the property portal.
-export const metadata = { title: "Brix4 for agents — the CRM for Indian property brokers" };
+const TITLE = "Brix4 — Real estate CRM for property brokers and agents in India";
+const DESCRIPTION =
+  "Free real estate CRM for Indian brokers: lead follow-ups, site visits, listings, WhatsApp sharing, your own agency website and free listing on the Brix4 property portal. Web and Android.";
+
+export const metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: appUrl("/") },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: appUrl("/") }
+};
+
+const appJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Brix4",
+  url: appUrl("/"),
+  applicationCategory: "BusinessApplication",
+  applicationSubCategory: "Real estate CRM",
+  operatingSystem: "Web, Android",
+  description: DESCRIPTION,
+  offers: { "@type": "Offer", price: 0, priceCurrency: "INR" },
+  publisher: { "@type": "Organization", name: "Brix4", url: portalUrl("/") }
+};
 
 const features = [
   {
@@ -93,6 +116,7 @@ export default function AgentsHomePage() {
 
   return (
     <main>
+      <JsonLd data={appJsonLd} />
       <section className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_0.95fr] lg:items-center lg:px-8 lg:py-20">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--brand)]">Four pillars. Endless growth.</p>
