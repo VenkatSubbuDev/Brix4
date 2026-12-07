@@ -18,6 +18,8 @@ import { getMatchingProperties } from "@/lib/properties/queries";
 import { getSession } from "@/lib/session";
 import { agentSiteUrl } from "@/lib/site";
 import { getLeadVisits } from "@/lib/visits/queries";
+import { commission, dealStatusLabel } from "@/lib/deals/constants";
+import { listDeals } from "@/lib/deals/queries";
 
 /** "new → lost: Bought elsewhere" -> "New → Lost: Bought elsewhere". Only the stage names are relabelled. */
 function formatStatusNote(note: string) {
@@ -32,13 +34,14 @@ function formatStatusNote(note: string) {
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await getSession();
-  const [result, team, properties, org, { templates }, visits] = await Promise.all([
+  const [result, team, properties, org, { templates }, visits, deals] = await Promise.all([
     getLead(session.org.orgId, id),
     getTeam(session.org.orgId),
     getPropertyOptions(session.org.orgId),
     getOrgProfile(session.org.orgId),
     getTemplates(session.org.orgId),
-    getLeadVisits(session.org.orgId, id)
+    getLeadVisits(session.org.orgId, id),
+    listDeals(session.org.orgId, { leadId: id }).catch(() => [])
   ]);
   if (!result) notFound();
 
@@ -169,6 +172,32 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 <ScheduleVisitForm leadId={lead.id} properties={properties} defaultPropertyId={matches[0]?.id ?? lead.properties?.id ?? null} />
               </div>
             </details>
+          </section>
+
+          <section className="surface-panel space-y-3">
+            <h2 className="font-semibold">Deals</h2>
+            {deals.length ? (
+              <ul className="space-y-2 text-sm">
+                {deals.map((d) => {
+                  const c = commission(d);
+                  return (
+                    <li key={d.id}>
+                      <Link href={`/dashboard/deals/${d.id}`} className="font-medium hover:text-[color:var(--brand)]">
+                        {dealStatusLabel(d.status)}
+                        {d.deal_value != null ? ` · ${formatINR(d.deal_value)}` : ""}
+                      </Link>
+                      <p className="text-xs text-[color:var(--muted-foreground)]">
+                        {d.properties?.title ?? "Property not in Brix4"}
+                        {c.ours != null ? ` · your commission ${formatINR(c.ours)}` : ""}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            <Link href={`/dashboard/deals/new?lead=${lead.id}${lead.properties?.id ? `&property=${lead.properties.id}` : ""}`} className="text-sm font-medium text-[color:var(--brand)]">
+              Record a deal
+            </Link>
           </section>
 
           {lead.phone ? (

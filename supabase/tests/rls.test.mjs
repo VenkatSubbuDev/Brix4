@@ -560,5 +560,72 @@ const wa = await one("select to_phone, template, params from whatsapp_outbox");
 ok(wa?.to_phone === "919845012345" && wa.template === "new_enquiry" && wa.params[0] === "Ravi", "new enquiry queued to the agency's WhatsApp", JSON.stringify(wa));
 ok(!!(await fails(A, "select * from whatsapp_outbox")) || (await as(A, "select * from whatsapp_outbox")).rows.length === 0, "WhatsApp queue not readable by users");
 
+console.log("\nPhase 4: notifications");
+ok((await as(A, "select * from notifications where kind = 'enquiry'")).rows.length > 0, "owner is notified of portal enquiries");
+ok((await as(C, "select * from notifications where org_id = $1", [orgA])).rows.length === 0, "notifications are private");
+ok(!!(await fails(A, "insert into notifications (user_id, kind, title) values ($1, 'enquiry', 'x')", [A])), "users can't write notifications");
+ok(!!(await fails(A, "update notifications set title = 'x' where user_id = $1", [A])), "users can only mark notifications read");
+await as(A, "update notifications set read_at = now() where user_id = $1", [A]);
+ok((await as(A, "select count(*)::int as n from notifications where read_at is null")).rows[0].n === 0, "mark all read");
+const assignLead = (await one("select id from leads where org_id = $1 and full_name = 'Ravi'", [orgA])).id;
+await as(A, "update leads set assigned_to = $1 where id = $2", [B, assignLead]);
+ok((await as(B, "select * from notifications where kind = 'lead_assigned'")).rows.some((n) => n.link.endsWith(assignLead)), "telecaller is told when a lead is assigned to them");
+
+console.log("\nPhase 4: visit booking");
+const now4 = new Date();
+const visitAt = new Date(Date.UTC(now4.getUTCFullYear(), now4.getUTCMonth(), now4.getUTCDate() + 2, 5, 30)).toISOString(); // 11:00 IST
+const lateAt = new Date(Date.UTC(now4.getUTCFullYear(), now4.getUTCMonth(), now4.getUTCDate() + 2, 17, 30)).toISOString(); // 23:00 IST
+ok(/later today/.test((await fails("anon", "select book_portal_visit($1, 'Meena', '97400 66601', now() - interval '1 day')", [P4])) ?? ""), "visit in the past rejected");
+ok(/8 am/.test((await fails("anon", "select book_portal_visit($1, 'Meena', '97400 66601', $2)", [P4, lateAt])) ?? ""), "visit at night rejected");
+ok(!(await fails("anon", "select book_portal_visit($1, 'Meena', '97400 66601', $2, 'Bringing my parents')", [P4, visitAt])), "visitor books a site visit");
+const booked = await one("select v.status, v.scheduled_for, l.full_name, l.status as lead_status from visits v join leads l on l.id = v.lead_id where v.org_id = $1 and l.full_name = 'Meena'", [orgA]);
+ok(booked?.status === "scheduled" && new Date(booked.scheduled_for).toISOString() === visitAt && booked.lead_status === "visit_scheduled", "booking shows in Site visits and moves the lead on", JSON.stringify(booked));
+ok((await as(A, "select * from notifications where kind = 'visit_booked'")).rows.length === 1, "agency is notified of the booking");
+ok(/Sign in/.test((await fails("anon", "select book_portal_visit($1, 'Meena', '97400 66601', $2)", [OP[0], visitAt])) ?? ""), "visits with owners need sign-in");
+await as(BUY, "select book_portal_visit($1, 'Kavya Rao', '97400 55513', $2)", [OP[0], visitAt]);
+ok((await as(BUY, "select visit_at from buyer_enquiries where visit_at is not null")).rows.length === 1, "buyer sees the booked visit in My enquiries");
+
+console.log("\nPhase 4: rentals");
+const R1 = "00000000-0000-4000-8000-0000000000d2";
+{ const e = await fails(A, "insert into rentals (id, org_id, property_id, tenant_name, tenant_phone, monthly_rent, deposit, start_date, end_date) values ($1, $2, $3, 'Suresh Kumar', '98860 11122', 45000, 200000, current_date - 360, current_date + 5)", [R1, orgA, P4]); ok(!e, "agent records a rental", e ?? ""); }
+ok((await one("select created_by from rentals where id = $1", [R1])).created_by === A, "rental remembers who added it");
+ok(!!(await fails(A, "update rentals set reminded_7_at = now() where id = $1", [R1])), "reminder times can't be faked");
+ok(!!(await fails(A, "insert into rentals (org_id, tenant_name, monthly_rent, start_date, end_date) values ($1, 'X', 1, current_date, current_date - 1)", [orgA])), "end date must be after start");
+ok((await as(C, "select * from rentals")).rows.length === 0, "outsiders can't see rentals");
+ok((await as(B, "select * from rentals where id = $1", [R1])).rows.length === 1, "team members see rentals");
+await as(B, "update rentals set monthly_rent = 1 where id = $1", [R1]);
+ok(Number((await one("select monthly_rent from rentals where id = $1", [R1])).monthly_rent) === 45000, "telecaller can't edit someone else's rental");
+const mailsR = Number((await one("select count(*) as n from email_outbox where kind = 'rental_renewal'")).n);
+ok((await one("select queue_rental_reminders() as n")).n === 1, "renewal reminder sent for an agreement ending soon");
+ok((await as(A, "select * from notifications where kind = 'rental_renewal'")).rows[0]?.title.includes("5 days"), "owner sees 'ends in 5 days'");
+ok(Number((await one("select count(*) as n from email_outbox where kind = 'rental_renewal'")).n) > mailsR, "and gets an email");
+ok((await one("select queue_rental_reminders() as n")).n === 0, "each reminder is sent once");
+
+console.log("\nPhase 4: chat");
+ok(!!(await fails("anon", "select start_chat($1, 'X', '9740000000', 'hi')", [P4])), "chat needs sign-in");
+ok(/own listing/.test((await fails(A, "select start_chat($1, 'X', '9740000000', 'hi')", [P4])) ?? ""), "agents can't chat with themselves");
+const conv = (await as(BUY, "select start_chat($1, 'Kavya Rao', '97400 55513', 'Is parking included?') as c", [P4])).rows[0].c;
+ok(!!conv, "buyer starts a chat");
+ok((await as(A, "select body from messages where conversation_id = $1", [conv])).rows[0]?.body === "Is parking included?", "agency owner reads the message");
+ok((await as(C, "select * from conversations")).rows.length === 0 && (await as(BUY2, "select * from messages")).rows.length === 0, "others can't read the chat");
+ok(!!(await fails(BUY2, "select send_chat_message($1, 'hello')", [conv])), "others can't post in it");
+ok(!!(await fails(BUY, "insert into messages (conversation_id, from_buyer, body) values ($1, false, 'fake agent reply')", [conv])), "no direct message writes");
+const chatMails = async () => Number((await one("select count(*) as n from email_outbox where kind = 'chat_reply'")).n);
+await as(A, "select send_chat_message($1, 'Yes, one covered parking.')", [conv]);
+ok((await chatMails()) === 1, "buyer is emailed the reply");
+ok((await as(BUY, "select * from notifications where kind = 'message'")).rows.length === 1, "and notified in the app");
+await as(A, "select send_chat_message($1, 'Want to visit Sunday?')", [conv]);
+ok((await chatMails()) === 1, "no second email while the first reply is unread");
+await as(BUY, "select mark_conversation_read($1)", [conv]);
+ok((await as(BUY, "select count(*)::int as n from notifications where read_at is null and kind = 'message'")).rows[0].n === 0, "opening the chat clears its notifications");
+await as(A, "select send_chat_message($1, 'Sunday 11 works.')", [conv]);
+ok((await chatMails()) === 2, "after reading, the next reply is emailed again");
+ok((await as(BUY, "select start_chat($1, 'Kavya Rao', '97400 55513', 'Sunday is fine') as c", [P4])).rows[0].c === conv, "same listing continues the same chat");
+ok((await as(A, "select * from notifications where kind = 'message'")).rows.some((n) => n.link.endsWith(`/dashboard/messages/${conv}`)), "agency is notified of buyer replies");
+const ownerConv = (await as(BUY, "select start_chat($1, 'Kavya Rao', '97400 55513', 'Still available?') as c", [OP[0]])).rows[0].c;
+await as(BUY, "select send_chat_message($1, 'Hello?')", [ownerConv]);
+ok((await as(OWN, "select * from notifications where kind = 'message'")).rows.some((n) => n.link === `https://brix4.com/my-listings/messages/${ownerConv}`), "private owners get a brix4.com chat link");
+ok((await as(OWN, "select * from messages where conversation_id = $1", [ownerConv])).rows.length === 2, "owner reads the chat");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

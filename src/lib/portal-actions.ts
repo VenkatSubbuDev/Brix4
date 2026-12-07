@@ -122,3 +122,37 @@ export async function submitLocalityReview(city: string, locality: string, _prev
   revalidatePath("/in", "layout");
   return { ok: true };
 }
+
+export type VisitBookingState = { ok?: boolean; error?: string; when?: string };
+
+/** "Book a site visit" on a portal listing: a lead plus a scheduled visit for the agency (book_portal_visit). */
+export async function bookPortalVisit(propertyId: string, _prev: VisitBookingState, fd: FormData): Promise<VisitBookingState> {
+  const get = (k: string) => {
+    const v = fd.get(k);
+    return typeof v === "string" ? v.trim() : "";
+  };
+  if (get("company")) return { ok: true };
+  const name = get("name");
+  const phone = get("phone");
+  const day = get("day");
+  const time = get("time");
+  if (!name) return { error: "Please enter your name." };
+  if (phone.replace(/\D/g, "").length < 10) return { error: "Please enter a 10-digit mobile number." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time)) return { error: "Pick a day and a time." };
+  const when = new Date(`${day}T${time}:00+05:30`); // times are India time
+  if (Number.isNaN(when.getTime())) return { error: "Pick a day and a time." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("book_portal_visit", {
+    p_property_id: propertyId,
+    p_name: name,
+    p_phone: phone,
+    p_when: when.toISOString(),
+    p_message: get("message").slice(0, 1000) || null
+  });
+  if (error) {
+    if (/later today|8 am|Sign in|no longer available|phone|name/i.test(error.message)) return { error: error.message };
+    return { error: "Couldn't book. Please call or WhatsApp instead." };
+  }
+  return { ok: true, when: when.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) };
+}

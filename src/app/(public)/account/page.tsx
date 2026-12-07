@@ -3,15 +3,17 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MessageCircle, Phone } from "lucide-react";
 import { AlertToggle, SignOutButton } from "@/components/portal/account-bits";
+import { ConversationList } from "@/components/chat/conversation-list";
 import { ListingCard } from "@/components/portal/listing-card";
+import { buyerConversations } from "@/lib/chat";
 import { PortalFooter } from "@/components/portal/portal-footer";
-import { formatDate, phoneDigits, whatsappUrl } from "@/lib/format";
+import { formatDate, formatDateTime, phoneDigits, whatsappUrl } from "@/lib/format";
 import { listingsByIds } from "@/lib/portal";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "My account | Brix4", robots: { index: false } };
 
-type Enquiry = { id: string; property_id: string | null; title: string; agency_name: string; agency_phone: string | null; agency_whatsapp: string | null; created_at: string };
+type Enquiry = { id: string; property_id: string | null; title: string; agency_name: string; agency_phone: string | null; agency_whatsapp: string | null; created_at: string; visit_at: string | null };
 type Search = { id: string; query: string; label: string; alerts: boolean };
 
 export default async function AccountPage() {
@@ -21,11 +23,11 @@ export default async function AccountPage() {
   if (!claims?.claims?.sub) redirect("/account/login?next=/account");
 
   const [{ data: enquiries }, { data: short }, { data: searches }] = await Promise.all([
-    supabase.from("buyer_enquiries").select("id, property_id, title, agency_name, agency_phone, agency_whatsapp, created_at").order("created_at", { ascending: false }).limit(50),
+    supabase.from("buyer_enquiries").select("id, property_id, title, agency_name, agency_phone, agency_whatsapp, created_at, visit_at").order("created_at", { ascending: false }).limit(50),
     supabase.from("buyer_shortlist").select("property_id").order("created_at", { ascending: false }),
     supabase.from("buyer_searches").select("id, query, label, alerts").order("created_at", { ascending: false })
   ]);
-  const shortlist = await listingsByIds((short ?? []).map((r) => r.property_id as string));
+  const [shortlist, chats] = await Promise.all([listingsByIds((short ?? []).map((r) => r.property_id as string)), buyerConversations(claims.claims.sub)]);
 
   return (
     <main>
@@ -42,6 +44,11 @@ export default async function AccountPage() {
             <SignOutButton />
           </div>
         </div>
+
+        <section className="space-y-3">
+          <h2 className="font-heading text-xl font-semibold">Messages</h2>
+          <ConversationList conversations={chats} side="buyer" hrefBase="/account/messages" empty="Message an agent or owner from any listing; replies show up here and in your email." />
+        </section>
 
         <section className="space-y-3">
           <h2 className="font-heading text-xl font-semibold">My enquiries</h2>
@@ -63,6 +70,7 @@ export default async function AccountPage() {
                       <p className="text-xs text-[color:var(--muted-foreground)]">
                         {e.agency_name} · {formatDate(e.created_at)}
                       </p>
+                      {e.visit_at ? <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Site visit requested for {formatDateTime(e.visit_at)}</p> : null}
                     </div>
                     <div className="flex gap-2">
                       {call ? (

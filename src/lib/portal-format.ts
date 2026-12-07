@@ -243,3 +243,16 @@ export const REPORT_REASONS = [
   { value: "broker_not_responding", label: "Agent not responding" },
   { value: "other", label: "Something else" }
 ];
+
+/** The next 14 days in India time, for the day picker. Built on the server and passed in. */
+export function nextVisitDays(now: Date) {
+  const out: { value: string; label: string }[] = [];
+  for (let i = 1; i <= 14; i++) {
+    const d = new Date(now.getTime() + i * 86400000);
+    out.push({
+      value: d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+      label: d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" })
+    });
+  }
+  return out;
+}
