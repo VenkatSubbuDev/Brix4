@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
+import { AccountLink } from "@/components/portal/account-sync";
 import { SavedLink } from "@/components/portal/save-buttons";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { appUrl, portalUrl } from "@/lib/site";
@@ -69,9 +70,13 @@ export function SiteHeader({ onAgentHost }: { onAgentHost: boolean }) {
               <Link href="/explore?type=plot" className="hover:text-[color:var(--foreground)]">
                 Plots
               </Link>
+              <Link href="/projects" className="hover:text-[color:var(--foreground)]">
+                New projects
+              </Link>
             </nav>
             <div className="flex items-center gap-3">
               <SavedLink />
+              <AccountLink />
               <a href={app("/")} className="hidden text-sm font-medium lg:inline-flex">
                 For agents
               </a>

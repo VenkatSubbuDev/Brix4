@@ -33,13 +33,16 @@ export function ListingPhotos({
   propertyId,
   photos,
   latitude,
-  longitude
+  longitude,
+  table = "properties"
 }: {
   orgId: string;
   propertyId: string;
   photos: string[];
   latitude: number | null;
   longitude: number | null;
+  /** Projects reuse this uploader; their photos live under <org>/projects/<id>/. */
+  table?: "properties" | "projects";
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -48,7 +51,7 @@ export function ListingPhotos({
 
   async function save(urls: string[]) {
     const { error: saveError } = await createClient()
-      .from("properties")
+      .from(table)
       .update({ media_urls: urls, hero_image_url: urls[0] ?? null })
       .eq("id", propertyId);
     if (saveError) throw saveError;
@@ -66,7 +69,7 @@ export function ListingPhotos({
       const added: string[] = [];
       for (const file of Array.from(files).slice(0, room)) {
         if (!file.type.startsWith("image/")) continue;
-        const path = `${orgId}/${propertyId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const path = `${orgId}/${table === "projects" ? "projects/" : ""}${propertyId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
         const { error: upError } = await supabase.storage.from("property-media").upload(path, await shrink(file), { contentType: "image/jpeg" });
         if (upError) throw upError;
         added.push(supabase.storage.from("property-media").getPublicUrl(path).data.publicUrl);
@@ -151,7 +154,7 @@ export function ListingPhotos({
         </ul>
       )}
 
-      {latitude != null && longitude != null ? (
+      {table !== "properties" ? null : latitude != null && longitude != null ? (
         <a
           href={`https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`}
           target="_blank"

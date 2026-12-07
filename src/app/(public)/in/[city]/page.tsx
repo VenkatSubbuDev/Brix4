@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { PlacePage } from "@/components/portal/place-page";
-import { EMPTY_FILTERS, getLocalities, getPortalCities, placeSlug, searchListings } from "@/lib/portal";
+import { ProjectGrid } from "@/components/portal/project-card";
+import { EMPTY_FILTERS, getLocalities, getLocalityTrend, getPortalCities, getPortalProjects, placeSlug, searchListings } from "@/lib/portal";
 import { portalUrl } from "@/lib/site";
 
 type Props = { params: Promise<{ city: string }> };
@@ -22,9 +23,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CityPage({ params }: Props) {
   const c = await findCity((await params).city);
   if (!c) notFound();
-  const [localities, { listings, total }] = await Promise.all([
+  const [localities, { listings, total }, trend, projects] = await Promise.all([
     getLocalities(c.city),
-    searchListings({ ...EMPTY_FILTERS, city: c.city }, { limit: 12 })
+    searchListings({ ...EMPTY_FILTERS, city: c.city }, { limit: 12 }),
+    getLocalityTrend(c.city),
+    getPortalProjects(c.city, null, 6)
   ]);
   const prices = localities.flatMap((l) => (l.sale_price_per_sqft ? [l.sale_price_per_sqft] : []));
   const rents = localities.flatMap((l) => (l.median_rent ? [l.median_rent] : []));
@@ -46,6 +49,8 @@ export default async function CityPage({ params }: Props) {
       listings={listings}
       total={total}
       localities={localities}
+      trend={trend}
+      projects={<ProjectGrid projects={projects} title={`New projects in ${c.city}`} />}
     />
   );
 }

@@ -105,6 +105,11 @@ await db.exec(`
     ('${B}', 'b@example.com', '{"name":"Shwetha"}'),
     ('${C}', 'c@example.com', null);
 `);
+ok(!(await one("select org_id from organization_members where user_id = $1", [C])), "sign-up without an agency name creates no agency (buyers)");
+await as(B, "select ensure_my_agency()");
+await as(C, "select ensure_my_agency()");
+ok((await as(C, "select ensure_my_agency() as o")).rows[0].o === (await one("select org_id from organization_members where user_id = $1", [C])).org_id, "ensure_my_agency is idempotent");
+ok((await one("select count(*)::int as n from organization_members where user_id = $1", [C])).n === 1, "only one agency per first visit");
 const orgA = (await one("select org_id from organization_members where user_id = $1", [A])).org_id;
 const orgC = (await one("select org_id from organization_members where user_id = $1", [C])).org_id;
 ok(!!orgA && !!orgC, "each new user gets a profile, org and owner membership");
@@ -400,6 +405,74 @@ ok(!(await fails(A, "insert into campaigns (org_id, title, source, budget, start
 ok(!!(await fails(B, "insert into campaigns (org_id, title, source) values ($1, 'x', 'facebook')", [orgA])), "telecaller cannot add campaigns");
 const camp = (await as(A, "select * from campaign_results($1)", [orgA])).rows[0];
 ok(Number(camp?.leads) >= 1, "campaign counts leads from its source", JSON.stringify(camp));
+
+console.log("\nPortal phase 2");
+const BUY = "00000000-0000-4000-8000-0000000000c1";
+const BUY2 = "00000000-0000-4000-8000-0000000000c2";
+await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'buyer@example.com', '{"full_name":"Kavya Rao","account_type":"buyer"}'), ($2, 'buyer2@example.com', null)`, [BUY, BUY2]);
+ok(!(await one("select 1 as x from organization_members where user_id = $1", [BUY])), "buyer sign-up creates no agency");
+ok(!(await fails(BUY, "insert into buyer_shortlist (user_id, property_id) values ($1, $2)", [BUY, P4])), "buyer shortlists a home");
+ok(!!(await fails(BUY2, "insert into buyer_shortlist (user_id, property_id) values ($1, $2)", [BUY, P4])), "cannot write another buyer's shortlist");
+ok((await as(BUY2, "select * from buyer_shortlist")).rows.length === 0, "shortlists are private");
+ok(!(await fails(BUY, "insert into buyer_searches (user_id, query, label, filters, last_alerted_at) values ($1, '?city=Bengaluru&kind=sale', 'Homes for sale in Bengaluru', '{\"city\":\"Bengaluru\",\"kind\":\"sale\",\"amenities\":[]}', now() - interval '3 days')", [BUY])), "buyer saves a search");
+ok(!!(await fails(BUY, "update buyer_searches set last_alerted_at = now() where user_id = $1", [BUY])), "buyer cannot fake alert times");
+ok((await as(BUY, "update buyer_searches set alerts = true where user_id = $1", [BUY])).affectedRows === 1, "buyer can switch alerts");
+// Make P4's listing look new since the last alert.
+await db.query("update buyer_searches set last_alerted_at = now() - interval '3 days' where user_id = $1", [BUY]);
+await db.query("update properties set created_at = now() - interval '1 day' where id = $1", [P4]);
+const queued = (await one("select public.queue_search_alerts() as n")).n;
+ok(queued >= 1, "daily job queues a saved-search alert", String(queued));
+const alertMail = await one("select * from email_outbox where kind = 'search_alert' and to_email = 'buyer@example.com'");
+ok(!!alertMail && alertMail.html.includes("/property/" + P4) && alertMail.html.includes("unsubscribe"), "alert email links the home and has an unsubscribe link");
+ok((await one("select public.queue_search_alerts() as n")).n === 0, "no repeat alert the same day");
+const token = (await one("select unsubscribe_token from buyer_searches where user_id = $1", [BUY])).unsubscribe_token;
+ok((await as("anon", "select unsubscribe_search_alert($1) as l", [token])).rows[0].l === "Homes for sale in Bengaluru", "unsubscribe link works without signing in");
+ok((await one("select alerts from buyer_searches where user_id = $1", [BUY])).alerts === false, "alert switched off");
+ok((await as("anon", "select * from email_outbox")).rows.length === 0 || !!(await fails("anon", "select * from email_outbox")), "outbox is private");
+ok(!!(await fails(BUY, "select queue_search_alerts()")), "buyers cannot run the alert job");
+ok(!!(await fails(BUY, "select send_queued_emails()")), "buyers cannot send email");
+ok((await one("select public.send_queued_emails() as n")).n === 0, "nothing is sent without pg_net and a Resend key");
+
+// Enquiries
+const mailsBefore = Number((await one("select count(*) as n from email_outbox where kind = 'new_enquiry'")).n);
+ok(!(await fails(BUY, "select submit_portal_inquiry($1, 'Kavya Rao', '98860 22233', 'Is it still available?')", [P4])), "signed-in buyer enquires");
+ok((await as(BUY, "select * from buyer_enquiries")).rows.some((r) => r.property_id === P4 && r.agency_name), "enquiry appears in My enquiries");
+ok((await as(BUY2, "select * from buyer_enquiries")).rows.length === 0, "enquiries are private");
+const mailsAfter = Number((await one("select count(*) as n from email_outbox where kind = 'new_enquiry'")).n);
+ok(mailsAfter > mailsBefore, "agency owner gets a new-enquiry email");
+await as(A, "update profiles set email_new_enquiries = false where id = $1", [A]);
+await as("anon", "select submit_portal_inquiry($1, 'Someone', '98860 22299')", [P4]);
+ok(Number((await one("select count(*) as n from email_outbox where kind = 'new_enquiry'")).n) === mailsAfter, "owner can turn enquiry emails off");
+await as(A, "update profiles set email_new_enquiries = true where id = $1", [A]);
+
+// Locality insights
+ok(Array.isArray((await as("anon", "select * from portal_locality_trend('Bengaluru', 'Whitefield')")).rows), "anyone reads the locality trend");
+const trend = (await as("anon", "select * from portal_locality_trend('Bengaluru', 'Whitefield')")).rows;
+ok(trend.every((r) => Number(r.sale_listings) >= 3 || r.sale_price_per_sqft == null), "months with under 3 listings show no price");
+ok(!!(await fails("anon", "select submit_locality_review('Bengaluru', 'Whitefield', 'X', 4)")), "must sign in to review a locality");
+ok(!!(await fails(BUY, "select submit_locality_review('Bengaluru', 'Nowhere', 'Kavya Rao', 4)")), "unknown locality rejected");
+ok(!(await fails(BUY, "select submit_locality_review('Bengaluru', 'Whitefield', 'Kavya Rao', 4, 3, 5, 4, true, 'Good schools, bad traffic')")), "buyer reviews a locality");
+await as(BUY, "select submit_locality_review('bengaluru', ' whitefield ', 'Kavya Rao', 5)");
+const lr = (await as("anon", "select * from portal_locality_reviews('Bengaluru', 'Whitefield')")).rows;
+ok(lr.length === 1 && lr[0].rating === 5 && lr[0].reviewer === "Kavya R.", "one review per person, shown as first name and initial", JSON.stringify(lr));
+ok(!!(await fails(BUY, "insert into locality_reviews (user_id, city_key, locality_key, reviewer_name, rating) values ($1, 'x', 'y', 'z', 5)", [BUY])), "no direct locality review writes");
+
+// Projects
+const PJ = "00000000-0000-4000-8000-0000000000d1";
+ok(!(await fails(B, "insert into projects (id, org_id, name, builder, city, locality, unit_types) values ($1, $2, 'Prestige Lakeside', 'Prestige', 'Bengaluru', 'Whitefield', '[{\"bhk\":2,\"price_min\":8500000,\"price_max\":9800000},{\"bhk\":3,\"price_min\":12500000}]')", [PJ, orgA])), "member adds a project");
+ok(!!(await fails(C, "insert into projects (org_id, name, city) values ($1, 'x', 'Bengaluru')", [orgA])), "outsider cannot add projects");
+ok(!(await fails(A, "update properties set project_id = $1 where id = $2", [PJ, P4])), "listing linked to its project");
+const pj = (await as("anon", "select * from portal_project($1)", [PJ])).rows[0];
+ok(pj?.name === "Prestige Lakeside" && pj.listing_ids.includes(P4), "project page lists its homes");
+const pjs = (await as("anon", "select * from portal_projects('Bengaluru')")).rows;
+ok(pjs.some((p) => p.id === PJ && Number(p.price_min) === 8500000 && p.bhks.join() === "2,3"), "project list shows price range and BHKs", JSON.stringify(pjs));
+await as(A, "update projects set is_public = false where id = $1", [PJ]);
+ok((await as("anon", "select * from portal_project($1)", [PJ])).rows.length === 0, "hidden project leaves the portal");
+await as(A, "update projects set is_public = true where id = $1", [PJ]);
+ok((await as("anon", "select * from portal_sitemap()")).rows.some((r) => r.kind === "project" && r.key === PJ), "projects in the sitemap");
+await as(B, "delete from projects where id = $1", [PJ]);
+ok(!!(await one("select id from projects where id = $1", [PJ])), "telecaller cannot delete projects");
+
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -91,3 +91,34 @@ export async function countNewMatches(query: string, since: string) {
   const { total } = await searchListings({ ...parseFilters(params), page: 1 }, { since: new Date(since).toISOString(), limit: 1 });
   return total;
 }
+
+export type LocalityReviewState = { ok?: boolean; error?: string; signIn?: boolean };
+
+export async function submitLocalityReview(city: string, locality: string, _prev: LocalityReviewState, fd: FormData): Promise<LocalityReviewState> {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims?.sub) return { signIn: true, error: "Sign in to review this area." };
+  const score = (k: string) => {
+    const v = Number(fd.get(k));
+    return v >= 1 && v <= 5 ? v : null;
+  };
+  const name = String(fd.get("name") ?? "").trim();
+  const rating = score("rating");
+  if (!name) return { error: "Please enter your name." };
+  if (!rating) return { error: "Pick an overall rating." };
+  const { error } = await supabase.rpc("submit_locality_review", {
+    p_city: city,
+    p_locality: locality,
+    p_name: name.slice(0, 80),
+    p_rating: rating,
+    p_connectivity: score("connectivity"),
+    p_safety: score("safety"),
+    p_amenities: score("amenities"),
+    p_lives_here: fd.get("lives_here") === "on",
+    p_comment: String(fd.get("comment") ?? "").slice(0, 1000) || null
+  });
+  if (error) return { error: "Couldn't save your review. Please try again." };
+  const { revalidatePath } = await import("next/cache");
+  revalidatePath("/in", "layout");
+  return { ok: true };
+}

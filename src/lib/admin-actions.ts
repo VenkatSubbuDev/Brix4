@@ -64,3 +64,7 @@ export async function verifyAgency(fd: FormData) {
 export async function hideReview(fd: FormData) {
   await adminRpc("admin_hide_review", { p_id: str(fd, "id"), p_hidden: str(fd, "hidden") === "yes" });
 }
+
+export async function hideLocalityReview(fd: FormData) {
+  await adminRpc("admin_hide_locality_review", { p_id: str(fd, "id"), p_hidden: str(fd, "hidden") === "yes" });
+}

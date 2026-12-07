@@ -163,6 +163,9 @@ export const getReports = () => rpc<AdminReport[]>("admin_reports");
 export const getDuplicates = () => rpc<AdminDuplicate[]>("admin_duplicates");
 export const getAgencyReviews = () => rpc<AdminReview[]>("admin_agency_reviews");
 
+export type AdminLocalityReview = { id: string; city: string; locality: string; rating: number; reviewer_name: string; comment: string | null; hidden: boolean; created_at: string };
+export const getLocalityReviewsForAdmin = () => rpc<AdminLocalityReview[]>("admin_locality_reviews");
+
 export function statusTone(status: string) {
   return SUBSCRIPTION_STATUSES.find((s) => s.value === status) ?? { value: status, label: status, tone: "" };
 }

@@ -57,6 +57,8 @@ function fieldsFromForm(fd: FormData) {
       area_sqft: int(fd, "area_sqft"),
       description: optional(fd, "description"),
       project_name: optional(fd, "project_name"),
+      // Only sent when the agency has projects; leave the link alone otherwise.
+      ...(fd.has("project_id") ? { project_id: UUID.test(str(fd, "project_id")) ? str(fd, "project_id") : null } : {}),
       tower: optional(fd, "tower"),
       floor_number: int(fd, "floor_number"),
       unit_number: optional(fd, "unit_number"),

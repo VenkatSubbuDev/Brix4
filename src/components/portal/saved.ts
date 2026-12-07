@@ -3,10 +3,11 @@
 import { useSyncExternalStore } from "react";
 
 // Shortlist, compare list, recently viewed and saved searches, kept in the visitor's browser.
-// No account needed; they move to the visitor's account once buyer login exists (phase 2).
+// No account needed. When a buyer signs in, AccountSync copies the shortlist and saved searches to their account
+// and keeps them in step from then on.
 
-type SavedSearch = { query: string; label: string; savedAt: string; seenAt: string };
-type Store = { shortlist: string[]; compare: string[]; recent: string[]; searches: SavedSearch[] };
+export type SavedSearch = { query: string; label: string; savedAt: string; seenAt: string };
+export type Store = { shortlist: string[]; compare: string[]; recent: string[]; searches: SavedSearch[] };
 
 const KEY = "brix4-portal";
 const EMPTY: Store = { shortlist: [], compare: [], recent: [], searches: [] };
@@ -24,7 +25,15 @@ function read(): Store {
   return cache;
 }
 
-function write(next: Store) {
+let onAccountChange: ((s: Store) => void) | null = null;
+
+/** Called with the new state whenever the shortlist or saved searches change (signed-in buyers only). */
+export function setAccountHandler(fn: ((s: Store) => void) | null) {
+  onAccountChange = fn;
+}
+
+function write(next: Store, fromAccount = false) {
+  const prev = cache ?? EMPTY;
   cache = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
@@ -32,6 +41,7 @@ function write(next: Store) {
     // Private mode or full storage: keep it for this visit only.
   }
   listeners.forEach((l) => l());
+  if (!fromAccount && onAccountChange && (prev.shortlist !== next.shortlist || prev.searches !== next.searches)) onAccountChange(next);
 }
 
 function subscribe(l: () => void) {
@@ -58,7 +68,11 @@ const toggle = (list: string[], id: string, max: number) => (list.includes(id) ?
 export const MAX_COMPARE = 4;
 
 export const saved = {
-  toggleShortlist: (id: string) => write({ ...read(), shortlist: toggle(read().shortlist, id, 60) }),
+  /** The current state, read outside React. */
+  current: () => read(),
+  /** Replace shortlist and saved searches with the account's copy (no echo back to the account). */
+  fromAccount: (shortlist: string[], searches: SavedSearch[]) => write({ ...read(), shortlist, searches }, true),
+  toggleShortlist: (id: string) => write({ ...read(), shortlist: toggle(read().shortlist, id, 100) }),
   toggleCompare: (id: string) => {
     const s = read();
     if (!s.compare.includes(id) && s.compare.length >= MAX_COMPARE) return false;

@@ -138,10 +138,118 @@ export async function getAgencyReviews(slug: string): Promise<AgencyReview[]> {
   return (data ?? []) as AgencyReview[];
 }
 
-export type SitemapRow = { kind: "listing" | "city" | "locality" | "agency"; key: string; sub: string | null; updated_at: string };
+export type SitemapRow = { kind: "listing" | "city" | "locality" | "agency" | "project"; key: string; sub: string | null; updated_at: string };
 
 export async function getSitemapRows(): Promise<SitemapRow[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("portal_sitemap");
   return (data ?? []) as SitemapRow[];
+}
+
+export type TrendPoint = { month: string; sale_price_per_sqft: number | null; median_rent: number | null; sale_listings: number; rent_listings: number };
+
+/** Monthly typical prices for the last 24 months (months with under 3 listings have no figure). */
+export async function getLocalityTrend(city: string, locality?: string): Promise<TrendPoint[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("portal_locality_trend", { p_city: city, p_locality: locality ?? null });
+  return ((data ?? []) as TrendPoint[]).map((r) => ({
+    month: r.month,
+    sale_price_per_sqft: r.sale_price_per_sqft == null ? null : Number(r.sale_price_per_sqft),
+    median_rent: r.median_rent == null ? null : Number(r.median_rent),
+    sale_listings: Number(r.sale_listings),
+    rent_listings: Number(r.rent_listings)
+  }));
+}
+
+export type LocalityReview = {
+  rating: number;
+  connectivity: number | null;
+  safety: number | null;
+  amenities: number | null;
+  lives_here: boolean;
+  comment: string | null;
+  reviewer: string;
+  created_at: string;
+};
+export type LocalityReviewSummary = { avg: number; connectivity: number | null; safety: number | null; amenities: number | null; total: number };
+
+export async function getLocalityReviews(city: string, locality: string): Promise<{ reviews: LocalityReview[]; summary: LocalityReviewSummary | null }> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("portal_locality_reviews", { p_city: city, p_locality: locality, p_limit: 20 });
+  const rows = (data ?? []) as (LocalityReview & { avg_rating: number; avg_connectivity: number | null; avg_safety: number | null; avg_amenities: number | null; total: number })[];
+  const n = (v: number | null) => (v == null ? null : Number(v));
+  return {
+    reviews: rows,
+    summary: rows[0]
+      ? { avg: Number(rows[0].avg_rating), connectivity: n(rows[0].avg_connectivity), safety: n(rows[0].avg_safety), amenities: n(rows[0].avg_amenities), total: Number(rows[0].total) }
+      : null
+  };
+}
+
+export type PortalProjectUnit = { bhk: number | null; area_min: number | null; area_max: number | null; price_min: number | null; price_max: number | null };
+
+export type PortalProject = {
+  id: string;
+  name: string;
+  builder: string | null;
+  city: string;
+  state: string | null;
+  locality: string | null;
+  rera_number: string | null;
+  stage: string;
+  possession_date: string | null;
+  description: string | null;
+  amenities: string[];
+  unit_types: PortalProjectUnit[];
+  total_units: number | null;
+  land_acres: number | null;
+  hero_image_url: string | null;
+  media_urls: string[];
+  brochure_url: string | null;
+  video_url: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  updated_at: string;
+  agency_name: string;
+  agency_slug: string | null;
+  agency_phone: string | null;
+  agency_whatsapp: string | null;
+  agency_verified: boolean;
+  listing_ids: string[];
+};
+
+export const getPortalProject = cache(async (id: string): Promise<PortalProject | null> => {
+  if (!UUID.test(id)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("portal_project", { p_id: id });
+  if (error) throw error;
+  const row = (data as PortalProject[] | null)?.[0];
+  return row ? { ...row, land_acres: row.land_acres == null ? null : Number(row.land_acres) } : null;
+});
+
+export type PortalProjectCard = {
+  id: string;
+  name: string;
+  builder: string | null;
+  city: string;
+  locality: string | null;
+  stage: string;
+  possession_date: string | null;
+  hero_image_url: string | null;
+  price_min: number | null;
+  price_max: number | null;
+  bhks: number[];
+  agency_name: string;
+  listings: number;
+};
+
+export async function getPortalProjects(city?: string | null, locality?: string | null, limit = 24): Promise<PortalProjectCard[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("portal_projects", { p_city: city ?? null, p_locality: locality ?? null, p_limit: limit });
+  return ((data ?? []) as PortalProjectCard[]).map((p) => ({
+    ...p,
+    price_min: p.price_min == null ? null : Number(p.price_min),
+    price_max: p.price_max == null ? null : Number(p.price_max),
+    listings: Number(p.listings)
+  }));
 }

@@ -15,6 +15,8 @@ type Props = {
   submitLabel: string;
   defaultCity?: string;
   defaultState?: string;
+  /** The agency's new projects, for linking a listing to its project page. */
+  projects?: { id: string; name: string }[];
 };
 
 function Field({ label, hint, children, wide }: { label: string; hint?: string; children: ReactNode; wide?: boolean }) {
@@ -34,7 +36,7 @@ function priceInput(price: number | undefined) {
   return String(price);
 }
 
-export function PropertyForm({ action, property: p, owner, submitLabel, defaultCity, defaultState }: Props) {
+export function PropertyForm({ action, property: p, owner, submitLabel, defaultCity, defaultState, projects }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
@@ -107,6 +109,18 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
         <Field label="Project / society">
           <input name="project_name" defaultValue={p?.project_name ?? ""} className="input-field" />
         </Field>
+        {projects?.length ? (
+          <Field label="Part of your new project" hint="Shows this listing on the project's page">
+            <select name="project_id" defaultValue={p?.project_id ?? ""} className="input-field">
+              <option value="">None</option>
+              {projects.map((pr) => (
+                <option key={pr.id} value={pr.id}>
+                  {pr.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
         <Field label="Tower / block">
           <input name="tower" defaultValue={p?.tower ?? ""} className="input-field" />
         </Field>

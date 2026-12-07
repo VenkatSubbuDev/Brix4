@@ -31,16 +31,24 @@ export const getSession = cache(async (): Promise<Session> => {
   if (!claims?.sub) redirect("/login");
   const user = { id: claims.sub, email: (claims.email as string | undefined) ?? null };
 
-  const [{ data: memberRows, error }, { data: profile }, { data: isAdmin }] = await Promise.all([
+  const memberQuery = () =>
     supabase
       .from("organization_members")
       .select("org_id, role, created_at, organizations(name, subscription_status)")
       .eq("user_id", user.id)
-      .order("created_at"),
+      .order("created_at");
+  const [first, { data: profile }, { data: isAdmin }] = await Promise.all([
+    memberQuery(),
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
     // Errors (e.g. migration not applied yet) leave data null, which reads as "not an admin".
     supabase.rpc("is_platform_admin")
   ]);
+  let { data: memberRows, error } = first;
+  if (!error && !memberRows?.length) {
+    // Sign-up doesn't create an agency (buyers on brix4.com don't need one). Agents get theirs on first visit.
+    const { error: ensureError } = await supabase.rpc("ensure_my_agency");
+    if (!ensureError) ({ data: memberRows, error } = await memberQuery());
+  }
   if (error) throw error;
 
   const memberships: Membership[] = (memberRows ?? []).map((m) => ({
@@ -50,7 +58,7 @@ export const getSession = cache(async (): Promise<Session> => {
     subscriptionStatus: (m.organizations as unknown as { subscription_status?: string } | null)?.subscription_status ?? null
   }));
   if (memberships.length === 0) {
-    // Signup trigger creates an agency for every user, so this only happens if the migrations weren't applied.
+    // ensure_my_agency() failed, so the migrations probably weren't applied.
     throw new Error("Your account isn't linked to an agency. Check that all Supabase migrations have been applied.");
   }
 
