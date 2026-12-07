@@ -498,6 +498,13 @@ ok(ownerRows.length === 3 && ownerRows.every((r) => r.posted_by === "owner" && r
 ok(ownerRows.every((r) => r.agency_phone === null && r.agency_whatsapp === null), "owner's number hidden from signed-out visitors");
 ok((await as(BUY, "select * from portal_search(p_posted_by => 'owner')")).rows.every((r) => r.agency_phone === "98450 77777"), "signed-in buyers see the owner's number");
 ok((await as("anon", "select * from portal_search(p_posted_by => 'agent')")).rows.every((r) => r.posted_by === "agent"), "agent filter hides owners");
+// Saved-search alerts respect "Posted by".
+await db.query("update properties set created_at = now() - interval '1 day' where id = any($1)", [OP.slice(0, 3)]);
+await db.query("update properties set created_at = now() - interval '1 day' where id = $1", [P4]);
+await db.query("insert into buyer_searches (user_id, query, label, filters, last_alerted_at) values ($1, '?city=Bengaluru&postedBy=owner', 'Owner homes', '{\"city\":\"Bengaluru\",\"postedBy\":\"owner\",\"amenities\":[]}', now() - interval '3 days')", [BUY2]);
+await db.query("select public.queue_search_alerts()");
+const ownerAlert = await one("select html from email_outbox where kind = 'search_alert' and to_email = 'buyer2@example.com'");
+ok(!!ownerAlert && ownerAlert.html.includes("/property/" + OP[0]) && !ownerAlert.html.includes("/property/" + P4), "owners-only alert skips agency listings", ownerAlert?.html.slice(0, 200));
 ok((await as("anon", "select * from portal_listing($1)", [OP[0]])).rows[0]?.agency_phone === null, "listing page hides the owner's number when signed out");
 await as(A, "update organizations set phone = '98450 00001' where id = $1", [orgA]);
 ok((await as("anon", "select * from portal_listing($1)", [P4])).rows[0]?.agency_phone === "98450 00001", "agency numbers stay public");

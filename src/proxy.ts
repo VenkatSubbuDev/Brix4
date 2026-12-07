@@ -19,6 +19,8 @@ export async function proxy(request: NextRequest) {
 
   if (isPortalHost(host)) {
     if (isAppPath) return NextResponse.redirect(appUrl(pathname + search));
+    // The broker landing page lives at agent.brix4.com/ only.
+    if (pathname === "/agents") return NextResponse.redirect(appUrl("/" + search));
     // Old sign-in emails can land on the portal's home page with ?code=; finish signing in on the app.
     if (pathname === "/" && request.nextUrl.searchParams.has("code")) {
       return NextResponse.redirect(appUrl(`/auth/callback${search}`));

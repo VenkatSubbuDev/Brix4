@@ -19,3 +19,9 @@ export function localLink(link: string | null) {
   if (!link) return null;
   return link.startsWith("https://agent.brix4.com/") ? link.slice("https://agent.brix4.com".length) : link;
 }
+
+/** On brix4.com: brix4.com links become paths; agent-app links stay absolute. */
+export function portalLink(link: string | null) {
+  if (!link) return null;
+  return link.startsWith("https://brix4.com/") ? link.slice("https://brix4.com".length) : link;
+}
