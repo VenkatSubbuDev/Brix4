@@ -10,6 +10,7 @@ import { SessionProvider, useSession } from "./lib/session";
 import { supabase } from "./lib/supabase";
 import { AddLeadScreen } from "./screens/AddLeadScreen";
 import { AddPropertyScreen } from "./screens/AddPropertyScreen";
+import { FollowUpsScreen, type Bucket } from "./screens/FollowUpsScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { LeadScreen } from "./screens/LeadScreen";
 import { LeadsScreen } from "./screens/LeadsScreen";
@@ -21,11 +22,12 @@ import { PropertyScreen } from "./screens/PropertyScreen";
 import { WelcomeScreen } from "./screens/WelcomeScreen";
 import { BuyerApp } from "./screens/buyer/BuyerApp";
 
-type Tab = "home" | "leads" | "properties" | "more";
+type Tab = "home" | "followups" | "leads" | "properties" | "more";
 type Route = { name: "lead"; id: string } | { name: "property"; id: string } | { name: "addLead" } | { name: "addProperty" } | { name: "profile" };
 
 const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] = [
   { key: "home", label: "Home", icon: "home-outline", activeIcon: "home" },
+  { key: "followups", label: "Follow-ups", icon: "alarm-outline", activeIcon: "alarm" },
   { key: "leads", label: "Leads", icon: "people-outline", activeIcon: "people" },
   { key: "properties", label: "Listings", icon: "business-outline", activeIcon: "business" },
   { key: "more", label: "Account", icon: "person-circle-outline", activeIcon: "person-circle" }
@@ -80,8 +82,9 @@ function Main() {
   const [tab, setTab] = useState<Tab>("home");
   const [stack, setStack] = useState<Route[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [bucket, setBucket] = useState<Bucket | null>(null);
   const top = stack[stack.length - 1];
-  const [visited, setVisited] = useState<Record<Tab, boolean>>({ home: true, leads: false, properties: false, more: false });
+  const [visited, setVisited] = useState<Record<Tab, boolean>>({ home: true, followups: false, leads: false, properties: false, more: false });
   useEffect(() => setVisited((v) => (v[tab] ? v : { ...v, [tab]: true })), [tab]);
 
   useEffect(() => {
@@ -139,8 +142,15 @@ function Main() {
               addLead={() => push({ name: "addLead" })}
               addProperty={() => push({ name: "addProperty" })}
               goTo={setTab}
+              openFollowUps={(b) => {
+                setBucket(b);
+                setTab("followups");
+              }}
               refreshKey={refreshKey}
             />
+          </TabPane>
+          <TabPane show={tab === "followups"} visited={visited.followups}>
+            <FollowUpsScreen openLead={openLead} refreshKey={refreshKey} initialBucket={bucket} />
           </TabPane>
           <TabPane show={tab === "leads"} visited={visited.leads}>
             <LeadsScreen openLead={openLead} addLead={() => push({ name: "addLead" })} />

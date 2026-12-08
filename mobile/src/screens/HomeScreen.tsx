@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { ErrorText, Icon, LeadRow, SectionTitle, colors, styles, type IconName } from "../components/ui";
+import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ErrorText, Icon, LeadRow, colors, styles, type IconName } from "../components/ui";
 import { RowSkeleton, StatsSkeleton } from "../components/Skeleton";
-import { getDashboardStats, getFollowUps, getProfileName } from "../lib/data";
+import { getDashboardStats, getFollowUps, getOrgProfile, getProfileName } from "../lib/data";
 import { formatDate } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { DashboardStats } from "../lib/types";
+import type { Bucket } from "./FollowUpsScreen";
 
-const PREVIEW = 5;
+const WEB = "https://agent.brix4.com";
 
 type FollowUps = Awaited<ReturnType<typeof getFollowUps>>;
 
@@ -21,12 +22,14 @@ export function HomeScreen({
   addLead,
   addProperty,
   goTo,
+  openFollowUps,
   refreshKey
 }: {
   openLead: (id: string) => void;
   addLead: () => void;
   addProperty: () => void;
   goTo: (tab: "leads" | "properties") => void;
+  openFollowUps: (bucket: Bucket | null) => void;
   refreshKey: number;
 }) {
   const { org, session, canSeeAllLeads } = useSession();
@@ -35,8 +38,7 @@ export function HomeScreen({
   const [name, setName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [bucket, setBucket] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [siteUrl, setSiteUrl] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!org || !session) return;
@@ -51,6 +53,9 @@ export function HomeScreen({
       setData(f);
       setStats(s);
       setName(n);
+      getOrgProfile(org.orgId)
+        .then((p) => setSiteUrl(p?.slug ? `https://${p.slug}.brix4.com` : null))
+        .catch(() => {});
     } catch (e) {
       setError((e as Error).message);
     }
@@ -67,17 +72,9 @@ export function HomeScreen({
   };
 
   const dueNow = data ? data.overdue.length + data.today.length : 0;
-  const nothingDue = data && !data.overdue.length && !data.today.length && !data.upcoming.length && !data.uncalled.length;
   const first = (name ?? "").split(" ")[0];
-  const buckets = data
-    ? [
-        { key: "overdue", label: "Overdue", leads: data.overdue, danger: true },
-        { key: "today", label: "Due today", leads: data.today, danger: false },
-        { key: "uncalled", label: "Not called yet", leads: data.uncalled, danger: false },
-        { key: "upcoming", label: "Next 7 days", leads: data.upcoming, danger: false }
-      ].filter((b) => b.leads.length)
-    : [];
-  const active = buckets.find((b) => b.key === bucket) ?? buckets[0];
+  const next = data ? (data.overdue[0] ?? data.today[0] ?? data.uncalled[0] ?? null) : null;
+  const web = (path: string) => Linking.openURL(`${WEB}/dashboard/${path}`);
 
   return (
     <ScrollView
@@ -108,73 +105,69 @@ export function HomeScreen({
         style={{ marginTop: -36, display: stats || error ? "flex" : "none" }}
         contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
       >
-        <MiniStat label="Calls today" value={dueNow} icon="call-outline" alert={!!data?.overdue.length} />
+        <MiniStat label="Calls today" value={dueNow} icon="call-outline" alert={!!data?.overdue.length} onPress={() => openFollowUps(null)} />
         <MiniStat label="Open leads" value={stats?.openLeads ?? 0} icon="people-outline" onPress={() => goTo("leads")} />
         <MiniStat label="Listings" value={stats?.activeListings ?? 0} icon="business-outline" onPress={() => goTo("properties")} />
         <MiniStat label="Won this month" value={stats?.wonThisMonth ?? 0} icon="trophy-outline" />
       </ScrollView>
 
-      <View style={{ flexDirection: "row", justifyContent: "space-around", paddingHorizontal: 8 }}>
-        <QuickAction icon="person-add" label="Add lead" onPress={addLead} />
-        <QuickAction icon="add-circle" label="Add listing" onPress={addProperty} />
-        <QuickAction icon="people" label="All leads" onPress={() => goTo("leads")} />
-        <QuickAction icon="business" label="Listings" onPress={() => goTo("properties")} />
-      </View>
-
       <View style={{ paddingHorizontal: 16 }}>
         <ErrorText message={error} />
       </View>
-      {!data && !error ? <RowSkeleton count={4} /> : null}
-      {data && !nothingDue ? (
-        <View style={{ gap: 10 }}>
-          <View style={{ paddingHorizontal: 16 }}>
-            <SectionTitle title="Follow-ups" />
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
-            {buckets.map((b) => (
-              <Pressable
-                key={b.key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active?.key === b.key }}
-                onPress={() => {
-                  setBucket(b.key);
-                  setShowAll(false);
-                }}
-                style={[
-                  styles.chip,
-                  { flexDirection: "row", gap: 6, alignItems: "center" },
-                  active?.key === b.key && { backgroundColor: b.danger ? colors.danger : colors.brand, borderColor: b.danger ? colors.danger : colors.brand }
-                ]}
-              >
-                <Text style={[styles.chipText, active?.key === b.key && { color: "#fff" }, b.danger && active?.key !== b.key && { color: colors.danger }]}>
-                  {b.label}
-                </Text>
-                <Text style={[styles.chipText, { fontWeight: "700" }, active?.key === b.key && { color: "#fff" }]}>{b.leads.length}</Text>
+
+      {data ? (
+        <View style={{ paddingHorizontal: 16 }}>
+          <View style={[styles.card, { gap: 12 }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={styles.label}>Today's calls</Text>
+              <Pressable onPress={() => openFollowUps(null)} hitSlop={8}>
+                <Text style={{ color: colors.brand, fontWeight: "600" }}>Open list</Text>
               </Pressable>
-            ))}
-          </ScrollView>
-          {active ? (
-            <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
-              {(showAll ? active.leads : active.leads.slice(0, PREVIEW)).map((l) => (
-                <LeadRow key={l.id} lead={l} overdue={active.danger} onPress={() => openLead(l.id)} />
-              ))}
-              {active.leads.length > PREVIEW ? (
-                <Pressable onPress={() => setShowAll((v) => !v)} style={{ padding: 14, alignItems: "center" }}>
-                  <Text style={{ color: colors.brand, fontWeight: "600" }}>
-                    {showAll ? "Show less" : `See all ${active.leads.length}`}
-                  </Text>
-                </Pressable>
-              ) : null}
             </View>
-          ) : null}
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <CallCount label="Overdue" value={data.overdue.length} danger onPress={() => openFollowUps("overdue")} />
+              <CallCount label="Due today" value={data.today.length} onPress={() => openFollowUps("today")} />
+              <CallCount label="Not called" value={data.uncalled.length} onPress={() => openFollowUps("uncalled")} />
+            </View>
+            {next ? (
+              <View style={{ marginHorizontal: -14, marginBottom: -14, borderTopWidth: 1, borderTopColor: colors.border }}>
+                <Text style={[styles.rowSub, { paddingHorizontal: 14, paddingTop: 10 }]}>Next call</Text>
+                <LeadRow lead={next} overdue={data.overdue.includes(next)} onPress={() => openLead(next.id)} />
+              </View>
+            ) : null}
+          </View>
         </View>
+      ) : !error ? (
+        <RowSkeleton count={2} />
       ) : null}
-      {nothingDue ? (
-        <View style={{ alignItems: "center", gap: 8, padding: 24 }}>
-          <Icon name="checkmark-done-circle-outline" size={40} color={colors.muted} />
-          <Text style={[styles.muted, { textAlign: "center" }]}>No follow-ups due. Add a lead, or set a follow-up date on one.</Text>
-        </View>
-      ) : null}
+
+      <ToolGrid
+        title="Quick actions"
+        tools={[
+          { icon: "person-add", label: "Add lead", onPress: addLead },
+          { icon: "add-circle", label: "Add listing", onPress: addProperty },
+          { icon: "alarm", label: "Follow-ups", onPress: () => openFollowUps(null) },
+          { icon: "people", label: "Leads", onPress: () => goTo("leads") },
+          { icon: "business", label: "Listings", onPress: () => goTo("properties") },
+          { icon: "logo-whatsapp", label: "Share listings", onPress: () => goTo("properties") },
+          { icon: "globe", label: "My website", onPress: () => Linking.openURL(siteUrl ?? `${WEB}/dashboard/settings`) },
+          { icon: "home", label: "Brix4 portal", onPress: () => Linking.openURL("https://brix4.com") }
+        ]}
+      />
+      <ToolGrid
+        title="More tools"
+        hint="Opens the web CRM"
+        tools={[
+          { icon: "calendar", label: "Site visits", onPress: () => web("visits") },
+          { icon: "cash", label: "Deals", onPress: () => web("deals") },
+          { icon: "key", label: "Rentals", onPress: () => web("rentals") },
+          { icon: "megaphone", label: "Campaigns", onPress: () => web("campaigns") },
+          { icon: "chatbubbles", label: "Messages", onPress: () => web("messages") },
+          { icon: "bar-chart", label: "Reports", onPress: () => web("analytics") },
+          { icon: "people-circle", label: "Team", onPress: () => web("team") },
+          { icon: "settings", label: "Settings", onPress: () => web("settings") }
+        ]}
+      />
     </ScrollView>
   );
 }
@@ -197,13 +190,49 @@ function MiniStat({ label, value, icon, alert, onPress }: { label: string; value
   );
 }
 
-function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+type Tool = { icon: IconName; label: string; onPress: () => void };
+
+/** Four round icons per row, like the shortcut grids in broker apps. */
+function ToolGrid({ title, hint, tools }: { title: string; hint?: string; tools: Tool[] }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ alignItems: "center", gap: 6, width: 78 }, pressed && { opacity: 0.7 }]}>
-      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center" }}>
-        <Icon name={icon} size={22} color={colors.brand} />
+    <View style={{ paddingHorizontal: 16, gap: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+        <Text style={styles.label}>{title}</Text>
+        {hint ? <Text style={[styles.rowSub, { fontSize: 12 }]}>{hint}</Text> : null}
       </View>
-      <Text style={{ fontSize: 12, fontWeight: "600", color: colors.foreground, textAlign: "center" }}>{label}</Text>
+      <View style={[styles.card, { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 4, paddingVertical: 12, gap: 0, rowGap: 14 }]}>
+        {tools.map((t) => (
+          <Pressable
+            key={t.label}
+            accessibilityRole="button"
+            onPress={t.onPress}
+            style={({ pressed }) => [{ width: "25%", alignItems: "center", gap: 6 }, pressed && { opacity: 0.6 }]}
+          >
+            <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center" }}>
+              <Icon name={t.icon} size={21} color={t.icon === "logo-whatsapp" ? colors.whatsapp : colors.brand} />
+            </View>
+            <Text style={{ fontSize: 11.5, fontWeight: "600", color: colors.foreground, textAlign: "center" }} numberOfLines={2}>
+              {t.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function CallCount({ label, value, danger, onPress }: { label: string; value: number; danger?: boolean; onPress: () => void }) {
+  const tone = danger && value ? colors.danger : colors.foreground;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        { flex: 1, borderRadius: 12, paddingVertical: 10, alignItems: "center", backgroundColor: danger && value ? "rgba(225,29,72,0.08)" : colors.surfaceMuted },
+        pressed && { opacity: 0.8 }
+      ]}
+    >
+      <Text style={{ fontSize: 20, fontWeight: "700", color: tone }}>{value}</Text>
+      <Text style={{ fontSize: 12, color: danger && value ? colors.danger : colors.muted }}>{label}</Text>
     </Pressable>
   );
 }
