@@ -7,6 +7,7 @@ import { getSaved, listingsByIds, toggleSaved, type Listing } from "../../lib/po
 import { useSession } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
 import { LoginScreen } from "../LoginScreen";
+import { DELETE_ACCOUNT_URL } from "../MoreScreen";
 import { ListingScreen } from "./ListingScreen";
 import { SearchScreen } from "./SearchScreen";
 
@@ -141,6 +142,9 @@ function BuyerAccount({ signIn }: { signIn: () => void }) {
             <Text style={styles.label}>Signed in as</Text>
             <Text style={styles.muted}>{session.user.email}</Text>
             <Button title="Log out" variant="secondary" onPress={() => supabase.auth.signOut()} />
+            <Pressable onPress={() => Linking.openURL(DELETE_ACCOUNT_URL)} accessibilityRole="button">
+              <Text style={{ color: colors.danger, fontWeight: "600", textAlign: "center", paddingVertical: 6 }}>Delete my account</Text>
+            </Pressable>
           </>
         ) : (
           <>
@@ -160,6 +164,9 @@ function BuyerAccount({ signIn }: { signIn: () => void }) {
         <Text style={styles.muted}>Switch to the Brix4 CRM for leads, follow-ups and listings.</Text>
         <Button title="Switch to agent app" icon="briefcase-outline" variant="secondary" onPress={() => setMode("agent")} />
       </Card>
+      <Pressable onPress={() => Linking.openURL("https://brix4.com/privacy")} accessibilityRole="link">
+        <Text style={[styles.muted, { textAlign: "center", textDecorationLine: "underline" }]}>Privacy policy</Text>
+      </Pressable>
     </ScrollView>
   );
 }

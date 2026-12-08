@@ -7,6 +7,9 @@ import { ROLE_LABELS } from "../lib/shared";
 import { useSession } from "../lib/session";
 import { supabase } from "../lib/supabase";
 
+/** Opens an email to support asking to delete the account (Google Play requires an in-app way to ask). */
+export const DELETE_ACCOUNT_URL = "mailto:support@brix4.com?subject=Delete%20my%20Brix4%20account&body=Please%20delete%20my%20Brix4%20account%20and%20its%20data.";
+
 /** The agent's Account tab: profile, agency, links to the web CRM, switch to home search, log out. */
 export function MoreScreen({ openProfile }: { openProfile: () => void }) {
   const { session, memberships, org, switchOrg } = useSession();
@@ -54,7 +57,9 @@ export function MoreScreen({ openProfile }: { openProfile: () => void }) {
       <View style={[styles.card, { padding: 0, gap: 0, overflow: "hidden" }]}>
         <LinkRow icon="globe-outline" label="Open the full CRM on the web" onPress={() => Linking.openURL("https://agent.brix4.com/dashboard")} />
         <LinkRow icon="search-outline" label="Find a home (switch to home search)" onPress={() => setMode("buyer")} />
-        <LinkRow icon="help-circle-outline" label="Help and feedback" onPress={() => Linking.openURL("mailto:support@brix4.com?subject=Brix4%20app")} last />
+        <LinkRow icon="help-circle-outline" label="Help and feedback" onPress={() => Linking.openURL("mailto:support@brix4.com?subject=Brix4%20app")} />
+        <LinkRow icon="shield-checkmark-outline" label="Privacy policy" onPress={() => Linking.openURL("https://brix4.com/privacy")} />
+        <LinkRow icon="trash-outline" label="Delete my account" onPress={() => Linking.openURL(DELETE_ACCOUNT_URL)} last />
       </View>
 
       <Text style={styles.muted}>Campaigns, CSV import, deals and team settings are on the web CRM for now.</Text>

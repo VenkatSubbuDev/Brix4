@@ -3,7 +3,7 @@ import { LEGAL_UPDATED, SUPPORT_EMAIL } from "@/lib/legal";
 
 export const metadata: Metadata = { title: "Privacy policy · Brix4" };
 
-const sections: { title: string; body: React.ReactNode }[] = [
+const sections: { id?: string; title: string; body: React.ReactNode }[] = [
   {
     title: "Who we are",
     body: (
@@ -47,8 +47,9 @@ const sections: { title: string; body: React.ReactNode }[] = [
             number of the one contact you choose. We never upload your address book.
           </li>
           <li>
-            <strong>Location</strong>: when you tap &quot;Save location&quot; on a listing, to store where the property is. Only
-            while the app is open, never in the background, and never to track you.
+            <strong>Location</strong>: when you tap &quot;Save location&quot; on a listing, to store where the property is, or
+            &quot;Near me&quot; in the home search, to show homes in your city. Only while the app is open, never in the
+            background, never stored for Near me, and never to track you.
           </li>
           <li>
             <strong>Camera and photos</strong>: when you add photos to a listing. Only the photos you pick are uploaded.
@@ -120,6 +121,27 @@ const sections: { title: string; body: React.ReactNode }[] = [
     )
   },
   {
+    id: "delete-account",
+    title: "Deleting your account",
+    body: (
+      <>
+        <p>
+          To delete your Brix4 account, email{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}?subject=Delete%20my%20Brix4%20account`} className="text-[color:var(--brand)]">
+            {SUPPORT_EMAIL}
+          </a>{" "}
+          from the email address you sign in with, with the subject &quot;Delete my Brix4 account&quot;. You can also do this from
+          the Brix4 Android app: Account → Delete my account.
+        </p>
+        <p>
+          We delete your login, profile, saved homes, enquiries and messages within 30 days. If you own an agency, its leads,
+          listings and team data are deleted too, unless another owner keeps the agency open. Records the law requires us to keep
+          (such as payment invoices) are kept for as long as the law says, then deleted.
+        </p>
+      </>
+    )
+  },
+  {
     title: "Grievance officer",
     body: (
       <p>
@@ -140,7 +162,7 @@ export default function PrivacyPage() {
       <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">Last updated {LEGAL_UPDATED}</p>
       <div className="mt-8 space-y-7">
         {sections.map((s) => (
-          <section key={s.title} className="space-y-2 text-sm leading-relaxed">
+          <section key={s.title} id={s.id} className="scroll-mt-20 space-y-2 text-sm leading-relaxed">
             <h2 className="font-heading text-lg font-semibold">{s.title}</h2>
             {s.body}
           </section>
