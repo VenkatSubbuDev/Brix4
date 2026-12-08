@@ -5,6 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { CallPrompt } from "./components/CallPrompt";
 import { Button, Centered, ErrorText, Icon, colors, styles, type IconName } from "./components/ui";
 import { CallProvider } from "./lib/calls";
+import { ModeProvider, useMode } from "./lib/mode";
 import { SessionProvider, useSession } from "./lib/session";
 import { supabase } from "./lib/supabase";
 import { AddLeadScreen } from "./screens/AddLeadScreen";
@@ -15,10 +16,13 @@ import { LeadsScreen } from "./screens/LeadsScreen";
 import { LoginScreen } from "./screens/LoginScreen";
 import { MoreScreen } from "./screens/MoreScreen";
 import { PropertiesScreen } from "./screens/PropertiesScreen";
+import { ProfileScreen } from "./screens/ProfileScreen";
 import { PropertyScreen } from "./screens/PropertyScreen";
+import { WelcomeScreen } from "./screens/WelcomeScreen";
+import { BuyerApp } from "./screens/buyer/BuyerApp";
 
 type Tab = "home" | "leads" | "properties" | "more";
-type Route = { name: "lead"; id: string } | { name: "property"; id: string } | { name: "addLead" } | { name: "addProperty" };
+type Route = { name: "lead"; id: string } | { name: "property"; id: string } | { name: "addLead" } | { name: "addProperty" } | { name: "profile" };
 
 const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] = [
   { key: "home", label: "Home", icon: "home-outline", activeIcon: "home" },
@@ -30,20 +34,26 @@ const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <SessionProvider>
-        <CallProvider>
-          <StatusBar style="dark" />
-          <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["top", "bottom"]}>
-            <Root />
-          </SafeAreaView>
-        </CallProvider>
-      </SessionProvider>
+      <ModeProvider>
+        <SessionProvider>
+          <CallProvider>
+            <StatusBar style="dark" />
+            <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["top", "bottom"]}>
+              <Root />
+            </SafeAreaView>
+          </CallProvider>
+        </SessionProvider>
+      </ModeProvider>
     </SafeAreaProvider>
   );
 }
 
 function Root() {
+  const { ready, mode, setMode } = useMode();
   const { loading, session, org, error, reload } = useSession();
+  if (!ready) return null;
+  if (!mode) return <WelcomeScreen onChoose={setMode} />;
+  if (mode === "buyer") return <BuyerApp />;
   if (loading) {
     return (
       <Centered>
@@ -51,13 +61,14 @@ function Root() {
       </Centered>
     );
   }
-  if (!session) return <LoginScreen />;
+  if (!session) return <LoginScreen audience="agent" onBack={() => setMode(null)} />;
   if (!org) {
     return (
       <Centered>
         <ErrorText message={error ?? "Your account isn't part of an agency yet."} />
         <Button title="Try again" onPress={reload} />
         <Button title="Log out" variant="secondary" onPress={() => supabase.auth.signOut()} />
+        <Button title="Find a home instead" variant="secondary" onPress={() => setMode("buyer")} />
       </Centered>
     );
   }
@@ -102,6 +113,8 @@ function Main() {
           <LeadScreen key={top.id} id={top.id} onBack={back} openProperty={openProperty} refreshKey={refreshKey} />
         ) : top.name === "property" ? (
           <PropertyScreen key={top.id} id={top.id} openLead={openLead} />
+        ) : top.name === "profile" ? (
+          <ProfileScreen onSaved={back} />
         ) : top.name === "addProperty" ? (
           <AddPropertyScreen
             onCreated={(id) => {
@@ -136,7 +149,7 @@ function Main() {
             <PropertiesScreen openProperty={openProperty} addProperty={() => push({ name: "addProperty" })} refreshKey={refreshKey} />
           </TabPane>
           <TabPane show={tab === "more"} visited={visited.more}>
-            <MoreScreen />
+            <MoreScreen openProfile={() => push({ name: "profile" })} />
           </TabPane>
         </View>
         <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>

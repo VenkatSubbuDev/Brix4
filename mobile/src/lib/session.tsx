@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { getMemberships, recordActivity } from "./data";
+import { useMode } from "./mode";
 import { supabase } from "./supabase";
 import type { Membership } from "./types";
 
@@ -40,7 +41,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  const userId = session?.user.id;
+  // Only the agent app needs an agency (getMemberships creates one on first visit); home seekers never get one.
+  const { mode } = useMode();
+  const userId = mode === "agent" ? session?.user.id : undefined;
   useEffect(() => {
     if (!userId) {
       setMemberships([]);

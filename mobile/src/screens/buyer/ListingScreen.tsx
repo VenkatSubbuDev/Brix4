@@ -1,0 +1,167 @@
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Dimensions, Image, Linking, ScrollView, Share, Text, View } from "react-native";
+import { listingFacts, listingPrice } from "../../components/ListingCard";
+import { Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles } from "../../components/ui";
+import { getListing, sendEnquiry, type ListingDetail } from "../../lib/portal";
+import { formatINR, propertyLabel } from "../../lib/shared";
+import { useSession } from "../../lib/session";
+
+const WIDTH = Dimensions.get("window").width;
+
+/** One listing for home seekers: photos, price, details, and call / WhatsApp / enquiry. */
+export function ListingScreen({
+  id,
+  saved,
+  toggleSave,
+  signIn
+}: {
+  id: string;
+  saved: boolean;
+  toggleSave: () => void;
+  signIn: () => void;
+}) {
+  const { session } = useSession();
+  const [l, setL] = useState<ListingDetail | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getListing(id)
+      .then(setL)
+      .catch((e: Error) => setError(e.message));
+  }, [id, session?.user.id]); // reload after sign-in: owners' numbers show only to signed-in people
+
+  if (error) return <View style={styles.content}><ErrorText message={error} /></View>;
+  if (l === undefined) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.brand} />;
+  if (l === null) return <View style={styles.content}><Text style={styles.muted}>This property is no longer available.</Text></View>;
+
+  const photos = l.media_urls?.length ? l.media_urls : l.hero_image_url ? [l.hero_image_url] : [];
+  const phoneNo = l.agency_whatsapp || l.agency_phone;
+  const who = l.posted_by === "owner" ? "owner" : "agent";
+  const url = `https://brix4.com/property/${l.id}`;
+  const facts: [string, string | null][] = [
+    ["Type", propertyLabel("type", l.property_type)],
+    ["Bedrooms", l.bedrooms ? `${l.bedrooms} BHK` : null],
+    ["Bathrooms", l.bathrooms ? String(l.bathrooms) : null],
+    ["Area", l.area_sqft ? `${l.area_sqft} sq ft` : null],
+    ["Furnishing", l.furnishing ? propertyLabel("furnishing", l.furnishing) : null],
+    ["Facing", l.facing ? propertyLabel("facing", l.facing) : null],
+    ["Floor", l.floor_number != null ? String(l.floor_number) : null],
+    ["Parking", l.parking ? propertyLabel("parking", l.parking) : null],
+    ["Deposit", l.deposit ? formatINR(l.deposit) : null],
+    ["Maintenance", l.maintenance_monthly ? `${formatINR(l.maintenance_monthly)}/month` : null],
+    ["RERA", l.rera_number]
+  ];
+
+  async function enquire() {
+    if (!l) return;
+    setFormError(null);
+    setSending(true);
+    const err = await sendEnquiry(l.id, name, phone, message);
+    setSending(false);
+    if (err) setFormError(err);
+    else setSent(true);
+  }
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: 32, gap: 12 }} keyboardShouldPersistTaps="handled">
+      {photos.length ? (
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
+          {photos.map((p) => (
+            <Image key={p} source={{ uri: p }} style={{ width: WIDTH, height: 240, backgroundColor: colors.surfaceMuted }} resizeMode="cover" />
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={{ height: 160, backgroundColor: colors.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
+          <Icon name="image-outline" size={40} color={colors.muted} />
+        </View>
+      )}
+
+      <View style={{ paddingHorizontal: 16, gap: 4 }}>
+        <Text style={{ fontSize: 24, fontWeight: "700", color: colors.foreground }}>{listingPrice(l)}</Text>
+        <Text style={[styles.rowTitle, { fontSize: 17 }]}>{l.title}</Text>
+        <Text style={styles.rowSub}>{listingFacts(l)}</Text>
+        <Text style={styles.rowSub}>{[l.locality, l.city].filter(Boolean).join(", ")}</Text>
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Button title={saved ? "Saved" : "Save"} icon={saved ? "heart" : "heart-outline"} variant="secondary" onPress={toggleSave} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button title="Share" icon="share-social-outline" variant="secondary" onPress={() => Share.share({ message: `${l.title} – ${listingPrice(l)}\n${url}` })} />
+          </View>
+        </View>
+      </View>
+
+      <View style={{ paddingHorizontal: 16, gap: 12 }}>
+        <Card>
+          <Text style={styles.label}>{l.posted_by === "owner" ? "Posted by the owner" : `Listed by ${l.agency_name}`}</Text>
+          {phoneNo ? (
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Button title="Call" icon="call" onPress={() => Linking.openURL(`tel:${l.agency_phone || phoneNo}`)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  title="WhatsApp"
+                  icon="logo-whatsapp"
+                  variant="whatsapp"
+                  onPress={() => openWhatsApp(phoneNo, `Hi, I saw "${l.title}" on Brix4 and I'm interested. ${url}`)}
+                />
+              </View>
+            </View>
+          ) : l.posted_by === "owner" && !session ? (
+            <Button title="Sign in to see the owner's number" icon="lock-closed-outline" variant="secondary" onPress={signIn} />
+          ) : (
+            <Text style={styles.muted}>Use the form below and the {who} will call you back.</Text>
+          )}
+        </Card>
+
+        <Card>
+          <Text style={styles.label}>Facts</Text>
+          {facts
+            .filter((f): f is [string, string] => !!f[1] && f[1] !== "—")
+            .map(([k, v]) => (
+              <View key={k} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                <Text style={styles.muted}>{k}</Text>
+                <Text style={{ color: colors.foreground, fontWeight: "500" }}>{v}</Text>
+              </View>
+            ))}
+        </Card>
+
+        {l.description ? (
+          <Card>
+            <Text style={styles.label}>About this property</Text>
+            <Text style={{ color: colors.foreground, lineHeight: 21 }}>{l.description}</Text>
+          </Card>
+        ) : null}
+
+        {l.amenities.length ? (
+          <Card>
+            <Text style={styles.label}>Amenities</Text>
+            <Text style={styles.muted}>{l.amenities.map((a) => propertyLabel("amenity", a)).join(" · ")}</Text>
+          </Card>
+        ) : null}
+
+        <Card>
+          <Text style={styles.label}>Ask the {who} to call you back</Text>
+          {sent ? (
+            <Text style={{ color: "#047857" }}>Sent. The {who} will contact you soon.</Text>
+          ) : (
+            <>
+              <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" />
+              <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
+              <Field label="Message (optional)" value={message} onChangeText={setMessage} multiline placeholder="When can I visit?" />
+              <ErrorText message={formError} />
+              <Button title="Send enquiry" onPress={enquire} loading={sending} />
+            </>
+          )}
+        </Card>
+      </View>
+    </ScrollView>
+  );
+}

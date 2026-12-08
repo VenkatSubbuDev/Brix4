@@ -208,6 +208,22 @@ export async function getProfileName(userId: string) {
   return (data?.full_name as string | null) ?? null;
 }
 
+export type MyProfile = { full_name: string; phone: string; city: string };
+
+export async function getMyProfile(userId: string): Promise<MyProfile> {
+  const { data, error } = await supabase.from("profiles").select("full_name, phone, city").eq("id", userId).maybeSingle();
+  if (error) throw error;
+  return { full_name: data?.full_name ?? "", phone: data?.phone ?? "", city: data?.city ?? "" };
+}
+
+export async function saveMyProfile(userId: string, p: MyProfile) {
+  const { error } = await supabase
+    .from("profiles")
+    .update({ full_name: p.full_name.trim(), phone: normalizeIndianPhone(p.phone) ?? null, city: p.city.trim() || null })
+    .eq("id", userId);
+  if (error) throw error;
+}
+
 export async function getOrgProfile(orgId: string): Promise<OrgProfile | null> {
   const { data } = await supabase.from("organizations").select("name, slug, city, state").eq("id", orgId).maybeSingle();
   return (data as OrgProfile | null) ?? null;

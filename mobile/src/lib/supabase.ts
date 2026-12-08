@@ -14,7 +14,9 @@ export const supabase = createClient(url || "http://localhost:54321", anonKey ||
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false
+    detectSessionInUrl: false,
+    // Google sign-in comes back with a one-time code (see lib/auth.ts).
+    flowType: "pkce"
   }
 });
 
