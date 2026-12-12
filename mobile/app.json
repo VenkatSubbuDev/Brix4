@@ -61,7 +61,8 @@
           "contactsPermission": "Brix4 opens your contacts when you tap Pick from contacts, to fill in a new lead's name and number."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-status-bar"
     ]
   }
 }
