@@ -147,9 +147,30 @@ jobs:
         if: env.ANDROID_UPLOAD_KEYSTORE_BASE64 != ''
         working-directory: mobile/android
         run: |
-          echo "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.p12"
-          ./gradlew bundleRelease --no-daemon             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.p12"             -Pandroid.injected.signing.store.password="$ANDROID_UPLOAD_PASSWORD"             -Pandroid.injected.signing.key.alias="$ANDROID_UPLOAD_KEY_ALIAS"             -Pandroid.injected.signing.key.password="$ANDROID_UPLOAD_PASSWORD"
-          rm "$RUNNER_TEMP/upload.p12"
+          KS="$RUNNER_TEMP/upload.p12"
+          # Secrets pasted into GitHub can carry stray spaces or line breaks; drop them.
+          ALIAS=$(printf '%s' "$ANDROID_UPLOAD_KEY_ALIAS" | tr -d '\r\n' | xargs)
+          PASS=$(printf '%s' "$ANDROID_UPLOAD_PASSWORD" | tr -d '\r\n')
+          if ! printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | tr -d '\r\n \t' | base64 -d > "$KS"; then
+            echo "::error::ANDROID_UPLOAD_KEYSTORE_BASE64 isn't valid base64. Paste the whole of brix4-upload.p12.base64.txt again."; exit 1
+          fi
+          echo "Upload key file: $(wc -c < "$KS") bytes (expected 2656)"
+          if ! keytool -list -keystore "$KS" -storetype PKCS12 -storepass "$PASS" > /dev/null; then
+            echo "::error::Can't open the upload key: ANDROID_UPLOAD_PASSWORD doesn't match it, or the key secret was cut short."; exit 1
+          fi
+          if ! keytool -list -keystore "$KS" -storetype PKCS12 -storepass "$PASS" -alias "$ALIAS" > /dev/null; then
+            echo "::error::No key named '$ALIAS' in the upload key. ANDROID_UPLOAD_KEY_ALIAS should be: upload"; exit 1
+          fi
+          set +e
+          ./gradlew bundleRelease --no-daemon -Pandroid.injected.signing.store.file="$KS" -Pandroid.injected.signing.store.password="$PASS" -Pandroid.injected.signing.key.alias="$ALIAS" -Pandroid.injected.signing.key.password="$PASS" 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$STATUS" != 0 ]; then
+            # Put Gradle's own reason in the run's annotations, which are readable without opening the log.
+            WHY=$(grep -A8 "What went wrong" "$RUNNER_TEMP/gradle.log" | head -12 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
+            echo "::error::Gradle bundleRelease failed:%0A$WHY"; exit 1
+          fi
+          rm "$KS"
       - if: env.ANDROID_UPLOAD_KEYSTORE_BASE64 != ''
         uses: actions/upload-artifact@v4
         with:
