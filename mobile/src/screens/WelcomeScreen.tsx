@@ -1,4 +1,5 @@
-import { Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { openWeb } from "../lib/web";
 import { Icon, colors, styles, type IconName } from "../components/ui";
 import type { AppMode } from "../lib/mode";
 
@@ -25,7 +26,7 @@ export function WelcomeScreen({ onChoose }: { onChoose: (mode: AppMode) => void 
             if (c.key === "owner") {
               // Owners post on the website for now; the app keeps them in the home search afterwards.
               onChoose("buyer");
-              Linking.openURL("https://brix4.com/post-property");
+              openWeb("https://brix4.com/post-property");
             } else onChoose(c.key);
           }}
           style={({ pressed }) => [

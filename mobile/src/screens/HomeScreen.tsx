@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { openCrm, openWeb } from "../lib/web";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { ErrorText, Icon, LeadRow, colors, styles, type IconName } from "../components/ui";
 import { RowSkeleton, StatsSkeleton } from "../components/Skeleton";
 import { getDashboardStats, getFollowUps, getOrgProfile, getProfileName } from "../lib/data";
@@ -8,7 +9,6 @@ import { useSession } from "../lib/session";
 import type { DashboardStats } from "../lib/types";
 import type { Bucket } from "./FollowUpsScreen";
 
-const WEB = "https://agent.brix4.com";
 
 type FollowUps = Awaited<ReturnType<typeof getFollowUps>>;
 
@@ -23,6 +23,8 @@ export function HomeScreen({
   addProperty,
   goTo,
   openFollowUps,
+  openVisits,
+  openDeals,
   refreshKey
 }: {
   openLead: (id: string) => void;
@@ -30,6 +32,8 @@ export function HomeScreen({
   addProperty: () => void;
   goTo: (tab: "leads" | "properties") => void;
   openFollowUps: (bucket: Bucket | null) => void;
+  openVisits: () => void;
+  openDeals: () => void;
   refreshKey: number;
 }) {
   const { org, session, canSeeAllLeads } = useSession();
@@ -74,7 +78,7 @@ export function HomeScreen({
   const dueNow = data ? data.overdue.length + data.today.length : 0;
   const first = (name ?? "").split(" ")[0];
   const next = data ? (data.overdue[0] ?? data.today[0] ?? data.uncalled[0] ?? null) : null;
-  const web = (path: string) => Linking.openURL(`${WEB}/dashboard/${path}`);
+  const web = (path: string) => openCrm(path);
 
   return (
     <ScrollView
@@ -150,16 +154,21 @@ export function HomeScreen({
           { icon: "people", label: "Leads", onPress: () => goTo("leads") },
           { icon: "business", label: "Listings", onPress: () => goTo("properties") },
           { icon: "logo-whatsapp", label: "Share listings", onPress: () => goTo("properties") },
-          { icon: "globe", label: "My website", onPress: () => Linking.openURL(siteUrl ?? `${WEB}/dashboard/settings`) },
-          { icon: "home", label: "Brix4 portal", onPress: () => Linking.openURL("https://brix4.com") }
+          { icon: "globe", label: "My website", onPress: () => (siteUrl ? openWeb(siteUrl) : openCrm("settings")) },
+          { icon: "home", label: "Brix4 portal", onPress: () => openWeb("https://brix4.com") }
+        ]}
+      />
+      <ToolGrid
+        title="Work"
+        tools={[
+          { icon: "calendar", label: "Site visits", onPress: openVisits },
+          { icon: "cash", label: "Deals", onPress: openDeals }
         ]}
       />
       <ToolGrid
         title="More tools"
-        hint="Opens the web CRM"
+        hint="Opens inside the app"
         tools={[
-          { icon: "calendar", label: "Site visits", onPress: () => web("visits") },
-          { icon: "cash", label: "Deals", onPress: () => web("deals") },
           { icon: "key", label: "Rentals", onPress: () => web("rentals") },
           { icon: "megaphone", label: "Campaigns", onPress: () => web("campaigns") },
           { icon: "chatbubbles", label: "Messages", onPress: () => web("messages") },

@@ -10,6 +10,7 @@ import { SessionProvider, useSession } from "./lib/session";
 import { supabase } from "./lib/supabase";
 import { AddLeadScreen } from "./screens/AddLeadScreen";
 import { AddPropertyScreen } from "./screens/AddPropertyScreen";
+import { DealsScreen } from "./screens/DealsScreen";
 import { FollowUpsScreen, type Bucket } from "./screens/FollowUpsScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { LeadScreen } from "./screens/LeadScreen";
@@ -19,11 +20,12 @@ import { MoreScreen } from "./screens/MoreScreen";
 import { PropertiesScreen } from "./screens/PropertiesScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { PropertyScreen } from "./screens/PropertyScreen";
+import { VisitsScreen } from "./screens/VisitsScreen";
 import { WelcomeScreen } from "./screens/WelcomeScreen";
 import { BuyerApp } from "./screens/buyer/BuyerApp";
 
 type Tab = "home" | "followups" | "leads" | "properties" | "more";
-type Route = { name: "lead"; id: string } | { name: "property"; id: string } | { name: "addLead" } | { name: "addProperty" } | { name: "profile" };
+type Route = { name: "lead"; id: string } | { name: "property"; id: string } | { name: "addLead" } | { name: "addProperty" } | { name: "profile" } | { name: "visits" } | { name: "deals" };
 
 const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] = [
   { key: "home", label: "Home", icon: "home-outline", activeIcon: "home" },
@@ -118,6 +120,10 @@ function Main() {
           <PropertyScreen key={top.id} id={top.id} openLead={openLead} />
         ) : top.name === "profile" ? (
           <ProfileScreen onSaved={back} />
+        ) : top.name === "visits" ? (
+          <VisitsScreen openLead={openLead} openProperty={openProperty} />
+        ) : top.name === "deals" ? (
+          <DealsScreen openLead={openLead} />
         ) : top.name === "addProperty" ? (
           <AddPropertyScreen
             onCreated={(id) => {
@@ -142,6 +148,8 @@ function Main() {
               addLead={() => push({ name: "addLead" })}
               addProperty={() => push({ name: "addProperty" })}
               goTo={setTab}
+              openVisits={() => push({ name: "visits" })}
+              openDeals={() => push({ name: "deals" })}
               openFollowUps={(b) => {
                 setBucket(b);
                 setTab("followups");

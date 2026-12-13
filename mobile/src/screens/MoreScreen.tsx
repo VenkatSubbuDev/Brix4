@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { openCrm, openWeb } from "../lib/web";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { Button, Card, Chip, ChipRow, Icon, colors, styles, type IconName } from "../components/ui";
 import { getProfileName } from "../lib/data";
@@ -55,10 +56,10 @@ export function MoreScreen({ openProfile }: { openProfile: () => void }) {
       ) : null}
 
       <View style={[styles.card, { padding: 0, gap: 0, overflow: "hidden" }]}>
-        <LinkRow icon="globe-outline" label="Open the full CRM on the web" onPress={() => Linking.openURL("https://agent.brix4.com/dashboard")} />
+        <LinkRow icon="globe-outline" label="Open the full CRM on the web" onPress={() => openCrm()} />
         <LinkRow icon="search-outline" label="Find a home (switch to home search)" onPress={() => setMode("buyer")} />
         <LinkRow icon="help-circle-outline" label="Help and feedback" onPress={() => Linking.openURL("mailto:support@brix4.com?subject=Brix4%20app")} />
-        <LinkRow icon="shield-checkmark-outline" label="Privacy policy" onPress={() => Linking.openURL("https://brix4.com/privacy")} />
+        <LinkRow icon="shield-checkmark-outline" label="Privacy policy" onPress={() => openWeb("https://brix4.com/privacy")} />
         <LinkRow icon="trash-outline" label="Delete my account" onPress={() => Linking.openURL(DELETE_ACCOUNT_URL)} last />
       </View>
 

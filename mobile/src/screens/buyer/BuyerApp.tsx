@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { openWeb } from "../../lib/web";
 import { ActivityIndicator, BackHandler, FlatList, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { ListingCard } from "../../components/ListingCard";
 import { Button, Card, Icon, colors, styles, type IconName } from "../../components/ui";
@@ -157,14 +158,14 @@ function BuyerAccount({ signIn }: { signIn: () => void }) {
       <Card>
         <Text style={styles.label}>Own a property?</Text>
         <Text style={styles.muted}>Post it free on Brix4 and get calls from buyers and tenants directly.</Text>
-        <Button title="Post property free" icon="add-circle-outline" variant="secondary" onPress={() => Linking.openURL("https://brix4.com/post-property")} />
+        <Button title="Post property free" icon="add-circle-outline" variant="secondary" onPress={() => openWeb("https://brix4.com/post-property")} />
       </Card>
       <Card>
         <Text style={styles.label}>Are you an agent or broker?</Text>
         <Text style={styles.muted}>Switch to the Brix4 CRM for leads, follow-ups and listings.</Text>
         <Button title="Switch to agent app" icon="briefcase-outline" variant="secondary" onPress={() => setMode("agent")} />
       </Card>
-      <Pressable onPress={() => Linking.openURL("https://brix4.com/privacy")} accessibilityRole="link">
+      <Pressable onPress={() => openWeb("https://brix4.com/privacy")} accessibilityRole="link">
         <Text style={[styles.muted, { textAlign: "center", textDecorationLine: "underline" }]}>Privacy policy</Text>
       </Pressable>
     </ScrollView>

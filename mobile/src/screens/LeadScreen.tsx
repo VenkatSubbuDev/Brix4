@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { LogForm } from "../components/LogForm";
+import { ScheduleVisit } from "../components/ScheduleVisit";
 import {
   Button,
   Card,
@@ -128,6 +129,13 @@ export function LeadScreen({
         <Text style={styles.label}>Log what happened</Text>
         <LogForm orgId={org.orgId} leadId={lead.id} onSaved={load} />
       </Card>
+
+      {session ? (
+        <Card>
+          <Text style={styles.label}>Schedule site visit</Text>
+          <ScheduleVisit orgId={org.orgId} userId={session.user.id} leadId={lead.id} propertyId={lead.properties?.id ?? null} onSaved={load} />
+        </Card>
+      ) : null}
 
       {lead.phone && session ? <TemplateCard orgId={org.orgId} orgName={org.orgName} userId={session.user.id} lead={lead} onSent={load} /> : null}
 

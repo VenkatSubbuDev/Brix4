@@ -5,3 +5,5 @@ export * from "../../../src/lib/leads/constants";
 export * from "../../../src/lib/properties/constants";
 export * from "../../../src/lib/properties/match";
 export * from "../../../src/lib/templates";
+export * from "../../../src/lib/visits/constants";
+export * from "../../../src/lib/deals/constants";
