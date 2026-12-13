@@ -5,6 +5,7 @@ import { Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles } fr
 import { getListing, sendEnquiry, type ListingDetail } from "../../lib/portal";
 import { formatINR, propertyLabel } from "../../lib/shared";
 import { useSession } from "../../lib/session";
+import { webUrl } from "../../lib/web";
 
 const WIDTH = Dimensions.get("window").width;
 
@@ -43,7 +44,7 @@ export function ListingScreen({
   const photos = l.media_urls?.length ? l.media_urls : l.hero_image_url ? [l.hero_image_url] : [];
   const phoneNo = l.agency_whatsapp || l.agency_phone;
   const who = l.posted_by === "owner" ? "owner" : "agent";
-  const url = `https://brix4.com/property/${l.id}`;
+  const url = webUrl(`https://brix4.com/property/${l.id}`);
   const facts: [string, string | null][] = [
     ["Type", propertyLabel("type", l.property_type)],
     ["Bedrooms", l.bedrooms ? `${l.bedrooms} BHK` : null],

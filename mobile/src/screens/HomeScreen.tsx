@@ -3,7 +3,7 @@ import { openCrm, openWeb } from "../lib/web";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { ErrorText, Icon, LeadRow, colors, styles, type IconName } from "../components/ui";
 import { RowSkeleton, StatsSkeleton } from "../components/Skeleton";
-import { getDashboardStats, getFollowUps, getOrgProfile, getProfileName } from "../lib/data";
+import { getDashboardStats, getFollowUps, getOrgProfile, getProfileName, siteUrl as agencySiteUrl } from "../lib/data";
 import { formatDate } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { DashboardStats } from "../lib/types";
@@ -58,7 +58,7 @@ export function HomeScreen({
       setStats(s);
       setName(n);
       getOrgProfile(org.orgId)
-        .then((p) => setSiteUrl(p?.slug ? `https://${p.slug}.brix4.com` : null))
+        .then((p) => setSiteUrl(p?.slug ? agencySiteUrl(p.slug) : null))
         .catch(() => {});
     } catch (e) {
       setError((e as Error).message);
