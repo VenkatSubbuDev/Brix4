@@ -43,6 +43,11 @@ export default function App() {
           <CallProvider>
             <StatusBar style="dark" />
             <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["top", "bottom"]}>
+              {process.env.EXPO_PUBLIC_APP_ENV === "qa" ? (
+                <Text style={{ backgroundColor: "#b45309", color: "#fff", textAlign: "center", fontSize: 11, fontWeight: "700", paddingVertical: 2 }}>
+                  TEST VERSION · test data only
+                </Text>
+              ) : null}
               <Root />
             </SafeAreaView>
           </CallProvider>

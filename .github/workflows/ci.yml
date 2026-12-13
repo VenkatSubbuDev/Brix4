@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # main = production (prod database), qa = test (QA database; see docs/environments.md).
+    branches: [main, qa]
   pull_request:
   workflow_dispatch:
 
@@ -111,8 +112,10 @@ jobs:
     env:
       # Repository secrets (Settings → Secrets and variables → Actions). Without them the app opens
       # but says it has no Supabase project.
-      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      # The qa branch builds against the QA project (brix4-qa); its URL and publishable key are public by design.
+      EXPO_PUBLIC_SUPABASE_URL: ${{ github.ref_name == 'qa' && 'https://jfsroomqogsabtjtcgdm.supabase.co' || secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ github.ref_name == 'qa' && 'sb_publishable_KJsf9RC1yOerHkp6_ejpYQ_MbHzxZ2H' || secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_APP_ENV: ${{ github.ref_name == 'qa' && 'qa' || 'prod' }}
       # Play Store upload key (see docs/play-store.md). Without these only the test APK is built.
       ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
       ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
@@ -140,7 +143,7 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: brix4-android-${{ github.sha }}
+          name: brix4-android-${{ env.EXPO_PUBLIC_APP_ENV }}-${{ github.sha }}
           path: mobile/android/app/build/outputs/apk/release/*.apk
           retention-days: 14
       - name: Build Play Store bundle (AAB), signed with the upload key
@@ -174,6 +177,6 @@ jobs:
       - if: env.ANDROID_UPLOAD_KEYSTORE_BASE64 != ''
         uses: actions/upload-artifact@v4
         with:
-          name: brix4-play-bundle-${{ github.sha }}
+          name: brix4-play-bundle-${{ env.EXPO_PUBLIC_APP_ENV }}-${{ github.sha }}
           path: mobile/android/app/build/outputs/bundle/release/*.aab
           retention-days: 30

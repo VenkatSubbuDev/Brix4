@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   applicationName: "Brix4",
   openGraph: { type: "website", siteName: "Brix4", title: "Brix4 — CRM for real estate brokers", description, locale: "en_IN" },
   twitter: { card: "summary_large_image" },
+  ...(process.env.NEXT_PUBLIC_APP_ENV === "qa" ? { robots: { index: false, follow: false } } : {}),
   // Google Search Console / Bing Webmaster Tools "HTML tag" verification codes, set in Vercel env.
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
@@ -52,6 +53,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${spaceGrotesk.variable}`}>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {process.env.NEXT_PUBLIC_APP_ENV === "qa" ? (
+          <div className="bg-amber-700 py-0.5 text-center text-xs font-semibold text-white">TEST SITE · test data only</div>
+        ) : null}
         <div className="min-h-screen bg-[color:var(--background)] text-[color:var(--foreground)]">
           {children}
         </div>

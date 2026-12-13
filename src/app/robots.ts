@@ -7,7 +7,8 @@ import { appUrl, isAgentHost, isPortalHost, portalUrl, slugFromHost } from "@/li
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const host = (await headers()).get("host");
   const known = isPortalHost(host) || isAgentHost(host) || !!slugFromHost(host);
-  if (!known) return { rules: { userAgent: "*", disallow: "/" } };
+  // The QA site (qa.brix4.com, test database) is never indexed.
+  if (!known || process.env.NEXT_PUBLIC_APP_ENV === "qa") return { rules: { userAgent: "*", disallow: "/" } };
   return {
     rules: { userAgent: "*", allow: "/", disallow: ["/dashboard", "/api", "/auth", "/saved", "/compare", "/account", "/my-listings", "/join"] },
     sitemap: isPortalHost(host) ? portalUrl("/sitemap.xml") : isAgentHost(host) ? appUrl("/sitemap.xml") : undefined
