@@ -106,6 +106,8 @@ jobs:
     needs: mobile
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write # the draft app release on brix4.com/app (last step)
     defaults:
       run:
         working-directory: mobile
@@ -166,7 +168,8 @@ jobs:
             echo "::error::No key named '$ALIAS' in the upload key. ANDROID_UPLOAD_KEY_ALIAS should be: upload"; exit 1
           fi
           set +e
-          ./gradlew bundleRelease --no-daemon -Pandroid.injected.signing.store.file="$KS" -Pandroid.injected.signing.store.password="$PASS" -Pandroid.injected.signing.key.alias="$ALIAS" -Pandroid.injected.signing.key.password="$PASS" 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          # The website APK gets the same signature as the Play bundle, so it can later update from Google Play.
+          ./gradlew assembleRelease bundleRelease --no-daemon -Pandroid.injected.signing.store.file="$KS" -Pandroid.injected.signing.store.password="$PASS" -Pandroid.injected.signing.key.alias="$ALIAS" -Pandroid.injected.signing.key.password="$PASS" 2>&1 | tee "$RUNNER_TEMP/gradle.log"
           STATUS=${PIPESTATUS[0]}
           set -e
           if [ "$STATUS" != 0 ]; then
@@ -181,3 +184,20 @@ jobs:
           name: brix4-play-bundle-${{ env.EXPO_PUBLIC_APP_ENV }}-${{ github.sha }}
           path: mobile/android/app/build/outputs/bundle/release/*.aab
           retention-days: 30
+      - name: Keep the live app in a draft release (brix4.com/app shows it once someone presses Publish)
+        if: github.ref_name == 'main' && env.ANDROID_UPLOAD_KEYSTORE_BASE64 != ''
+        working-directory: mobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="app-v$(node -p "require('./app.json').expo.version")"
+          if [ "$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null)" = "false" ]; then
+            echo "$TAG is already published; leaving it alone."; exit 0
+          fi
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/brix4.apk"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Brix4 for Android $(node -p "require('./app.json').expo.version")" \
+              --notes "Brix4 for Android. Download it from https://brix4.com/app"
+          fi
+          gh release edit "$TAG" --draft --target "$GITHUB_SHA"
+          gh release upload "$TAG" "$RUNNER_TEMP/brix4.apk" --clobber

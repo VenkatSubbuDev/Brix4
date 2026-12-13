@@ -1,21 +1,29 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isOpenBeforeLaunch, isSiteLaunched } from "@/lib/launch";
 import { appUrl, isAgentHost, isPortalHost, portalUrl, slugFromHost } from "@/lib/site";
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
 // Paths that work the same on every host, including agent subdomains (ravi.brix4.com/dashboard).
 const APP_PATHS = ["/dashboard", "/login", "/register", "/auth", "/join"];
 // Portal pages. On agent.brix4.com they move to brix4.com, so search engines see each page on one address only.
-const PORTAL_PATHS = ["/explore", "/in", "/property", "/project", "/projects", "/agency", "/post-property", "/my-listings", "/account", "/saved", "/compare", "/privacy", "/terms"];
+const PORTAL_PATHS = ["/explore", "/in", "/property", "/project", "/projects", "/agency", "/post-property", "/my-listings", "/account", "/saved", "/compare", "/privacy", "/terms", "/app"];
 
 /**
  * 1. brix4.com is the property portal. The broker app lives on agent.brix4.com, so app pages opened on
  *    brix4.com move there, and agent.brix4.com/ shows the broker landing page (/agents).
  * 2. Agency subdomains: ravi.brix4.com/ is served by /b/ravi (the agency's own site).
  * 3. Refreshes the Supabase session cookie and keeps signed-out users out of /dashboard.
+ * 4. Until the launch button is pressed, every other public page shows "Coming soon".
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (!isOpenBeforeLaunch(pathname) && !(await isSiteLaunched())) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/coming-soon";
+    url.search = "";
+    return NextResponse.rewrite(url, { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+  }
   const isAppPath = APP_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const host = request.headers.get("host");
 

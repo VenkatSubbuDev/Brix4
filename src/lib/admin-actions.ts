@@ -98,3 +98,9 @@ export async function updatePlanLimits(fd: FormData) {
   });
   revalidatePath("/dashboard/admin/pricing");
 }
+
+/** The launch button: opens the public site to everyone (see src/lib/launch.ts). */
+export async function launchSite() {
+  await adminRpc("launch_site", {});
+  revalidatePath("/", "layout");
+}
