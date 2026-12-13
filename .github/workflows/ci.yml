@@ -42,9 +42,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Repository secrets (same values as .env.local). Without them this job is skipped with a notice.
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      # Browser tests use the QA database (brix4-qa; URL and publishable key are public by design), never the
+      # live one. QA is also never behind "Coming soon".
+      NEXT_PUBLIC_SUPABASE_URL: https://jfsroomqogsabtjtcgdm.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_KJsf9RC1yOerHkp6_ejpYQ_MbHzxZ2H
+      NEXT_PUBLIC_APP_ENV: qa
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
