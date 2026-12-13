@@ -116,6 +116,7 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: ${{ github.ref_name == 'qa' && 'https://jfsroomqogsabtjtcgdm.supabase.co' || secrets.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ github.ref_name == 'qa' && 'sb_publishable_KJsf9RC1yOerHkp6_ejpYQ_MbHzxZ2H' || secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
       EXPO_PUBLIC_APP_ENV: ${{ github.ref_name == 'qa' && 'qa' || 'prod' }}
+      EXPO_PUBLIC_ROOT_DOMAIN: ${{ github.ref_name == 'qa' && 'qa.brix4.com' || 'brix4.com' }}
       # Play Store upload key (see docs/play-store.md). Without these only the test APK is built.
       ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
       ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
