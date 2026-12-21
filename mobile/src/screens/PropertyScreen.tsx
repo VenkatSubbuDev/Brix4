@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { ShareSheet } from "../components/ShareSheet";
 import { Button, Card, Centered, ContactIcons, ErrorText, SectionTitle, StatusPill, colors, openWhatsApp, styles } from "../components/ui";
 import { DetailSkeleton } from "../components/Skeleton";
 import { getMatchingLeads, getOrgProfile, getProperty, siteUrl } from "../lib/data";
@@ -9,15 +10,16 @@ import { formatINR, labelFor, propertyLabel } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { Property } from "../lib/types";
 
-type Match = { id: string; full_name: string; phone: string | null; status: string };
+type Match = Awaited<ReturnType<typeof getMatchingLeads>>[number];
 
 export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: string) => void }) {
-  const { org } = useSession();
+  const { org, session } = useSession();
   const [p, setP] = useState<Property | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
   const [site, setSite] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"photos" | "location" | null>(null);
+  const [shareTo, setShareTo] = useState<Match | null>(null);
 
   useEffect(() => {
     if (!org) return;
@@ -176,16 +178,25 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
                 {m.full_name}
                 <Text style={styles.rowSub}>  {labelFor("status", m.status)}</Text>
               </Text>
-              <Button
-                title="Send"
-                variant="secondary"
-                onPress={() => openWhatsApp(m.phone, `Hi ${m.full_name.split(" ")[0]}, I have a listing that fits what you're looking for:\n\n${shareText}`)}
-              />
+              <Button title="Send" variant="secondary" disabled={!m.phone} onPress={() => setShareTo(m)} />
               <ContactIcons lead={m} />
             </View>
           ))}
         </Card>
       )}
+      {shareTo && org && session ? (
+        <ShareSheet
+          visible
+          onClose={() => setShareTo(null)}
+          orgId={org.orgId}
+          orgName={org.orgName}
+          userId={session.user.id}
+          lead={shareTo}
+          requirement={shareTo.requirement}
+          listings={[p]}
+          initialListingId={p.id}
+        />
+      ) : null}
     </ScrollView>
   );
 }

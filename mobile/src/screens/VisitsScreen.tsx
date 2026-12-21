@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useKeyboardAwareList } from "../components/FormScroll";
 import { Alert, FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { RowSkeleton } from "../components/Skeleton";
 import { Button, ErrorText, Icon, colors, styles } from "../components/ui";
@@ -16,6 +17,7 @@ export function VisitsScreen({ openLead, openProperty }: { openLead: (id: string
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const { onFocusChange: _reveal, ...keyboardList } = useKeyboardAwareList<Visit>();
 
   const load = useCallback(async () => {
     if (!org) return;
@@ -64,6 +66,7 @@ export function VisitsScreen({ openLead, openProperty }: { openLead: (id: string
         <RowSkeleton count={5} />
       ) : (
         <FlatList
+          {...keyboardList}
           data={visits ?? []}
           keyExtractor={(v) => v.id}
           style={{ borderTopWidth: 1, borderTopColor: colors.border }}

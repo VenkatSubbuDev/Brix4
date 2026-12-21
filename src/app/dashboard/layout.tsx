@@ -16,6 +16,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <DashboardShell
       user={{
         name: session.fullName || session.email || "You",
+        avatarUrl: session.avatarUrl,
         orgId: session.org.orgId,
         orgName: session.org.orgName,
         role: session.org.role,

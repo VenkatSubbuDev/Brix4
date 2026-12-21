@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Manrope, Space_Grotesk } from "next/font/google";
+import { KeyboardFix } from "@/components/keyboard-fix";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -35,6 +36,9 @@ export const metadata: Metadata = {
   }
 };
 
+// Phones: the page shrinks when the keyboard opens, so fields near the bottom can scroll above it.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, interactiveWidget: "resizes-content" };
+
 const themeBootScript = `
   (function() {
     try {
@@ -53,6 +57,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${spaceGrotesk.variable}`}>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <KeyboardFix />
         {process.env.NEXT_PUBLIC_APP_ENV === "qa" ? (
           <div className="bg-amber-700 py-0.5 text-center text-xs font-semibold text-white">TEST SITE · test data only</div>
         ) : null}

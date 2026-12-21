@@ -1,4 +1,4 @@
-import type { LeadSource, LeadStatus } from "./shared";
+import type { IntentLevel, LeadSource, LeadStatus, LeadTimeline } from "./shared";
 
 // Same shapes as src/lib/leads/queries.ts in the web app.
 export type Requirement = {
@@ -26,12 +26,19 @@ export type LeadListItem = {
   last_contacted_at: string | null;
   assigned_to: string | null;
   created_at: string;
+  lead_score?: number | null;
+  is_qualified?: boolean | null;
   requirements: Requirement[];
 };
 
 export type Lead = LeadListItem & {
   notes: string | null;
   lost_reason: string | null;
+  budget_confirmed: boolean;
+  location_confirmed: boolean;
+  funds_ready: boolean;
+  timeline: LeadTimeline | null;
+  intent_level: IntentLevel | null;
   properties: { id: string; title: string } | null;
 };
 
@@ -42,6 +49,7 @@ export type Interaction = {
   note: string | null;
   next_follow_up_at: string | null;
   created_at: string;
+  properties?: { id: string; title: string } | null;
 };
 
 export type Membership = { orgId: string; orgName: string; role: string };

@@ -60,7 +60,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!data) return { title: "Not found" };
   const where = data.site.city ? ` in ${data.site.city}` : "";
   return {
-    title: `${data.site.name} — homes for sale and rent${where}`,
+    title: `${data.site.name} — homes for rent and sale${where}`,
     description: `${data.listings.length} listings from ${data.site.name}${where}. Call or WhatsApp to visit.`
   };
 }

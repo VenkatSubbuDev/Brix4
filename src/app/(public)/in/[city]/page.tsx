@@ -15,8 +15,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await findCity((await params).city);
   if (!c) return { title: "Not found | Brix4" };
   return {
-    title: `Property in ${cityWithAlias(c.city)}: ${c.listings} ${c.listings === 1 ? "home" : "flats and houses"} for sale and rent | Brix4`,
-    description: `${c.listings} flats, houses and plots for sale and rent in ${c.city}${cityAlias(c.city) ? ` (${cityAlias(c.city)})` : ""}, with property rates by locality. Call or WhatsApp the agent or owner directly. No fees for buyers.`,
+    title: `Property in ${cityWithAlias(c.city)}: ${c.listings} ${c.listings === 1 ? "home" : "flats and houses"} for rent and sale | Brix4`,
+    description: `${c.listings} flats, houses and plots for rent and sale in ${c.city}${cityAlias(c.city) ? ` (${cityAlias(c.city)})` : ""}, with property rates by locality. Call or WhatsApp the agent or owner directly. No fees for buyers.`,
     alternates: { canonical: portalUrl(`/in/${placeSlug(c.city)}`) }
   };
 }
@@ -49,7 +49,7 @@ export default async function CityPage({ params }: Props) {
       ]}
       city={c.city}
       stats={stats}
-      intro={`Flats, houses and plots for sale and rent in ${cityWithAlias(c.city)}, listed by local agents and owners. Compare property rates across ${localities.length} ${localities.length === 1 ? "locality" : "localities"}, see price trends and contact the lister directly.`}
+      intro={`Flats, houses and plots for rent and sale in ${cityWithAlias(c.city)}, listed by local agents and owners. Compare property rates across ${localities.length} ${localities.length === 1 ? "locality" : "localities"}, see price trends and contact the lister directly.`}
       faqs={placeFaqs({ place: c.city, ...stats, localities })}
       nearby={{ title: "Property in other cities", links: otherCities.map((o) => ({ name: `Property in ${o.city}`, href: `/in/${placeSlug(o.city)}` })) }}
       listings={listings}

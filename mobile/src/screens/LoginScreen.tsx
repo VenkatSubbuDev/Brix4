@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
+import { FormScroll } from "../components/FormScroll";
 import { Button, ErrorText, Field, Icon, colors, styles } from "../components/ui";
 import { signInWithGoogle } from "../lib/auth";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -10,7 +11,8 @@ import { isSupabaseConfigured, supabase } from "../lib/supabase";
  */
 export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent" | "buyer"; onBack?: () => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,7 +33,7 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
     setError(null);
     setMessage(null);
     if (!email.trim() || !password) return setError("Enter your email and password.");
-    if (mode === "register" && !fullName.trim()) return setError("Enter your name.");
+    if (mode === "register" && (!firstName.trim() || !lastName.trim())) return setError("Enter your first and last name.");
     if (mode === "register" && password.length < 8) return setError("Use at least 8 characters for your password.");
     setLoading(true);
     if (mode === "login") {
@@ -41,7 +43,14 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
       const { data, error: e } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { full_name: fullName.trim(), company_name: (agent && companyName.trim()) || undefined } }
+        options: {
+          data: {
+            full_name: `${firstName.trim()} ${lastName.trim()}`,
+            first_name: firstName.trim(),
+            last_name: lastName.trim(),
+            company_name: (agent && companyName.trim()) || undefined
+          }
+        }
       });
       if (e) setError(e.message);
       else if (!data.session) setMessage("Account created. Open the confirmation link in your email, then log in here.");
@@ -50,17 +59,14 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <View style={styles.screen}>
       {onBack ? (
         <Pressable onPress={onBack} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 12 }}>
           <Icon name="chevron-back" color={colors.brand} />
           <Text style={{ color: colors.brand, fontWeight: "600", fontSize: 15 }}>Back</Text>
         </Pressable>
       ) : null}
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 20, paddingTop: onBack ? 0 : 32, paddingBottom: 32 }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <FormScroll contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 20, paddingTop: onBack ? 0 : 32, paddingBottom: 32 }}>
         <View style={{ alignItems: "center", gap: 6, marginBottom: 20 }}>
           <Image source={require("../../assets/icon.png")} style={{ width: 64, height: 64, borderRadius: 16 }} />
           <Text style={[styles.h1, { fontSize: 26 }]}>{mode === "login" ? "Welcome back" : "Create your account"}</Text>
@@ -124,8 +130,17 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
 
           {mode === "register" ? (
             <>
-              <Field label="Your name" value={fullName} onChangeText={setFullName} autoComplete="name" />
-              {agent ? <Field label="Agency name (optional)" value={companyName} onChangeText={setCompanyName} /> : null}
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Field label="First name" placeholder="First name" value={firstName} onChangeText={setFirstName} autoComplete="given-name" autoCapitalize="words" textContentType="givenName" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field label="Last name" placeholder="Last name" value={lastName} onChangeText={setLastName} autoComplete="family-name" autoCapitalize="words" textContentType="familyName" />
+                </View>
+              </View>
+              {agent ? (
+                <Field label="Agency or firm name (optional)" placeholder="Name buyers know you by" value={companyName} onChangeText={setCompanyName} autoCapitalize="words" />
+              ) : null}
             </>
           ) : null}
           <Field
@@ -135,12 +150,14 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
+            placeholder="name@example.com"
           />
           <Field
             label="Password"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
+            placeholder={mode === "register" ? "At least 8 characters" : "Your password"}
             autoComplete={mode === "login" ? "password" : "new-password"}
           />
 
@@ -153,7 +170,7 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
         <Text style={[styles.muted, { textAlign: "center", fontSize: 12, marginTop: 16 }]}>
           By continuing you agree to the Brix4 terms and privacy policy at brix4.com.
         </Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScroll>
+    </View>
   );
 }

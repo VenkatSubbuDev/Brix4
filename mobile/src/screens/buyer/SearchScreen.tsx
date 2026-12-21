@@ -2,13 +2,14 @@ import * as Location from "expo-location";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { ListingCard } from "../../components/ListingCard";
+import { MicButton } from "../../components/MicButton";
 import { ErrorText, Icon, SearchBox, colors, styles } from "../../components/ui";
 import { getCities, searchListings, type Listing, type Search } from "../../lib/portal";
 import { canonicalCity } from "../../lib/shared";
 
 const BHK = [1, 2, 3, 4];
 
-/** Home seekers' main screen: Buy / Rent, city, "Near me", BHK, and the results. */
+/** Home seekers' main screen: Rent / Buy, city, "Near me", BHK, and the results. */
 export function SearchScreen({
   openListing,
   saved,
@@ -18,7 +19,7 @@ export function SearchScreen({
   saved: string[];
   toggleSave: (id: string) => void;
 }) {
-  const [filters, setFilters] = useState<Search>({ kind: "sale", city: null, q: null, bhk: null });
+  const [filters, setFilters] = useState<Search>({ kind: "rent", city: null, q: null, bhk: null });
   const [query, setQuery] = useState("");
   const [cities, setCities] = useState<{ city: string; listings: number }[]>([]);
   const [listings, setListings] = useState<Listing[] | null>(null);
@@ -94,7 +95,7 @@ export function SearchScreen({
       <View style={{ backgroundColor: colors.brand, padding: 16, paddingTop: 18, gap: 12, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 }}>
         <Text style={{ color: "#fff", fontSize: 22, fontWeight: "700" }}>Find your next home</Text>
         <View style={{ flexDirection: "row", backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 12, padding: 4 }}>
-          {(["sale", "rent"] as const).map((k) => (
+          {(["rent", "sale"] as const).map((k) => (
             <Pressable
               key={k}
               accessibilityRole="tab"
@@ -106,13 +107,25 @@ export function SearchScreen({
             </Pressable>
           ))}
         </View>
-        <SearchBox
-          placeholder="Locality, project or landmark"
-          value={query}
-          onChangeText={setQuery}
-          returnKeyType="search"
-          onSubmitEditing={() => setFilters((f) => ({ ...f, q: query || null }))}
-        />
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <SearchBox
+              placeholder="Locality, project or landmark"
+              value={query}
+              onChangeText={setQuery}
+              returnKeyType="search"
+              onSubmitEditing={() => setFilters((f) => ({ ...f, q: query || null }))}
+            />
+          </View>
+          <MicButton
+            light
+            onText={(t, final) => {
+              const q = t.replace(/[.?!]$/, "");
+              setQuery(q);
+              if (final) setFilters((f) => ({ ...f, q: q || null }));
+            }}
+          />
+        </View>
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>

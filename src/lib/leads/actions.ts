@@ -7,8 +7,11 @@ import { getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import {
   CALL_OUTCOMES,
+  INTENT_LEVELS,
   INTERACTION_KINDS,
+  LEAD_TIMELINES,
   PROPERTY_TYPES,
+  isQualified,
   isLeadSource,
   isLeadStatus,
   type LeadSource
@@ -257,10 +260,13 @@ export async function logInteraction(leadId: string, _prev: ActionState, fd: For
   const followUp = nextFollowUp(fd);
   if (followUp.error) return { error: followUp.error };
 
+  const propertyId = str(fd, "property_id");
   const supabase = await createClient();
   const { error } = await supabase.from("lead_interactions").insert({
     org_id: session.org.orgId,
     lead_id: leadId,
+    // Which listing a WhatsApp share was about (the database checks it is the same agency's).
+    property_id: UUID.test(propertyId) ? propertyId : null,
     kind,
     outcome: validOutcome,
     note,
@@ -275,6 +281,33 @@ export async function logInteraction(leadId: string, _prev: ActionState, fd: For
 
   revalidateLeads(leadId);
   return { ok: true, message: "Logged." };
+}
+
+/**
+ * Qualification checklist. The database works out lead_score and is_qualified; a New or Contacted lead
+ * that now qualifies moves to the Qualified stage. See docs/lead-pipeline.md.
+ */
+export async function saveQualification(leadId: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
+  if (!UUID.test(leadId)) return { error: "Lead not found." };
+  const session = await getSession();
+  const timeline = str(fd, "timeline");
+  const intent = str(fd, "intent_level");
+  const q = {
+    budget_confirmed: fd.get("budget_confirmed") === "on",
+    location_confirmed: fd.get("location_confirmed") === "on",
+    funds_ready: fd.get("funds_ready") === "on",
+    timeline: LEAD_TIMELINES.some((t) => t.value === timeline) ? (timeline as (typeof LEAD_TIMELINES)[number]["value"]) : null,
+    intent_level: INTENT_LEVELS.some((t) => t.value === intent) ? (intent as (typeof INTENT_LEVELS)[number]["value"]) : null
+  };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("leads").update(q).eq("id", leadId).eq("org_id", session.org.orgId).select("id, status");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "You can't edit this lead." };
+  if (isQualified(q) && ["new", "contacted"].includes(data[0].status)) {
+    await supabase.from("leads").update({ status: "qualified" }).eq("id", leadId).eq("org_id", session.org.orgId);
+  }
+  revalidateLeads(leadId);
+  return { ok: true, message: "Saved." };
 }
 
 export async function importLeads(_prev: ActionState, fd: FormData): Promise<ActionState> {

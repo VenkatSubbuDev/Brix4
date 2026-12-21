@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { usePathname } from "next/navigation";
+import { Avatar } from "@/components/profile/avatar";
 import {
   Building2,
   Landmark,
@@ -50,6 +51,7 @@ const navigation = [
 
 export type ShellUser = {
   name: string;
+  avatarUrl?: string | null;
   orgId: string;
   orgName: string;
   role: string;
@@ -105,6 +107,9 @@ export function DashboardShell({ user, unread = 0, children }: { user: ShellUser
               ) : null}
             </Link>
             <ThemeToggle />
+            <Link href="/dashboard/settings#profile" aria-label="Your profile" title="Your profile">
+              <Avatar name={user.name} url={user.avatarUrl} size={36} />
+            </Link>
             <div className="hidden text-right lg:block">
               <p className="text-sm font-semibold leading-tight text-[color:var(--foreground)]">{user.name}</p>
               <p className="text-xs text-[color:var(--muted-foreground)]">
@@ -182,7 +187,7 @@ export function DashboardShell({ user, unread = 0, children }: { user: ShellUser
       {/* Phones: bottom tab bar, like an app. "More" opens the side menu. */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[color:var(--border)] bg-[color:var(--background)] pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="phone-tabbar fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[color:var(--border)] bg-[color:var(--background)] pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {navigation.slice(0, 3).map(({ href, label, icon: Icon }) => {
           const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`)) || (href !== "/dashboard" && pathname === href);

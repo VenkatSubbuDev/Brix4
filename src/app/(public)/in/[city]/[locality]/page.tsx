@@ -25,8 +25,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const name = `${p.locality.locality}, ${cityWithAlias(p.city)}`;
   const rate = p.locality.sale_price_per_sqft ? ` Typical rate ${formatINR(p.locality.sale_price_per_sqft)}/sq ft.` : "";
   return {
-    title: `Property in ${name}: ${p.locality.listings} ${p.locality.listings === 1 ? "home" : "flats and houses"} for sale and rent | Brix4`,
-    description: `${p.locality.listings} homes for sale and rent in ${name}.${rate} Call or WhatsApp the agent or owner directly. No fees for buyers.`,
+    title: `Property in ${name}: ${p.locality.listings} ${p.locality.listings === 1 ? "home" : "flats and houses"} for rent and sale | Brix4`,
+    description: `${p.locality.listings} homes for rent and sale in ${name}.${rate} Call or WhatsApp the agent or owner directly. No fees for buyers.`,
     alternates: { canonical: portalUrl(`/in/${placeSlug(p.city)}/${placeSlug(p.locality.locality)}`) }
   };
 }
@@ -56,7 +56,7 @@ export default async function LocalityPage({ params }: Props) {
       total={total}
       trend={trend}
       reviews={reviews}
-      intro={`Flats, houses and plots for sale and rent in ${p.locality.locality}, ${cityWithAlias(p.city)}, listed by local agents and owners. See current asking prices, the price trend and what residents say about the area.`}
+      intro={`Flats, houses and plots for rent and sale in ${p.locality.locality}, ${cityWithAlias(p.city)}, listed by local agents and owners. See current asking prices, the price trend and what residents say about the area.`}
       faqs={placeFaqs({ place: `${p.locality.locality}, ${p.city}`, ...p.locality })}
       nearby={{
         title: `Other localities in ${p.city}`,

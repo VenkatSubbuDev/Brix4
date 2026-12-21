@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useKeyboardAwareList } from "../components/FormScroll";
 import { Alert, FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { RowSkeleton } from "../components/Skeleton";
 import { Button, ErrorText, Icon, colors, styles } from "../components/ui";
@@ -21,6 +22,7 @@ export function DealsScreen({ openLead }: { openLead: (id: string) => void }) {
   const [stage, setStage] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const { onFocusChange: _reveal, ...keyboardList } = useKeyboardAwareList<Deal>();
 
   const load = useCallback(async () => {
     if (!org) return;
@@ -97,6 +99,7 @@ export function DealsScreen({ openLead }: { openLead: (id: string) => void }) {
         <RowSkeleton count={5} />
       ) : (
         <FlatList
+          {...keyboardList}
           data={shown}
           keyExtractor={(d) => d.id}
           ListHeaderComponent={header}

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { startOfIstDay } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import { OPEN_STATUSES, isLeadSource, isLeadStatus, type LeadSource, type LeadStatus } from "./constants";
+import { OPEN_STATUSES, isLeadSource, isLeadStatus, type IntentLevel, type LeadSource, type LeadStatus, type LeadTimeline } from "./constants";
 
 export type Requirement = {
   id: string;
@@ -28,6 +28,8 @@ export type LeadListItem = {
   last_contacted_at: string | null;
   assigned_to: string | null;
   created_at: string;
+  lead_score: number | null;
+  is_qualified: boolean | null;
   requirements: Requirement[];
 };
 
@@ -36,6 +38,11 @@ export type Lead = LeadListItem & {
   lost_reason: string | null;
   property_id: string | null;
   created_by: string | null;
+  budget_confirmed: boolean;
+  location_confirmed: boolean;
+  funds_ready: boolean;
+  timeline: LeadTimeline | null;
+  intent_level: IntentLevel | null;
   properties: { id: string; title: string } | null;
 };
 
@@ -47,13 +54,14 @@ export type Interaction = {
   next_follow_up_at: string | null;
   created_by: string | null;
   created_at: string;
+  properties: { id: string; title: string } | null;
 };
 
 export type TeamMember = { userId: string; name: string; role: string };
 
 const REQUIREMENT_COLUMNS =
   "id, intent, property_types, bhk_min, bhk_max, budget_min, budget_max, localities, possession, notes, is_active";
-const LIST_COLUMNS = `id, full_name, phone, email, source, status, next_follow_up_at, last_contacted_at, assigned_to, created_at, requirements(${REQUIREMENT_COLUMNS})`;
+const LIST_COLUMNS = `id, full_name, phone, email, source, status, next_follow_up_at, last_contacted_at, assigned_to, created_at, lead_score, is_qualified, requirements(${REQUIREMENT_COLUMNS})`;
 
 export const PAGE_SIZE = 50;
 
@@ -86,6 +94,8 @@ export async function listLeads(orgId: string, filters: LeadFilters, currentUser
   let query = supabase.from("leads").select(LIST_COLUMNS, { count: "exact" }).eq("org_id", orgId);
 
   if (filters.status === "open") query = query.in("status", OPEN_STATUSES);
+  // Ready to share: qualified (score 60+ with budget and locality confirmed) and still open, best first.
+  else if (filters.status === "ready") query = query.eq("is_qualified", true).in("status", OPEN_STATUSES).order("lead_score", { ascending: false });
   else if (isLeadStatus(filters.status)) query = query.eq("status", filters.status);
 
   if (isLeadSource(filters.source)) query = query.eq("source", filters.source);
@@ -186,13 +196,13 @@ export async function getLead(orgId: string, id: string) {
   const [leadRes, interactionsRes] = await Promise.all([
     supabase
       .from("leads")
-      .select(`${LIST_COLUMNS}, notes, lost_reason, property_id, created_by, properties(id, title)`)
+      .select(`${LIST_COLUMNS}, notes, lost_reason, property_id, created_by, budget_confirmed, location_confirmed, funds_ready, timeline, intent_level, properties(id, title)`)
       .eq("org_id", orgId)
       .eq("id", id)
       .maybeSingle(),
     supabase
       .from("lead_interactions")
-      .select("id, kind, outcome, note, next_follow_up_at, created_by, created_at")
+      .select("id, kind, outcome, note, next_follow_up_at, created_by, created_at, properties(id, title)")
       .eq("lead_id", id)
       .order("created_at", { ascending: false })
       .limit(200)
@@ -203,7 +213,7 @@ export async function getLead(orgId: string, id: string) {
 
   return {
     lead: leadRes.data as unknown as Lead,
-    interactions: (interactionsRes.data ?? []) as Interaction[]
+    interactions: (interactionsRes.data ?? []) as unknown as Interaction[]
   };
 }
 

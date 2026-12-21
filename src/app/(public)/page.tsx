@@ -11,9 +11,9 @@ import { appUrl, portalUrl } from "@/lib/site";
 // brix4.com: the property portal. Brokers use the app on agent.brix4.com (see src/proxy.ts).
 export const dynamic = "force-dynamic";
 
-const TITLE = "Brix4 — Buy and rent property in India, direct from owners and agents";
+const TITLE = "Brix4 — Rent and buy property in India, direct from owners and agents";
 const DESCRIPTION =
-  "Buy or rent flats, villas, houses, plots and offices across India. Call or WhatsApp the listing agent or owner directly. Owner listings with no brokerage. Free for buyers and tenants.";
+  "Rent or buy flats, villas, houses, plots and offices across India. Call or WhatsApp the listing agent or owner directly. Owner listings with no brokerage. Free for buyers and tenants.";
 
 export const metadata = {
   title: TITLE,
@@ -69,7 +69,7 @@ export default async function PortalHomePage() {
             Find your next home. Talk straight to the agent.
           </h1>
           <p className="mt-4 max-w-2xl text-pretty text-base text-[color:var(--muted-foreground)] sm:text-lg">
-            Flats, villas, plots and offices for sale and rent across India, listed by local agents you can call or WhatsApp in one tap.
+            Flats, villas, plots and offices for rent and sale across India, listed by local agents you can call or WhatsApp in one tap.
           </p>
           <div className="mt-8">
             <SearchBar cities={liveCities} />

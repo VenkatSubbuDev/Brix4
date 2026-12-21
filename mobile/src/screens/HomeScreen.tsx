@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { openCrm, openWeb } from "../lib/web";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { ErrorText, Icon, LeadRow, colors, styles, type IconName } from "../components/ui";
+import { Avatar, ErrorText, Icon, LeadRow, colors, styles, type IconName } from "../components/ui";
 import { RowSkeleton, StatsSkeleton } from "../components/Skeleton";
-import { getDashboardStats, getFollowUps, getOrgProfile, getProfileName, siteUrl as agencySiteUrl } from "../lib/data";
+import { getDashboardStats, getFollowUps, getOrgProfile, getProfileCard, siteUrl as agencySiteUrl } from "../lib/data";
 import { formatDate } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { DashboardStats } from "../lib/types";
 import type { Bucket } from "./FollowUpsScreen";
+import type { ToolName } from "../App";
 
 
 type FollowUps = Awaited<ReturnType<typeof getFollowUps>>;
@@ -25,6 +26,8 @@ export function HomeScreen({
   openFollowUps,
   openVisits,
   openDeals,
+  openTool,
+  openAccount,
   refreshKey
 }: {
   openLead: (id: string) => void;
@@ -34,12 +37,15 @@ export function HomeScreen({
   openFollowUps: (bucket: Bucket | null) => void;
   openVisits: () => void;
   openDeals: () => void;
+  openTool: (name: ToolName) => void;
+  openAccount: () => void;
   refreshKey: number;
 }) {
   const { org, session, canSeeAllLeads } = useSession();
   const [data, setData] = useState<FollowUps | null>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [name, setName] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [siteUrl, setSiteUrl] = useState<string | null>(null);
@@ -52,11 +58,12 @@ export function HomeScreen({
       const [f, s, n] = await Promise.all([
         getFollowUps(org.orgId, only),
         getDashboardStats(org.orgId, only),
-        getProfileName(session.user.id)
+        getProfileCard(session.user.id)
       ]);
       setData(f);
       setStats(s);
-      setName(n);
+      setName(n.name);
+      setAvatarUrl(n.avatarUrl);
       getOrgProfile(org.orgId)
         .then((p) => setSiteUrl(p?.slug ? agencySiteUrl(p.slug) : null))
         .catch(() => {});
@@ -78,7 +85,6 @@ export function HomeScreen({
   const dueNow = data ? data.overdue.length + data.today.length : 0;
   const first = (name ?? "").split(" ")[0];
   const next = data ? (data.overdue[0] ?? data.today[0] ?? data.uncalled[0] ?? null) : null;
-  const web = (path: string) => openCrm(path);
 
   return (
     <ScrollView
@@ -87,8 +93,11 @@ export function HomeScreen({
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
       <View style={{ backgroundColor: colors.brand, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 48, gap: 2 }}>
+        <Pressable onPress={openAccount} accessibilityRole="button" accessibilityLabel="Your account" style={{ position: "absolute", right: 16, top: 18 }}>
+          <Avatar name={name} url={avatarUrl} size={40} tone="dark" />
+        </Pressable>
         <Text style={{ color: "rgba(255,255,255,0.75)", fontSize: 13 }}>{formatDate(new Date())}</Text>
-        <Text style={{ color: "#fff", fontSize: 24, fontWeight: "700" }}>
+        <Text style={{ color: "#fff", fontSize: 24, fontWeight: "700", marginRight: 52 }}>
           {greeting()}
           {first ? `, ${first}` : ""}
         </Text>
@@ -167,14 +176,13 @@ export function HomeScreen({
       />
       <ToolGrid
         title="More tools"
-        hint="Opens inside the app"
         tools={[
-          { icon: "key", label: "Rentals", onPress: () => web("rentals") },
-          { icon: "megaphone", label: "Campaigns", onPress: () => web("campaigns") },
-          { icon: "chatbubbles", label: "Messages", onPress: () => web("messages") },
-          { icon: "bar-chart", label: "Reports", onPress: () => web("analytics") },
-          { icon: "people-circle", label: "Team", onPress: () => web("team") },
-          { icon: "settings", label: "Settings", onPress: () => web("settings") }
+          { icon: "key", label: "Rentals", onPress: () => openTool("rentals") },
+          { icon: "megaphone", label: "Campaigns", onPress: () => openTool("campaigns") },
+          { icon: "chatbubbles", label: "Messages", onPress: () => openTool("messages") },
+          { icon: "bar-chart", label: "Reports", onPress: () => openTool("reports") },
+          ...(canSeeAllLeads ? [{ icon: "people-circle" as const, label: "Team", onPress: () => openTool("team") }] : []),
+          { icon: "settings", label: "Settings", onPress: () => openTool("settings") }
         ]}
       />
     </ScrollView>

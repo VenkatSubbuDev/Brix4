@@ -49,9 +49,9 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
           <input name="title" required defaultValue={p?.title} className="input-field" />
         </Field>
         <Field label="For">
-          <select name="listing_kind" defaultValue={p?.listing_kind ?? "sale"} className="input-field">
-            <option value="sale">Sale</option>
+          <select name="listing_kind" defaultValue={p?.listing_kind ?? "rent"} className="input-field">
             <option value="rent">Rent</option>
+            <option value="sale">Sale</option>
           </select>
         </Field>
         <Field label="Price" hint="Sale: 85 L or 1.2 Cr. Rent: monthly, e.g. 45000">
