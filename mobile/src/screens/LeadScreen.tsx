@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, Switch, Text, View } from "react-native";
+import { FormScroll } from "../components/FormScroll";
 import { LogForm } from "../components/LogForm";
+import { ShareSheet } from "../components/ShareSheet";
 import { ScheduleVisit } from "../components/ScheduleVisit";
 import {
   Button,
@@ -10,9 +12,9 @@ import {
   ChipRow,
   ErrorText,
   SectionTitle,
+  ScorePill,
   StatusPill,
   colors,
-  openWhatsApp,
   styles
 } from "../components/ui";
 import { DetailSkeleton } from "../components/Skeleton";
@@ -21,23 +23,24 @@ import {
   changeStatus,
   getLead,
   getMatchingProperties,
-  getOrgProfile,
-  getProfileName,
-  getTemplates,
-  logInteraction,
-  siteUrl
+  saveQualification
 } from "../lib/data";
 import { describeRequirement, formatStatusNote, primaryRequirement } from "../lib/logic";
 import {
+  INTENT_LEVELS,
   LEAD_STATUSES,
+  LEAD_TIMELINES,
   LOST_REASONS,
-  fillTemplate,
+  QUALIFICATION_CHECKS,
   formatDateTime,
   formatINR,
   formatPhone,
+  isQualified,
   labelFor,
+  leadScore,
+  scoreBand,
   type LeadStatus,
-  type MessageTemplate
+  type Qualification
 } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { Interaction, Lead, Property } from "../lib/types";
@@ -60,6 +63,7 @@ export function LeadScreen({
   const [matches, setMatches] = useState<Property[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   const load = useCallback(async () => {
     if (!org) return;
@@ -94,11 +98,12 @@ export function LeadScreen({
   const req = describeRequirement(primaryRequirement(lead));
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <FormScroll style={styles.screen} contentContainerStyle={styles.content}>
       <View style={{ gap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={[styles.h1, { flexShrink: 1 }]}>{lead.full_name}</Text>
           <StatusPill status={lead.status} />
+          <ScorePill score={lead.lead_score} />
         </View>
         <Text style={styles.muted}>
           {formatPhone(lead.phone)} · {labelFor("source", lead.source)}
@@ -119,7 +124,7 @@ export function LeadScreen({
               title="WhatsApp"
               icon="logo-whatsapp"
               variant="whatsapp"
-              onPress={() => openWhatsApp(lead.phone, `Hi ${lead.full_name.split(" ")[0]}, `)}
+              onPress={() => setSharing(true)}
             />
           </View>
         </View>
@@ -137,11 +142,28 @@ export function LeadScreen({
         </Card>
       ) : null}
 
-      {lead.phone && session ? <TemplateCard orgId={org.orgId} orgName={org.orgName} userId={session.user.id} lead={lead} onSent={load} /> : null}
+      {lead.phone && session ? (
+        <ShareSheet
+          visible={sharing}
+          onClose={() => setSharing(false)}
+          orgId={org.orgId}
+          orgName={org.orgName}
+          userId={session.user.id}
+          lead={lead}
+          requirement={primaryRequirement(lead)}
+          listings={matches}
+          onLogged={load}
+        />
+      ) : null}
+
+      <QualificationCard orgId={org.orgId} lead={lead} onSaved={load} />
 
       <StageForm orgId={org.orgId} lead={lead} onSaved={load} />
 
       <SectionTitle title="Matching listings" count={matches.length} />
+      {matches.length && lead.phone ? (
+        <Button title="Share a listing on WhatsApp" icon="logo-whatsapp" variant="whatsapp" onPress={() => setSharing(true)} />
+      ) : null}
       {matches.length === 0 ? (
         <Text style={styles.muted}>{req ? "None of your available listings fit yet." : "Add what they're looking for on the website to see matches."}</Text>
       ) : (
@@ -168,80 +190,17 @@ export function LeadScreen({
             {i.kind === "status_change" ? "Stage changed" : labelFor("kind", i.kind)}
             {i.outcome ? ` · ${labelFor("outcome", i.outcome)}` : ""}
           </Text>
+          {i.properties ? (
+            <Text style={{ color: colors.brand, fontWeight: "600" }} onPress={() => openProperty(i.properties!.id)}>
+              {i.properties.title}
+            </Text>
+          ) : null}
           {i.note ? <Text style={{ color: colors.foreground }}>{i.kind === "status_change" ? formatStatusNote(i.note) : i.note}</Text> : null}
           {i.next_follow_up_at ? <Text style={styles.muted}>Follow up {formatDateTime(i.next_follow_up_at)}</Text> : null}
           <Text style={[styles.muted, { fontSize: 12 }]}>{formatDateTime(i.created_at)}</Text>
         </View>
       ))}
-    </ScrollView>
-  );
-}
-
-/** Saved WhatsApp messages: pick, edit, send. Sending is logged on the timeline. */
-function TemplateCard({
-  orgId,
-  orgName,
-  userId,
-  lead,
-  onSent
-}: {
-  orgId: string;
-  orgName: string;
-  userId: string;
-  lead: Lead;
-  onSent: () => void;
-}) {
-  const [templates, setTemplates] = useState<MessageTemplate[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  const [ctx, setCtx] = useState<{ agent: string; site: string | null }>({ agent: "", site: null });
-
-  useEffect(() => {
-    Promise.all([getTemplates(orgId), getProfileName(userId), getOrgProfile(orgId)]).then(([t, name, profile]) => {
-      setTemplates(t);
-      setCtx({ agent: (name ?? orgName).split(" ")[0], site: profile?.slug ? siteUrl(profile.slug) : null });
-    });
-  }, [orgId, userId, orgName]);
-
-  const pick = (t: MessageTemplate) => {
-    setSelected(t.id);
-    setText(
-      fillTemplate(t.body, {
-        name: lead.full_name.split(" ")[0],
-        agent: ctx.agent,
-        agency: orgName,
-        property: lead.properties?.title,
-        site: ctx.site
-      })
-    );
-  };
-
-  async function send() {
-    openWhatsApp(lead.phone, text);
-    const name = templates.find((t) => t.id === selected)?.name ?? "message";
-    try {
-      await logInteraction(orgId, lead.id, { kind: "whatsapp", outcome: null, note: `Sent “${name}”: ${text.slice(0, 300)}`, nextFollowUpAt: null });
-      onSent();
-    } catch {
-      // Sending still worked; logging can be redone by hand.
-    }
-  }
-
-  return (
-    <Card>
-      <Text style={styles.label}>Send a saved message</Text>
-      <ChipRow>
-        {templates.map((t) => (
-          <Chip key={t.id} label={t.name} selected={selected === t.id} onPress={() => pick(t)} />
-        ))}
-      </ChipRow>
-      {selected ? (
-        <>
-          <TextInput value={text} onChangeText={setText} multiline style={[styles.input, { minHeight: 90, textAlignVertical: "top" }]} />
-          <Button title="Open in WhatsApp" icon="logo-whatsapp" variant="whatsapp" onPress={send} />
-        </>
-      ) : null}
-    </Card>
+    </FormScroll>
   );
 }
 
@@ -292,6 +251,76 @@ function StageForm({ orgId, lead, onSaved }: { orgId: string; lead: Lead; onSave
       ) : null}
       <ErrorText message={error} />
       {changed ? <Button title="Update stage" onPress={save} loading={saving} /> : null}
+    </Card>
+  );
+}
+
+/** Budget / locality / timeline / intent / money checklist. Score 60+ with budget and locality = qualified. */
+function QualificationCard({ orgId, lead, onSaved }: { orgId: string; lead: Lead; onSaved: () => void }) {
+  const initial = (): Qualification => ({
+    budget_confirmed: lead.budget_confirmed ?? false,
+    location_confirmed: lead.location_confirmed ?? false,
+    funds_ready: lead.funds_ready ?? false,
+    timeline: lead.timeline ?? null,
+    intent_level: lead.intent_level ?? null
+  });
+  const [q, setQ] = useState<Qualification>(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setQ(initial()), [lead]); // eslint-disable-line react-hooks/exhaustive-deps
+  const score = leadScore(q);
+  const qualified = isQualified(q);
+  const changed = JSON.stringify(q) !== JSON.stringify(initial());
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    try {
+      await saveQualification(orgId, lead.id, q, lead.status);
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setSaving(false);
+  }
+
+  return (
+    <Card>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={styles.label}>Qualification</Text>
+        <Text style={{ fontWeight: "700", color: qualified ? "#047857" : colors.muted }}>
+          {score}/100 · {qualified ? "Qualified" : scoreBand(score).label}
+        </Text>
+      </View>
+      {QUALIFICATION_CHECKS.map((c) => (
+        <View key={c.key} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 15, color: colors.foreground }}>{c.label}</Text>
+            <Text style={styles.rowSub}>{c.hint}</Text>
+          </View>
+          <Switch
+            accessibilityLabel={c.label}
+            value={q[c.key]}
+            onValueChange={(v) => setQ({ ...q, [c.key]: v })}
+            trackColor={{ true: colors.brand }}
+          />
+        </View>
+      ))}
+      <Text style={styles.label}>When do they want to move?</Text>
+      <ChipRow>
+        {LEAD_TIMELINES.map((t) => (
+          <Chip key={t.value} label={t.label} selected={q.timeline === t.value} onPress={() => setQ({ ...q, timeline: q.timeline === t.value ? null : t.value })} />
+        ))}
+      </ChipRow>
+      <Text style={styles.label}>How serious?</Text>
+      <ChipRow>
+        {INTENT_LEVELS.map((t) => (
+          <Chip key={t.value} label={t.label} selected={q.intent_level === t.value} onPress={() => setQ({ ...q, intent_level: q.intent_level === t.value ? null : t.value })} />
+        ))}
+      </ChipRow>
+      <Text style={[styles.rowSub, { fontSize: 12 }]}>Qualified leads (60+ with budget and locality confirmed) are the ones you can share later.</Text>
+      <ErrorText message={error} />
+      {changed ? <Button title="Save qualification" onPress={save} loading={saving} /> : null}
     </Card>
   );
 }

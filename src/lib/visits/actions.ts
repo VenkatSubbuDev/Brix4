@@ -42,7 +42,7 @@ export async function scheduleVisit(leadId: string, _prev: VisitState, fd: FormD
     .update({ status: "visit_scheduled", next_follow_up_at: when })
     .eq("id", leadId)
     .eq("org_id", session.org.orgId)
-    .in("status", ["new", "contacted", "follow_up"]);
+    .in("status", ["new", "contacted", "qualified", "follow_up"]);
   revalidate(leadId);
   return { ok: true, message: "Visit scheduled. It shows on Today and in Site visits." };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Dimensions, Image, Linking, ScrollView, Share, Text, View } from "react-native";
+import { FormScroll } from "../../components/FormScroll";
 import { listingFacts, listingPrice } from "../../components/ListingCard";
 import { Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles } from "../../components/ui";
 import { getListing, sendEnquiry, type ListingDetail } from "../../lib/portal";
@@ -70,7 +71,7 @@ export function ListingScreen({
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: 32, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={styles.screen} contentContainerStyle={{ paddingBottom: 32, gap: 12 }}>
       {photos.length ? (
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
           {photos.map((p) => (
@@ -154,8 +155,8 @@ export function ListingScreen({
             <Text style={{ color: "#047857" }}>Sent. The {who} will contact you soon.</Text>
           ) : (
             <>
-              <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" />
-              <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
+              <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" placeholder="First and last name" />
+              <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="10-digit mobile number" />
               <Field label="Message (optional)" value={message} onChangeText={setMessage} multiline placeholder="When can I visit?" />
               <ErrorText message={formError} />
               <Button title="Send enquiry" onPress={enquire} loading={sending} />
@@ -163,6 +164,6 @@ export function ListingScreen({
           )}
         </Card>
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }

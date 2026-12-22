@@ -634,5 +634,32 @@ await as(BUY, "select send_chat_message($1, 'Hello?')", [ownerConv]);
 ok((await as(OWN, "select * from notifications where kind = 'message'")).rows.some((n) => n.link === `https://brix4.com/my-listings/messages/${ownerConv}`), "private owners get a brix4.com chat link");
 ok((await as(OWN, "select * from messages where conversation_id = $1", [ownerConv])).rows.length === 2, "owner reads the chat");
 
+console.log("\npipeline, avatars, shares");
+await as(A, "update leads set budget_confirmed = true, location_confirmed = true, timeline = 'within_3_months', status = 'qualified' where id = $1", [L1]);
+let q = await one("select lead_score, is_qualified, status from leads where id = $1", [L1]);
+ok(q.lead_score === 60 && q.is_qualified === true && q.status === "qualified", "checklist gives score 60 and Qualified", JSON.stringify(q));
+await as(A, "update leads set location_confirmed = false, intent_level = 'high', funds_ready = true where id = $1", [L1]);
+q = await one("select lead_score, is_qualified from leads where id = $1", [L1]);
+ok(q.lead_score === 70 && q.is_qualified === false, "no locality, not qualified even at 70", JSON.stringify(q));
+ok(!!(await fails(A, "update leads set lead_score = 100 where id = $1", [L1])), "score can't be written directly");
+ok(!!(await fails(A, "update leads set timeline = 'tomorrow' where id = $1", [L1])), "timeline values are checked");
+const sharedOrg = (await one("select org_id from leads where id = $1", [L1])).org_id;
+const sameOrgProp = (await one("select id from properties where org_id = $1 limit 1", [sharedOrg]))?.id;
+if (sameOrgProp) {
+  await as(A, "insert into lead_interactions (org_id, lead_id, kind, note, property_id) values ($1, $2, 'whatsapp', 'Shared', $3)", [sharedOrg, L1, sameOrgProp]);
+  ok((await one("select count(*)::int as n from lead_interactions where lead_id = $1 and property_id = $2", [L1, sameOrgProp])).n === 1, "share logged with its listing");
+}
+const otherProp = (await one("select id from properties where org_id <> $1 limit 1", [sharedOrg]))?.id;
+if (otherProp) ok(!!(await fails(A, "insert into lead_interactions (org_id, lead_id, kind, note, property_id) values ($1, $2, 'whatsapp', 'x', $3)", [sharedOrg, L1, otherProp])), "can't log another agency's listing");
+ok((await one("select public from storage.buckets where id = 'avatars'")).public === true, "avatars bucket is public");
+ok(!(await fails(A, "insert into storage.objects (bucket_id, name) values ('avatars', $1)", [`${A}/me.jpg`])), "user uploads own avatar");
+ok(!!(await fails(A, "insert into storage.objects (bucket_id, name) values ('avatars', $1)", [`${B}/me.jpg`])), "user can't write someone else's avatar");
+ok((await as(B, "update storage.objects set name = name where bucket_id = 'avatars' and name = $1 returning id", [`${A}/me.jpg`])).rows.length === 0, "nor replace it");
+ok((await as(B, "delete from storage.objects where bucket_id = 'avatars' and name = $1 returning id", [`${A}/me.jpg`])).rows.length === 0, "nor delete it");
+await as(A, "update profiles set avatar_url = 'https://x.supabase.co/storage/v1/object/public/avatars/a/me.jpg' where id = $1", [A]);
+ok(!!(await one("select avatar_url from profiles where id = $1", [A])).avatar_url, "avatar url saved on own profile");
+ok((await as(A, "update profiles set avatar_url = 'https://evil' where id = $1 returning id", [C])).rows.length === 0, "can't set someone else's photo");
+ok(!!(await fails(A, "update profiles set avatar_url = 'javascript:alert(1)' where id = $1", [A])), "photo must be an https link");
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

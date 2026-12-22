@@ -5,12 +5,14 @@ import {
   DEFAULT_TEMPLATES,
   OPEN_STATUSES,
   isLeadStatus,
+  isQualified,
   matchesRequirement,
   normalizeIndianPhone,
   startOfIstDay,
   type LeadSource,
   type LeadStatus,
   type MatchableRequirement,
+  type Qualification,
   type MessageTemplate
 } from "./shared";
 import { supabase } from "./supabase";
@@ -18,7 +20,7 @@ import type { DashboardStats, Interaction, Lead, LeadListItem, Membership, OrgPr
 
 const REQUIREMENT_COLUMNS =
   "id, intent, property_types, bhk_min, bhk_max, budget_min, budget_max, localities, possession, notes, is_active";
-const LIST_COLUMNS = `id, full_name, phone, email, source, status, next_follow_up_at, last_contacted_at, assigned_to, created_at, requirements(${REQUIREMENT_COLUMNS})`;
+const LIST_COLUMNS = `id, full_name, phone, email, source, status, next_follow_up_at, last_contacted_at, assigned_to, created_at, lead_score, is_qualified, requirements(${REQUIREMENT_COLUMNS})`;
 export const PAGE_SIZE = 50;
 
 export async function getMemberships(userId: string): Promise<Membership[]> {
@@ -76,6 +78,8 @@ export async function getFollowUps(orgId: string, onlyUserId?: string) {
 export async function listLeads(orgId: string, opts: { status: string; q: string; page: number }) {
   let query = supabase.from("leads").select(LIST_COLUMNS, { count: "exact" }).eq("org_id", orgId);
   if (opts.status === "open") query = query.in("status", OPEN_STATUSES);
+  // "Ready to share": qualified (score 60+ with budget and locality confirmed), still open, best first.
+  else if (opts.status === "ready") query = query.eq("is_qualified", true).in("status", OPEN_STATUSES).order("lead_score", { ascending: false });
   else if (isLeadStatus(opts.status)) query = query.eq("status", opts.status);
   const or = searchConditions(opts.q);
   if (or) query = query.or(or);
@@ -92,13 +96,13 @@ export async function getLead(orgId: string, id: string) {
   const [leadRes, interactionsRes] = await Promise.all([
     supabase
       .from("leads")
-      .select(`${LIST_COLUMNS}, notes, lost_reason, properties(id, title)`)
+      .select(`${LIST_COLUMNS}, notes, lost_reason, budget_confirmed, location_confirmed, funds_ready, timeline, intent_level, properties(id, title)`)
       .eq("org_id", orgId)
       .eq("id", id)
       .maybeSingle(),
     supabase
       .from("lead_interactions")
-      .select("id, kind, outcome, note, next_follow_up_at, created_at")
+      .select("id, kind, outcome, note, next_follow_up_at, created_at, properties(id, title)")
       .eq("lead_id", id)
       .order("created_at", { ascending: false })
       .limit(200)
@@ -106,18 +110,19 @@ export async function getLead(orgId: string, id: string) {
   if (leadRes.error) throw leadRes.error;
   if (interactionsRes.error) throw interactionsRes.error;
   if (!leadRes.data) return null;
-  return { lead: leadRes.data as unknown as Lead, interactions: (interactionsRes.data ?? []) as Interaction[] };
+  return { lead: leadRes.data as unknown as Lead, interactions: (interactionsRes.data ?? []) as unknown as Interaction[] };
 }
 
 /** Log a call / WhatsApp / note and set the next follow-up in one insert; a trigger updates the lead. */
 export async function logInteraction(
   orgId: string,
   leadId: string,
-  input: { kind: string; outcome: string | null; note: string | null; nextFollowUpAt: string | null }
+  input: { kind: string; outcome: string | null; note: string | null; nextFollowUpAt: string | null; propertyId?: string | null }
 ) {
   const { error } = await supabase.from("lead_interactions").insert({
     org_id: orgId,
     lead_id: leadId,
+    property_id: input.propertyId ?? null,
     kind: input.kind,
     outcome: input.kind === "call" ? input.outcome : null,
     note: input.note,
@@ -137,6 +142,18 @@ export async function changeStatus(orgId: string, leadId: string, status: LeadSt
     .eq("id", leadId)
     .eq("org_id", orgId)
     .select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("You can't edit this lead.");
+}
+
+/**
+ * Saves the qualification checklist. The database works out lead_score / is_qualified; a New or Contacted
+ * lead that now qualifies moves to the Qualified stage (brokers can still change the stage by hand).
+ */
+export async function saveQualification(orgId: string, leadId: string, q: Qualification, currentStatus: LeadStatus) {
+  const update: Record<string, unknown> = { ...q };
+  if (isQualified(q) && (currentStatus === "new" || currentStatus === "contacted")) update.status = "qualified";
+  const { data, error } = await supabase.from("leads").update(update).eq("id", leadId).eq("org_id", orgId).select("id");
   if (error) throw error;
   if (!data?.length) throw new Error("You can't edit this lead.");
 }
@@ -208,12 +225,18 @@ export async function getProfileName(userId: string) {
   return (data?.full_name as string | null) ?? null;
 }
 
-export type MyProfile = { full_name: string; phone: string; city: string };
+/** Name and photo for headers. */
+export async function getProfileCard(userId: string): Promise<{ name: string | null; avatarUrl: string | null }> {
+  const { data } = await supabase.from("profiles").select("full_name, avatar_url").eq("id", userId).maybeSingle();
+  return { name: (data?.full_name as string | null) ?? null, avatarUrl: (data?.avatar_url as string | null) ?? null };
+}
+
+export type MyProfile = { full_name: string; phone: string; city: string; avatar_url: string | null };
 
 export async function getMyProfile(userId: string): Promise<MyProfile> {
-  const { data, error } = await supabase.from("profiles").select("full_name, phone, city").eq("id", userId).maybeSingle();
+  const { data, error } = await supabase.from("profiles").select("full_name, phone, city, avatar_url").eq("id", userId).maybeSingle();
   if (error) throw error;
-  return { full_name: data?.full_name ?? "", phone: data?.phone ?? "", city: data?.city ?? "" };
+  return { full_name: data?.full_name ?? "", phone: data?.phone ?? "", city: data?.city ?? "", avatar_url: data?.avatar_url ?? null };
 }
 
 export async function saveMyProfile(userId: string, p: MyProfile) {
@@ -296,7 +319,9 @@ export async function getMatchingLeads(orgId: string, p: Property) {
     .not("leads.status", "in", "(won,lost)")
     .limit(1000);
   type Row = MatchableRequirement & { leads: { id: string; full_name: string; phone: string | null; status: string } | null };
-  return ((data ?? []) as unknown as Row[]).filter((r) => r.leads && matchesRequirement(p, r)).map((r) => r.leads!);
+  return ((data ?? []) as unknown as Row[])
+    .filter((r) => r.leads && matchesRequirement(p, r))
+    .map((r) => ({ ...r.leads!, requirement: r as MatchableRequirement }));
 }
 
 /** Available listings that fit a lead's requirement. */

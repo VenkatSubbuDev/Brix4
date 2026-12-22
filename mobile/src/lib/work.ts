@@ -47,7 +47,7 @@ export async function scheduleVisit(orgId: string, userId: string, leadId: strin
     .update({ status: "visit_scheduled", next_follow_up_at: when.toISOString() })
     .eq("id", leadId)
     .eq("org_id", orgId)
-    .in("status", ["new", "contacted", "follow_up"]);
+    .in("status", ["new", "contacted", "qualified", "follow_up"]);
 }
 
 /** Marks a visit done (with the buyer's reaction), no-show or cancelled, and notes it on the lead. */

@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { VoiceSearch } from "@/components/voice-button";
 import { citySuggestions } from "@/lib/india-locations";
 import { BHK_OPTIONS, BUDGETS, type PortalFilters } from "@/lib/portal-format";
 
@@ -7,14 +8,14 @@ import { BHK_OPTIONS, BUDGETS, type PortalFilters } from "@/lib/portal-format";
  * and every search is a shareable link.
  */
 export function SearchBar({ filters, cities = [], compact = false }: { filters?: Partial<PortalFilters>; cities?: string[]; compact?: boolean }) {
-  const kind = filters?.kind ?? "sale";
+  const kind = filters?.kind ?? "rent";
   const suggestions = [...new Set([...cities, ...citySuggestions()])];
 
   return (
     <form action="/explore" method="get" role="search" className={compact ? "space-y-3" : "surface-panel space-y-3 p-4 sm:p-5"}>
       <fieldset className="flex gap-1 rounded-lg bg-[color:var(--surface-muted)] p-1 text-sm font-medium sm:w-fit">
-        <legend className="sr-only">Buy or rent</legend>
-        {(["sale", "rent"] as const).map((k) => (
+        <legend className="sr-only">Rent or buy</legend>
+        {(["rent", "sale"] as const).map((k) => (
           <label
             key={k}
             className="flex-1 cursor-pointer rounded-md px-4 py-1.5 text-center has-[:checked]:bg-[color:var(--card)] has-[:checked]:text-[color:var(--brand)] has-[:checked]:shadow-sm sm:flex-none"
@@ -42,10 +43,13 @@ export function SearchBar({ filters, cities = [], compact = false }: { filters?:
             ))}
           </datalist>
         </label>
-        <label className="block">
-          <span className="sr-only">Locality, project or landmark</span>
-          <input name="q" defaultValue={filters?.q ?? ""} placeholder="Locality, project or landmark" className="input-field" />
-        </label>
+        <div className="flex items-start gap-2">
+          <label className="block flex-1">
+            <span className="sr-only">Locality, project or landmark</span>
+            <input name="q" defaultValue={filters?.q ?? ""} placeholder="Locality, project or landmark" className="input-field" />
+          </label>
+          <VoiceSearch />
+        </div>
         <label className="block">
           <span className="sr-only">Bedrooms</span>
           <select name="bhk" defaultValue={filters?.bhk ? String(filters.bhk) : ""} className="input-field">
@@ -61,17 +65,17 @@ export function SearchBar({ filters, cities = [], compact = false }: { filters?:
           <span className="sr-only">Budget</span>
           <select name="max" defaultValue={filters?.max ? String(filters.max) : ""} className="input-field">
             <option value="">Any budget</option>
-            <optgroup label="Buy">
-              {BUDGETS.sale.map((o) => (
-                <option key={o.value} value={o.value}>
-                  Up to {o.label}
-                </option>
-              ))}
-            </optgroup>
             <optgroup label="Rent (per month)">
               {BUDGETS.rent.map((o) => (
                 <option key={o.value} value={o.value}>
                   Up to {o.label}/month
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Buy">
+              {BUDGETS.sale.map((o) => (
+                <option key={o.value} value={o.value}>
+                  Up to {o.label}
                 </option>
               ))}
             </optgroup>

@@ -58,11 +58,11 @@ export function SiteHeader({ onAgentHost }: { onAgentHost: boolean }) {
         ) : (
           <>
             <nav className="hidden items-center gap-6 text-sm text-[color:var(--muted-foreground)] md:flex">
-              <Link href="/explore?kind=sale" className="hover:text-[color:var(--foreground)]">
-                Buy
-              </Link>
               <Link href="/explore?kind=rent" className="hover:text-[color:var(--foreground)]">
                 Rent
+              </Link>
+              <Link href="/explore?kind=sale" className="hover:text-[color:var(--foreground)]">
+                Buy
               </Link>
               <Link href="/explore?type=commercial_office" className="hover:text-[color:var(--foreground)]">
                 Commercial

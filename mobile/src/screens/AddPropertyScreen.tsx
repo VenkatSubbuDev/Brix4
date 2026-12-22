@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { FormScroll } from "../components/FormScroll";
 import { Button, Chip, ChipRow, ErrorText, Field, Icon, colors, styles } from "../components/ui";
 import { createProperty, getOrgProfile } from "../lib/data";
 import { MAX_PHOTOS, addListingPhotos, choosePhotos, currentLocation } from "../lib/device";
@@ -21,7 +22,7 @@ const NO_BHK = new Set(["plot", "commercial_office", "commercial_shop", "warehou
 /** Add a listing from the phone, standing at the property: location from GPS, photos from the camera. */
 export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => void }) {
   const { org } = useSession();
-  const [kind, setKind] = useState<"sale" | "rent">("sale");
+  const [kind, setKind] = useState<"sale" | "rent">("rent");
   const [type, setType] = useState<string>("apartment");
   const [bhk, setBhk] = useState<string | null>(null);
   const [price, setPrice] = useState("");
@@ -151,13 +152,12 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView style={styles.screen} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={styles.screen} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
         <Text style={styles.h1}>Add listing</Text>
 
         <ChipRow>
-          <Chip label="For sale" selected={kind === "sale"} onPress={() => setKind("sale")} />
           <Chip label="For rent" selected={kind === "rent"} onPress={() => setKind("rent")} />
+          <Chip label="For sale" selected={kind === "sale"} onPress={() => setKind("sale")} />
         </ChipRow>
 
         <Text style={styles.label}>Type</Text>
@@ -267,8 +267,8 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
 
         <View style={[styles.card, { gap: 10 }]}>
           <Text style={{ fontWeight: "700", fontSize: 15, color: colors.foreground }}>Owner (only your team sees this)</Text>
-          <Field label="Owner name" value={ownerName} onChangeText={setOwnerName} />
-          <Field label="Owner phone" value={ownerPhone} onChangeText={setOwnerPhone} keyboardType="phone-pad" />
+          <Field label="Owner name" placeholder="Owner's full name" value={ownerName} onChangeText={setOwnerName} autoCapitalize="words" />
+          <Field label="Owner mobile number" placeholder="10-digit mobile number" value={ownerPhone} onChangeText={setOwnerPhone} keyboardType="phone-pad" />
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -278,7 +278,6 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
 
         <ErrorText message={error} />
         <Button title={busy === "save" ? "Saving…" : "Save listing"} onPress={save} loading={busy === "save"} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </FormScroll>
   );
 }

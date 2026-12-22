@@ -13,6 +13,7 @@ export type Session = {
   userId: string;
   email: string | null;
   fullName: string | null;
+  avatarUrl: string | null;
   memberships: Membership[];
   org: Membership;
   canSeeAllLeads: boolean; // owner or manager
@@ -41,7 +42,7 @@ export const getSession = cache(async (): Promise<Session> => {
       .then((r) => ({ ...r, data: r.data?.filter((m) => (m.organizations as unknown as { kind?: string } | null)?.kind !== "owner") ?? null }));
   const [first, { data: profile }, { data: isAdmin }] = await Promise.all([
     memberQuery(),
-    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
     // Errors (e.g. migration not applied yet) leave data null, which reads as "not an admin".
     supabase.rpc("is_platform_admin")
   ]);
@@ -71,6 +72,7 @@ export const getSession = cache(async (): Promise<Session> => {
     userId: user.id,
     email: user.email,
     fullName: profile?.full_name ?? null,
+    avatarUrl: profile?.avatar_url ?? null,
     memberships,
     org,
     canSeeAllLeads: org.role === "owner" || org.role === "manager",

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text } from "react-native";
+import { Text } from "react-native";
+import { FormScroll } from "../components/FormScroll";
 import { Button, Chip, ChipRow, ErrorText, Field, styles } from "../components/ui";
 import { createLead } from "../lib/data";
 import { pickContact } from "../lib/device";
@@ -12,7 +13,7 @@ export function AddLeadScreen({ onCreated }: { onCreated: (id: string) => void }
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [source, setSource] = useState<LeadSource | null>(null);
-  const [intent, setIntent] = useState<"buy" | "rent">("buy");
+  const [intent, setIntent] = useState<"buy" | "rent">("rent");
   const [bhk, setBhk] = useState("");
   const [budget, setBudget] = useState("");
   const [localities, setLocalities] = useState("");
@@ -62,12 +63,11 @@ export function AddLeadScreen({ onCreated }: { onCreated: (id: string) => void }
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <FormScroll style={styles.screen} contentContainerStyle={styles.content}>
         <Text style={styles.h1}>Add lead</Text>
         <Button title="Pick from contacts" icon="person-add-outline" variant="secondary" onPress={fromContacts} />
-        <Field label="Name" value={fullName} onChangeText={setFullName} autoCapitalize="words" />
-        <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="98450 12345" />
+        <Field label="Full name" value={fullName} onChangeText={setFullName} autoCapitalize="words" placeholder="First and last name" />
+        <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="10-digit mobile number" autoComplete="tel" />
 
         <Text style={styles.label}>Source</Text>
         <ChipRow>
@@ -83,8 +83,8 @@ export function AddLeadScreen({ onCreated }: { onCreated: (id: string) => void }
 
         <Text style={styles.label}>Looking to</Text>
         <ChipRow>
-          <Chip label="Buy" selected={intent === "buy"} onPress={() => setIntent("buy")} />
           <Chip label="Rent" selected={intent === "rent"} onPress={() => setIntent("rent")} />
+          <Chip label="Buy" selected={intent === "buy"} onPress={() => setIntent("buy")} />
         </ChipRow>
         <Field label="BHK" value={bhk} onChangeText={setBhk} keyboardType="number-pad" placeholder="3" />
         <Field
@@ -104,7 +104,6 @@ export function AddLeadScreen({ onCreated }: { onCreated: (id: string) => void }
         <ErrorText message={error} />
         {existingId ? <Button title="Open the existing lead" variant="secondary" onPress={() => onCreated(existingId)} /> : null}
         <Button title="Save lead" onPress={save} loading={saving} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </FormScroll>
   );
 }

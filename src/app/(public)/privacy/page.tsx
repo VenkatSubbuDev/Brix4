@@ -52,7 +52,14 @@ const sections: { id?: string; title: string; body: React.ReactNode }[] = [
             background, never stored for Near me, and never to track you.
           </li>
           <li>
-            <strong>Camera and photos</strong>: when you add photos to a listing. Only the photos you pick are uploaded.
+            <strong>Camera and photos</strong>: when you add photos to a listing or set your profile photo. Only the photos
+            you pick are uploaded.
+          </li>
+          <li>
+            <strong>Microphone</strong>: only while you hold or tap the mic button to speak a search or a note. The words are
+            turned into text by your phone&apos;s speech service (on the website, your browser&apos;s) and typed into the box;
+            Brix4 does not keep the recording. The mic is never on in the background, and what you say is never used for
+            ads or profiling.
           </li>
           <li>
             <strong>Phone</strong>: the Call button opens your phone&apos;s dialer. Brix4 does not read your call log or SMS.

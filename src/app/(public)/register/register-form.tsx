@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-const emptyForm = { fullName: "", companyName: "", email: "", password: "", confirmPassword: "" };
+const emptyForm = { firstName: "", lastName: "", companyName: "", email: "", password: "", confirmPassword: "" };
 
 export function RegisterForm({ disabled, initialEmail }: { disabled: boolean; initialEmail?: string }) {
   const router = useRouter();
@@ -21,6 +21,10 @@ export function RegisterForm({ disabled, initialEmail }: { disabled: boolean; in
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (!form.firstName.trim() || !form.lastName.trim()) {
+      setError("Enter your first and last name.");
+      return;
+    }
     if (form.password !== form.confirmPassword) {
       setError("Passwords do not match.");
       return;
@@ -36,7 +40,12 @@ export function RegisterForm({ disabled, initialEmail }: { disabled: boolean; in
       password: form.password,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
-        data: { full_name: form.fullName, company_name: form.companyName }
+        data: {
+          full_name: `${form.firstName.trim()} ${form.lastName.trim()}`,
+          first_name: form.firstName.trim(),
+          last_name: form.lastName.trim(),
+          company_name: form.companyName.trim()
+        }
       }
     });
 
@@ -103,25 +112,39 @@ export function RegisterForm({ disabled, initialEmail }: { disabled: boolean; in
 
         <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit}>
           <label className="block">
-            <span className="mb-1.5 block text-sm font-medium">Your name</span>
+            <span className="mb-1.5 block text-sm font-medium">First name</span>
             <input
               className="input-field"
-              autoComplete="name"
-              value={form.fullName}
-              onChange={(event) => handleChange("fullName", event.target.value)}
-              placeholder="Praveen Kumar"
+              autoComplete="given-name"
+              autoCapitalize="words"
+              value={form.firstName}
+              onChange={(event) => handleChange("firstName", event.target.value)}
+              placeholder="First name"
               required
             />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-medium">Agency name</span>
+            <span className="mb-1.5 block text-sm font-medium">Last name</span>
+            <input
+              className="input-field"
+              autoComplete="family-name"
+              autoCapitalize="words"
+              value={form.lastName}
+              onChange={(event) => handleChange("lastName", event.target.value)}
+              placeholder="Last name"
+              required
+            />
+          </label>
+
+          <label className="block sm:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Agency or firm name</span>
             <input
               className="input-field"
               autoComplete="organization"
               value={form.companyName}
               onChange={(event) => handleChange("companyName", event.target.value)}
-              placeholder="Sai Properties"
+              placeholder="Name buyers know you by"
               required
             />
           </label>
@@ -134,7 +157,8 @@ export function RegisterForm({ disabled, initialEmail }: { disabled: boolean; in
               autoComplete="email"
               value={form.email}
               onChange={(event) => handleChange("email", event.target.value)}
-              placeholder="you@example.com"
+              inputMode="email"
+              placeholder="name@example.com"
               required
             />
           </label>
@@ -148,6 +172,7 @@ export function RegisterForm({ disabled, initialEmail }: { disabled: boolean; in
               minLength={8}
               value={form.password}
               onChange={(event) => handleChange("password", event.target.value)}
+              placeholder="At least 8 characters"
               required
             />
           </label>
@@ -160,6 +185,7 @@ export function RegisterForm({ disabled, initialEmail }: { disabled: boolean; in
               autoComplete="new-password"
               value={form.confirmPassword}
               onChange={(event) => handleChange("confirmPassword", event.target.value)}
+              placeholder="Type it again"
               required
             />
           </label>
