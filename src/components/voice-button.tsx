@@ -112,7 +112,7 @@ export function VoiceSearch() {
   return (
     <span ref={ref} className="contents">
       <VoiceButton
-        label="Search by voice"
+        label="Say a place instead of typing"
         onText={(text, final) => {
           const form = ref.current?.closest("form");
           const input = form?.querySelector<HTMLInputElement>('input[name="q"]');
