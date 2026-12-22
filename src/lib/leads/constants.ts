@@ -3,6 +3,7 @@
 export const LEAD_STATUSES = [
   { value: "new", label: "New" },
   { value: "contacted", label: "Contacted" },
+  { value: "qualified", label: "Qualified" },
   { value: "follow_up", label: "Follow-up" },
   { value: "visit_scheduled", label: "Visit scheduled" },
   { value: "negotiation", label: "Negotiation" },
@@ -10,7 +11,60 @@ export const LEAD_STATUSES = [
   { value: "lost", label: "Lost" }
 ] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number]["value"];
-export const OPEN_STATUSES: LeadStatus[] = ["new", "contacted", "follow_up", "visit_scheduled", "negotiation"];
+export const OPEN_STATUSES: LeadStatus[] = ["new", "contacted", "qualified", "follow_up", "visit_scheduled", "negotiation"];
+
+// ---------------------------------------------------------------------------
+// Qualification checklist and score. Same weights as the generated leads.lead_score column
+// (supabase/migrations/20261221000000_pipeline_avatars_shares.sql); see docs/lead-pipeline.md.
+// ---------------------------------------------------------------------------
+
+export const LEAD_TIMELINES = [
+  { value: "immediate", label: "Within a month", points: 25 },
+  { value: "within_3_months", label: "1–3 months", points: 15 },
+  { value: "within_6_months", label: "3–6 months", points: 5 },
+  { value: "later", label: "Later / not sure", points: 0 }
+] as const;
+export type LeadTimeline = (typeof LEAD_TIMELINES)[number]["value"];
+
+export const INTENT_LEVELS = [
+  { value: "high", label: "Serious", points: 20 },
+  { value: "medium", label: "Interested", points: 10 },
+  { value: "low", label: "Just looking", points: 0 }
+] as const;
+export type IntentLevel = (typeof INTENT_LEVELS)[number]["value"];
+
+export type Qualification = {
+  budget_confirmed: boolean;
+  location_confirmed: boolean;
+  funds_ready: boolean;
+  timeline: LeadTimeline | null;
+  intent_level: IntentLevel | null;
+};
+
+export const QUALIFICATION_CHECKS = [
+  { key: "budget_confirmed", label: "Budget confirmed", hint: "They gave a range that fits the market", points: 25 },
+  { key: "location_confirmed", label: "Locality fixed", hint: "1–3 localities they will really take", points: 20 },
+  { key: "funds_ready", label: "Money ready", hint: "Loan sanctioned, own funds, or deposit ready", points: 10 }
+] as const;
+
+export const QUALIFIED_SCORE = 60;
+
+export function leadScore(q: Partial<Qualification>) {
+  return (
+    (q.budget_confirmed ? 25 : 0) +
+    (q.location_confirmed ? 20 : 0) +
+    (LEAD_TIMELINES.find((t) => t.value === q.timeline)?.points ?? 0) +
+    (INTENT_LEVELS.find((t) => t.value === q.intent_level)?.points ?? 0) +
+    (q.funds_ready ? 10 : 0)
+  );
+}
+
+/** Qualified = score 60+ with budget and locality confirmed. Only these leads may be shared outside the agency. */
+export const isQualified = (q: Partial<Qualification>) => !!q.budget_confirmed && !!q.location_confirmed && leadScore(q) >= QUALIFIED_SCORE;
+
+export function scoreBand(score: number): { label: "Hot" | "Warm" | "Cold"; tone: "hot" | "warm" | "cold" } {
+  return score >= 70 ? { label: "Hot", tone: "hot" } : score >= 40 ? { label: "Warm", tone: "warm" } : { label: "Cold", tone: "cold" };
+}
 
 export const LEAD_SOURCES = [
   { value: "99acres", label: "99acres" },

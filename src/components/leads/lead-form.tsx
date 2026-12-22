@@ -91,10 +91,10 @@ export function LeadForm({ action, team, properties, currentUserId, canAssign, l
           <h2 className="font-semibold">What they&apos;re looking for</h2>
           <p className="text-sm text-[color:var(--muted-foreground)]">Optional. Used later to match them with your listings.</p>
         </div>
-        <Field label="Buy or rent">
-          <select name="intent" defaultValue={r?.intent ?? "buy"} className="input-field">
-            <option value="buy">Buy</option>
+        <Field label="Rent or buy">
+          <select name="intent" defaultValue={r?.intent ?? "rent"} className="input-field">
             <option value="rent">Rent</option>
+            <option value="buy">Buy</option>
           </select>
         </Field>
         <Field label="Possession">

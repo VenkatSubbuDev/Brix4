@@ -4,7 +4,8 @@ import { ChevronLeft } from "lucide-react";
 import { ContactButtons } from "@/components/leads/contact-buttons";
 import { LeadForm } from "@/components/leads/lead-form";
 import { LogInteractionForm } from "@/components/leads/log-interaction-form";
-import { StatusBadge } from "@/components/leads/status-badge";
+import { QualificationForm } from "@/components/leads/qualification-form";
+import { ScoreBadge, StatusBadge } from "@/components/leads/status-badge";
 import { StatusForm } from "@/components/leads/status-form";
 import { WhatsAppTemplates } from "@/components/leads/whatsapp-templates";
 import { ScheduleVisitForm, VisitOutcomeForm } from "@/components/visits/visit-forms";
@@ -16,7 +17,7 @@ import { getLead, getPropertyOptions, getTeam, primaryRequirement } from "@/lib/
 import { getOrgProfile, getTemplates } from "@/lib/org";
 import { getMatchingProperties } from "@/lib/properties/queries";
 import { getSession } from "@/lib/session";
-import { agentSiteUrl } from "@/lib/site";
+import { agentSiteUrl, portalUrl } from "@/lib/site";
 import { getLeadVisits } from "@/lib/visits/queries";
 import { commission, dealStatusLabel } from "@/lib/deals/constants";
 import { listDeals } from "@/lib/deals/queries";
@@ -75,6 +76,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <div className="flex items-center gap-3">
             <h1 className="font-heading text-2xl font-semibold tracking-tight">{lead.full_name}</h1>
             <StatusBadge status={lead.status} />
+            <ScoreBadge score={lead.lead_score} />
           </div>
           {lead.status === "lost" && lead.lost_reason ? (
             <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">Lost: {lead.lost_reason}</p>
@@ -109,6 +111,11 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                         {i.created_by ? ` · ${names.get(i.created_by) ?? "Former team member"}` : ""}
                       </span>
                     </p>
+                    {i.properties ? (
+                      <Link href={`/dashboard/properties/${i.properties.id}`} className="mt-0.5 block font-medium text-[color:var(--brand)] hover:underline">
+                        {i.properties.title}
+                      </Link>
+                    ) : null}
                     {i.note ? (
                       <p className="mt-0.5 whitespace-pre-line">
                         {i.kind === "status_change" ? formatStatusNote(i.note) : i.note}
@@ -144,6 +151,20 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <aside className="space-y-6">
           <section className="surface-panel">
             <StatusForm leadId={lead.id} status={lead.status} />
+          </section>
+
+          <section className="surface-panel">
+            <QualificationForm
+              key={`${lead.lead_score}-${lead.timeline}-${lead.intent_level}`}
+              leadId={lead.id}
+              initial={{
+                budget_confirmed: lead.budget_confirmed,
+                location_confirmed: lead.location_confirmed,
+                funds_ready: lead.funds_ready,
+                timeline: lead.timeline,
+                intent_level: lead.intent_level
+              }}
+            />
           </section>
 
           <section className="surface-panel space-y-3">
@@ -212,6 +233,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 property={lead.properties?.title}
                 site={org?.slug ? agentSiteUrl(org.slug) : null}
                 templates={templates}
+                requirement={requirement}
+                listings={matches.map((p) => ({ id: p.id, title: p.title, price: p.price, listing_kind: p.listing_kind, locality: p.locality, link: p.is_public ? portalUrl(`/property/${p.id}`) : null }))}
               />
             </section>
           ) : null}

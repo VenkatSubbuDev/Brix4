@@ -4,8 +4,8 @@ import { Icon, colors, styles, type IconName } from "../components/ui";
 import type { AppMode } from "../lib/mode";
 
 const CHOICES: { key: AppMode | "owner"; icon: IconName; title: string; body: string }[] = [
-  { key: "buyer", icon: "search", title: "Buy or rent a home", body: "Flats, houses, plots and offices. Call or WhatsApp owners and agents directly." },
-  { key: "owner", icon: "home-outline", title: "Sell or rent out my property", body: "Post your property free on brix4.com. No brokerage." },
+  { key: "buyer", icon: "search", title: "Rent or buy a home", body: "Flats, houses, plots and offices. Call or WhatsApp owners and agents directly." },
+  { key: "owner", icon: "home-outline", title: "Rent out or sell my property", body: "Post your property free on brix4.com. No brokerage." },
   { key: "agent", icon: "briefcase-outline", title: "I'm an agent or broker", body: "Free CRM: leads, follow-ups, site visits and your own website." }
 ];
 

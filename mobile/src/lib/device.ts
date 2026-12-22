@@ -168,3 +168,46 @@ async function setListingPhotos(orgId: string, propertyId: string, urls: string[
   if (!data?.length) throw new Error("You can't edit this listing.");
   return urls;
 }
+
+// ---------------------------------------------------------------------------
+// Profile photo
+// ---------------------------------------------------------------------------
+
+/** Take or choose one photo, cropped to a square by the system editor. Returns a base64 JPEG. */
+export async function chooseProfilePhoto(source: "camera" | "gallery"): Promise<string | null> {
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.7, base64: true, exif: false, allowsEditing: true, aspect: [1, 1] };
+  if (source === "camera") {
+    const ok = await ensure("Camera", ImagePicker.getCameraPermissionsAsync, ImagePicker.requestCameraPermissionsAsync, {
+      title: "Take your profile photo",
+      message: "Brix4 uses the camera only for the photo you take now. It's shown to your team and on messages you send from Brix4."
+    });
+    if (!ok) return null;
+    const res = await ImagePicker.launchCameraAsync({ ...options, cameraType: ImagePicker.CameraType.front });
+    return res.canceled ? null : (res.assets[0]?.base64 ?? null);
+  }
+  const res = await ImagePicker.launchImageLibraryAsync(options);
+  return res.canceled ? null : (res.assets[0]?.base64 ?? null);
+}
+
+/**
+ * Uploads to avatars/<user id>/<time>.jpg (storage rules only let you write your own folder), saves the link
+ * on your profile and deletes the old photo. A new file name each time so phones don't show a cached old photo.
+ */
+export async function uploadProfilePhoto(userId: string, base64: string, oldUrl: string | null): Promise<string> {
+  const path = `${userId}/${Date.now()}.jpg`;
+  const { error } = await supabase.storage.from("avatars").upload(path, base64ToBytes(base64), { contentType: "image/jpeg" });
+  if (error) throw new Error(`Photo upload failed: ${error.message}`);
+  const url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+  const { error: saveError } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", userId);
+  if (saveError) throw saveError;
+  const old = oldUrl ? storagePathFromPublicUrl(oldUrl, "avatars") : null;
+  if (old) await supabase.storage.from("avatars").remove([old]); // best effort
+  return url;
+}
+
+export async function removeProfilePhoto(userId: string, url: string) {
+  const { error } = await supabase.from("profiles").update({ avatar_url: null }).eq("id", userId);
+  if (error) throw error;
+  const path = storagePathFromPublicUrl(url, "avatars");
+  if (path) await supabase.storage.from("avatars").remove([path]);
+}

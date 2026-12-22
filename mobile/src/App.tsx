@@ -23,9 +23,25 @@ import { PropertyScreen } from "./screens/PropertyScreen";
 import { VisitsScreen } from "./screens/VisitsScreen";
 import { WelcomeScreen } from "./screens/WelcomeScreen";
 import { BuyerApp } from "./screens/buyer/BuyerApp";
+import { CampaignsScreen } from "./screens/tools/CampaignsScreen";
+import { ChatScreen, MessagesScreen } from "./screens/tools/MessagesScreen";
+import { RentalsScreen } from "./screens/tools/RentalsScreen";
+import { ReportsScreen } from "./screens/tools/ReportsScreen";
+import { SettingsScreen } from "./screens/tools/SettingsScreen";
+import { TeamScreen } from "./screens/tools/TeamScreen";
 
 type Tab = "home" | "followups" | "leads" | "properties" | "more";
-type Route = { name: "lead"; id: string } | { name: "property"; id: string } | { name: "addLead" } | { name: "addProperty" } | { name: "profile" } | { name: "visits" } | { name: "deals" };
+export type ToolName = "rentals" | "campaigns" | "messages" | "reports" | "team" | "settings";
+type Route =
+  | { name: "lead"; id: string }
+  | { name: "property"; id: string }
+  | { name: "chat"; id: string }
+  | { name: "addLead" }
+  | { name: "addProperty" }
+  | { name: "profile" }
+  | { name: "visits" }
+  | { name: "deals" }
+  | { name: ToolName };
 
 const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] = [
   { key: "home", label: "Home", icon: "home-outline", activeIcon: "home" },
@@ -124,11 +140,31 @@ function Main() {
         ) : top.name === "property" ? (
           <PropertyScreen key={top.id} id={top.id} openLead={openLead} />
         ) : top.name === "profile" ? (
-          <ProfileScreen onSaved={back} />
+          <ProfileScreen
+            onSaved={() => {
+              refresh();
+              back();
+            }}
+            onPhotoChanged={refresh}
+          />
         ) : top.name === "visits" ? (
           <VisitsScreen openLead={openLead} openProperty={openProperty} />
         ) : top.name === "deals" ? (
           <DealsScreen openLead={openLead} />
+        ) : top.name === "rentals" ? (
+          <RentalsScreen />
+        ) : top.name === "campaigns" ? (
+          <CampaignsScreen />
+        ) : top.name === "messages" ? (
+          <MessagesScreen openChat={(id) => push({ name: "chat", id })} />
+        ) : top.name === "chat" ? (
+          <ChatScreen key={top.id} id={top.id} openLead={openLead} />
+        ) : top.name === "reports" ? (
+          <ReportsScreen />
+        ) : top.name === "team" ? (
+          <TeamScreen />
+        ) : top.name === "settings" ? (
+          <SettingsScreen />
         ) : top.name === "addProperty" ? (
           <AddPropertyScreen
             onCreated={(id) => {
@@ -155,6 +191,8 @@ function Main() {
               goTo={setTab}
               openVisits={() => push({ name: "visits" })}
               openDeals={() => push({ name: "deals" })}
+              openTool={(name) => push({ name })}
+              openAccount={() => setTab("more")}
               openFollowUps={(b) => {
                 setBucket(b);
                 setTab("followups");
@@ -172,7 +210,7 @@ function Main() {
             <PropertiesScreen openProperty={openProperty} addProperty={() => push({ name: "addProperty" })} refreshKey={refreshKey} />
           </TabPane>
           <TabPane show={tab === "more"} visited={visited.more}>
-            <MoreScreen openProfile={() => push({ name: "profile" })} />
+            <MoreScreen openProfile={() => push({ name: "profile" })} refreshKey={refreshKey} />
           </TabPane>
         </View>
         <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>

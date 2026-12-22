@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Plus, Upload } from "lucide-react";
 import { ContactButtons } from "@/components/leads/contact-buttons";
-import { StatusBadge } from "@/components/leads/status-badge";
+import { ScoreBadge, StatusBadge } from "@/components/leads/status-badge";
 import { formatDate, formatPhone, startOfIstDay } from "@/lib/format";
 import { LEAD_SOURCES, LEAD_STATUSES, labelFor } from "@/lib/leads/constants";
 import { describeRequirement } from "@/lib/leads/describe";
 import { PAGE_SIZE, getTeam, listLeads, primaryRequirement, type LeadFilters } from "@/lib/leads/queries";
 import { getSession } from "@/lib/session";
 
-const statusTabs = [{ value: "open", label: "Open" }, { value: "", label: "All" }, ...LEAD_STATUSES];
+const statusTabs = [{ value: "open", label: "Open" }, { value: "ready", label: "Ready to share" }, { value: "", label: "All" }, ...LEAD_STATUSES];
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<LeadFilters> }) {
   const session = await getSession();
@@ -160,8 +160,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                       <p className="text-[color:var(--muted-foreground)]">{formatPhone(lead.phone) || lead.email || "—"}</p>
                     </td>
                     <td>{describeRequirement(primaryRequirement(lead)) || <span className="text-[color:var(--muted-foreground)]">—</span>}</td>
-                    <td>
-                      <StatusBadge status={lead.status} />
+                    <td className="whitespace-nowrap">
+                      <StatusBadge status={lead.status} /> <ScoreBadge score={lead.lead_score} />
                     </td>
                     <td className="text-[color:var(--muted-foreground)]">{labelFor("source", lead.source)}</td>
                     <td className={`whitespace-nowrap ${overdue ? "font-semibold text-rose-600 dark:text-rose-300" : ""}`}>

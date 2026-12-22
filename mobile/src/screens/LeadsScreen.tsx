@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { FlatList, ScrollView, Text, View } from "react-native";
 import { Button, Chip, ErrorText, LeadRow, SearchBox, styles } from "../components/ui";
 import { RowSkeleton } from "../components/Skeleton";
+import { MicButton } from "../components/MicButton";
 import { PAGE_SIZE, listLeads } from "../lib/data";
 import { LEAD_STATUSES } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { LeadListItem } from "../lib/types";
 
-const TABS = [{ value: "open", label: "Open" }, ...LEAD_STATUSES, { value: "all", label: "All" }];
+// "Ready to share" = qualified open leads (score 60+ with budget and locality confirmed), best first.
+const TABS = [{ value: "open", label: "Open" }, { value: "ready", label: "Ready to share" }, ...LEAD_STATUSES, { value: "all", label: "All" }];
 
 export function LeadsScreen({ openLead, addLead }: { openLead: (id: string) => void; addLead: () => void }) {
   const { org } = useSession();
@@ -58,13 +60,12 @@ export function LeadsScreen({ openLead, addLead }: { openLead: (id: string) => v
           <Text style={styles.h1}>Leads</Text>
           <Button title="Add lead" icon="person-add-outline" onPress={addLead} />
         </View>
-        <SearchBox
-          placeholder="Name, phone or email"
-          value={search}
-          onChangeText={setSearch}
-          autoCapitalize="none"
-          returnKeyType="search"
-        />
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <SearchBox placeholder="Name, phone or email" value={search} onChangeText={setSearch} autoCapitalize="none" returnKeyType="search" />
+          </View>
+          <MicButton onText={(t) => setSearch(t.replace(/[.?!]$/, ""))} />
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {TABS.map((t) => (
             <Chip key={t.value} label={t.label} selected={status === t.value} onPress={() => setStatus(t.value)} />

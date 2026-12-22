@@ -267,3 +267,10 @@ html[data-theme="dark"] {
     animation: none;
   }
 }
+
+/* Phones: the fixed bottom tab bar would sit on top of the keyboard and hide the field being typed in. */
+@media (pointer: coarse) {
+  body:has(:is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus) .phone-tabbar {
+    display: none;
+  }
+}

@@ -57,8 +57,8 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
         </select>
         <select name="kind" defaultValue={f.kind ?? ""} className="input-field w-auto py-1.5 text-sm">
           <option value="">Sale and rent</option>
-          <option value="sale">Sale</option>
           <option value="rent">Rent</option>
+          <option value="sale">Sale</option>
         </select>
         <select name="status" defaultValue={f.status ?? ""} className="input-field w-auto py-1.5 text-sm">
           <option value="">Any status</option>

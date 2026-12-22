@@ -1,4 +1,5 @@
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Pressable, Text, View } from "react-native";
+import { FormScroll, useKeyboardHeight } from "./FormScroll";
 import { useCalls } from "../lib/calls";
 import { useSession } from "../lib/session";
 import { LogForm } from "./LogForm";
@@ -8,11 +9,12 @@ import { Icon, colors, styles } from "./ui";
 export function CallPrompt({ onSaved }: { onSaved: () => void }) {
   const { prompt, dismiss } = useCalls();
   const { org } = useSession();
+  const keyboard = useKeyboardHeight();
   if (!prompt || !org) return null;
 
   return (
     <Modal transparent animationType="slide" visible onRequestClose={dismiss}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <View style={{ flex: 1, paddingBottom: keyboard }}>
         <Pressable style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.35)" }} onPress={dismiss} />
         <View
           style={{
@@ -22,7 +24,7 @@ export function CallPrompt({ onSaved }: { onSaved: () => void }) {
             maxHeight: "80%"
           }}
         >
-          <ScrollView contentContainerStyle={[styles.content, { paddingTop: 18 }]} keyboardShouldPersistTaps="handled">
+          <FormScroll contentContainerStyle={[styles.content, { paddingTop: 18 }]}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text style={{ fontSize: 18, fontWeight: "700", color: colors.foreground, flexShrink: 1 }}>
                 How did the call with {prompt.full_name.split(" ")[0]} go?
@@ -40,9 +42,9 @@ export function CallPrompt({ onSaved }: { onSaved: () => void }) {
                 onSaved();
               }}
             />
-          </ScrollView>
+          </FormScroll>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

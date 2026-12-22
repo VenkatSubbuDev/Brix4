@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { MicButton, appendSpoken } from "./MicButton";
 import { Text } from "react-native";
 import { logInteraction } from "../lib/data";
 import { CALL_OUTCOMES, followUpPreset } from "../lib/shared";
@@ -39,6 +40,14 @@ export function LogForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // What the note said before the mic started, so live words replace only the spoken part.
+  const voiceBase = useRef<string | null>(null);
+  const onSpoken = (text: string, final: boolean) => {
+    if (voiceBase.current === null) voiceBase.current = note;
+    setNote(appendSpoken(voiceBase.current, text));
+    if (final) voiceBase.current = null;
+    if (final && kind === "call" && !outcome) setKind("note");
+  };
 
   async function save() {
     setError(null);
@@ -80,7 +89,17 @@ export function LogForm({
           ))}
         </ChipRow>
       ) : null}
-      <Field label="Note" value={note} onChangeText={setNote} placeholder="What did they say?" multiline />
+      <Field
+        label="Note"
+        value={note}
+        onChangeText={(v) => {
+          voiceBase.current = null;
+          setNote(v);
+        }}
+        placeholder="What did they say? Tap the mic to speak it"
+        multiline
+        right={<MicButton onText={onSpoken} />}
+      />
       <Text style={styles.label}>Next follow-up</Text>
       <ChipRow>
         {FOLLOW_UPS.map((f) => (

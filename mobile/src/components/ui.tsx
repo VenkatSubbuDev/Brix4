@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps, ReactNode } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { useCalls } from "../lib/calls";
+import { useRevealOnFocus } from "./FormScroll";
 import { describeRequirement, primaryRequirement } from "../lib/logic";
-import { formatDateTime, formatPhone, labelFor, whatsappUrl } from "../lib/shared";
+import { formatDateTime, formatPhone, labelFor, scoreBand, whatsappUrl } from "../lib/shared";
 import type { LeadListItem } from "../lib/types";
 
 // Light theme tokens from src/app/globals.css.
@@ -86,11 +87,25 @@ export function ChipRow({ children }: { children: ReactNode }) {
   return <View style={styles.chipRow}>{children}</View>;
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({ label, hint, right, onFocus, style, ...props }: TextInputProps & { label: string; hint?: string; right?: ReactNode }) {
+  const reveal = useRevealOnFocus();
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor={colors.muted} style={styles.input} {...props} />
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+        <TextInput
+          placeholderTextColor={colors.muted}
+          accessibilityLabel={label}
+          style={[styles.input, { flex: 1 }, props.multiline ? { minHeight: 80, textAlignVertical: "top" } : null, style]}
+          onFocus={(e) => {
+            reveal?.();
+            onFocus?.(e);
+          }}
+          {...props}
+        />
+        {right}
+      </View>
+      {hint ? <Text style={[styles.rowSub, { fontSize: 12 }]}>{hint}</Text> : null}
     </View>
   );
 }
@@ -173,6 +188,37 @@ export function StatusPill({ status, label }: { status: string; label?: string }
   );
 }
 
+/** Round profile photo, or initials when there is none. */
+export function Avatar({ name, url, size = 38, tone = "light" }: { name: string | null | undefined; url?: string | null; size?: number; tone?: "light" | "dark" }) {
+  const initials = (name || "?")
+    .split(/[\s@]/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  const box = { width: size, height: size, borderRadius: size / 2 };
+  if (url) return <Image source={{ uri: url }} style={[box, { backgroundColor: colors.border }]} accessibilityLabel={name ? `${name}'s photo` : "Profile photo"} />;
+  return (
+    <View style={[styles.avatar, box, tone === "dark" && { backgroundColor: "rgba(255,255,255,0.2)" }]}>
+      <Text style={{ color: tone === "dark" ? "#fff" : colors.brand, fontWeight: "700", fontSize: Math.round(size * 0.36) }}>{initials}</Text>
+    </View>
+  );
+}
+
+export function ScorePill({ score }: { score: number | null | undefined }) {
+  if (score == null) return null;
+  const band = scoreBand(score);
+  const tone = band.tone === "hot" ? colors.danger : band.tone === "warm" ? colors.accentStrong : colors.muted;
+  return (
+    <View style={[styles.pill, { borderColor: tone }]} accessibilityLabel={`Lead score ${score}, ${band.label}`}>
+      <Text style={[styles.pillText, { color: tone }]}>
+        {band.label} {score}
+      </Text>
+    </View>
+  );
+}
+
 export function openWhatsApp(phone: string | null, text: string) {
   const url = whatsappUrl(phone, text);
   if (url) Linking.openURL(url);
@@ -222,6 +268,7 @@ export function LeadRow({ lead, onPress, overdue }: { lead: LeadListItem; onPres
             {lead.full_name}
           </Text>
           <StatusPill status={lead.status} />
+          {lead.lead_score ? <ScorePill score={lead.lead_score} /> : null}
         </View>
         {req ? (
           <Text style={styles.rowSub} numberOfLines={1}>
