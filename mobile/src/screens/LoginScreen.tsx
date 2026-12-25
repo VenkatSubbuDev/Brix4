@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { FormScroll } from "../components/FormScroll";
 import { Button, ErrorText, Field, Icon, colors, styles } from "../components/ui";
-import { signInWithGoogle } from "../lib/auth";
+import { sendPasswordReset, signInWithGoogle } from "../lib/auth";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
 /**
@@ -27,6 +27,18 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
     setGoogleLoading(true);
     setError(await signInWithGoogle());
     setGoogleLoading(false);
+  }
+
+  async function forgot() {
+    setError(null);
+    setMessage(null);
+    const to = email.trim();
+    if (!to) return setError("Enter your email above, then tap Forgot password.");
+    setLoading(true);
+    const failure = await sendPasswordReset(to);
+    setLoading(false);
+    if (failure) setError(failure);
+    else setMessage(`If ${to} has a Brix4 account, a link to set a new password is on its way. Set it, then log in here.`);
   }
 
   async function submit() {
@@ -160,6 +172,12 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
             placeholder={mode === "register" ? "At least 8 characters" : "Your password"}
             autoComplete={mode === "login" ? "password" : "new-password"}
           />
+
+          {mode === "login" ? (
+            <Pressable accessibilityRole="button" onPress={forgot} disabled={loading} hitSlop={8} style={{ alignSelf: "flex-end" }}>
+              <Text style={{ color: colors.brand, fontWeight: "600", fontSize: 14 }}>Forgot password?</Text>
+            </Pressable>
+          ) : null}
 
           <ErrorText message={error} />
           {message ? <Text style={[styles.muted, { color: "#047857" }]}>{message}</Text> : null}
