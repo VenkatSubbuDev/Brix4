@@ -428,6 +428,7 @@ const queued = (await one("select public.queue_search_alerts() as n")).n;
 ok(queued >= 1, "daily job queues a saved-search alert", String(queued));
 const alertMail = await one("select * from email_outbox where kind = 'search_alert' and to_email = 'buyer@example.com'");
 ok(!!alertMail && alertMail.html.includes("/property/" + P4) && alertMail.html.includes("unsubscribe"), "alert email links the home and has an unsubscribe link");
+ok(!!alertMail && alertMail.html.includes("brix4-mark.png") && alertMail.html.includes("background:#183475") && !alertMail.html.includes("background:#1d3a8a"), "alert email uses the branded frame and button");
 ok((await one("select public.queue_search_alerts() as n")).n === 0, "no repeat alert the same day");
 const token = (await one("select unsubscribe_token from buyer_searches where user_id = $1", [BUY])).unsubscribe_token;
 ok((await as("anon", "select unsubscribe_search_alert($1) as l", [token])).rows[0].l === "Homes for sale in Bengaluru", "unsubscribe link works without signing in");
