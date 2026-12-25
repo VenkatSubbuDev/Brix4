@@ -79,16 +79,17 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
         </div>
       </div>
 
+      {availabilityState(p).choices.length ? (
+        <section className="surface-panel space-y-2">
+          <h2 className="text-sm font-semibold">{availabilityState(p).label}</h2>
+          <AvailabilityButtons id={p.id} listing={p} action={setAvailability} />
+        </section>
+      ) : null}
+
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <PropertyForm key={`${p.status}${p.is_public}${p.available_from}`} action={updateProperty.bind(null, p.id)} projects={projects} property={p} owner={ownerDetails} submitLabel="Save changes" />
 
         <aside className="space-y-4">
-          {availabilityState(p).choices.length ? (
-            <section className="surface-panel space-y-2">
-              <h2 className="text-sm font-semibold">{availabilityState(p).label}</h2>
-              <AvailabilityButtons id={p.id} listing={p} action={setAvailability} />
-            </section>
-          ) : null}
           {billing && catalog ? (
             <FeaturePanel
               propertyId={p.id}

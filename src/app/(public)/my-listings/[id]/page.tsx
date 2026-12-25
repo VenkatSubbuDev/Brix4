@@ -41,13 +41,13 @@ export default async function OwnerListingPage({ params, searchParams }: { param
           ) : null}
         </div>
         {added ? <p className="text-sm text-emerald-700 dark:text-emerald-300">Listing saved. Add photos so buyers notice it.</p> : null}
+        <section className="surface-panel space-y-2">
+          <h2 className="text-sm font-semibold">{availabilityState(p).label}</h2>
+          <AvailabilityButtons id={p.id} listing={p} action={setOwnerAvailability} />
+        </section>
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <PropertyForm key={`${p.status}${p.is_public}${p.available_from}`} action={updateOwnerListing.bind(null, p.id)} property={p} submitLabel="Save changes" variant="owner" />
           <aside className="space-y-4">
-            <section className="surface-panel space-y-2">
-              <h2 className="text-sm font-semibold">{availabilityState(p).label}</h2>
-              <AvailabilityButtons id={p.id} listing={p} action={setOwnerAvailability} />
-            </section>
             <ListingPhotos orgId={account.org.id} propertyId={p.id} photos={p.media_urls ?? []} latitude={p.latitude} longitude={p.longitude} />
             <FeaturePanel
               propertyId={p.id}
