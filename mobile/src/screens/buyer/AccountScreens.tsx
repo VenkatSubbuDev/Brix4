@@ -118,7 +118,7 @@ export function MyVisitsScreen({ openListing }: { openListing: OpenListing }) {
   const { upcoming, past } = splitVisits(data ?? []);
   return (
     <Page title="My site visits" sub="Times you requested. Call the owner or agent to confirm or change one." error={error} loading={!data} control={control}>
-      {!upcoming.length && !past.length ? <Empty icon="calendar-outline" text="No site visits yet. You can pick a visit time on a home's page at brix4.com." /> : null}
+      {!upcoming.length && !past.length ? <Empty icon="calendar-outline" text="No site visits yet. Open a home and pick a day and time." /> : null}
       {upcoming.length ? <Text style={styles.sectionTitle}>Coming up</Text> : null}
       {upcoming.map((e) => <EnquiryCard key={e.id} e={e} openListing={openListing} />)}
       {past.length ? <Text style={styles.sectionTitle}>Past</Text> : null}
@@ -279,7 +279,7 @@ export function BuyerMessagesScreen({ openChat }: { openChat: (id: string) => vo
 // Properties I posted
 // ---------------------------------------------------------------------------
 
-export function MyPostsScreen({ openListing }: { openListing: OpenListing }) {
+export function MyPostsScreen({ openListing, post }: { openListing: OpenListing; post: () => void }) {
   const { session } = useSession();
   const userId = session?.user.id;
   const load = useCallback(async () => ({ posts: userId ? await getOwnerPosts(userId) : null }), [userId]);
@@ -322,7 +322,8 @@ export function MyPostsScreen({ openListing }: { openListing: OpenListing }) {
           </Card>
         );
       })}
-      <Button title={posts?.listings.length ? "Add or edit on brix4.com" : "Post property free"} icon="open-outline" variant="secondary" onPress={() => openWeb(posts?.listings.length ? "https://brix4.com/my-listings" : "https://brix4.com/post-property")} />
+      <Button title="Post property free" icon="add" onPress={post} />
+      {posts?.listings.length ? <Button title="Edit or hide on brix4.com" icon="open-outline" variant="secondary" onPress={() => openWeb("https://brix4.com/my-listings")} /> : null}
     </Page>
   );
 }

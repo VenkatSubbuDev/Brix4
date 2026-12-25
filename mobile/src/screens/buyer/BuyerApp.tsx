@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { LinkGroup, LinkRow } from "../../components/LinkRows";
 import { ListingCard } from "../../components/ListingCard";
 import { Avatar, Button, Card, Icon, colors, styles, type IconName } from "../../components/ui";
 import { askToDeleteAccount, emailHelp, rateApp, shareApp } from "../../lib/app-links";
-import { pushSavedChange, recordViewed, shouldAskDetails, syncShortlist, type SavedSearch } from "../../lib/buyer";
+import { getCompare, pushSavedChange, recordViewed, setCompare, shouldAskDetails, syncShortlist, type SavedSearch } from "../../lib/buyer";
+import { fullFilters, searchLabel, toggleCompare } from "../../lib/buyer-logic";
 import { getProfileCard } from "../../lib/data";
 import { useMode } from "../../lib/mode";
 import { getSaved, listingsByIds, toggleSaved, type Listing } from "../../lib/portal";
@@ -27,16 +28,20 @@ import {
   SearchResultsScreen,
   SearchesScreen
 } from "./AccountScreens";
+import { AreaScreen } from "./AreaScreen";
+import { CompareScreen } from "./CompareScreen";
 import { ListingScreen } from "./ListingScreen";
+import { PostPropertyScreen } from "./PostPropertyScreen";
 import { SearchScreen } from "./SearchScreen";
 
 type Tab = "search" | "saved" | "account";
 /** Account pages that show the signed-in user's own data. */
-type PrivatePage = "profile" | "enquiries" | "visits" | "searches" | "messages" | "posts" | "notifications";
+type PrivatePage = "profile" | "enquiries" | "visits" | "searches" | "messages" | "posts" | "post" | "compare" | "notifications";
 type Route =
   | { name: "listing"; id: string }
   | { name: "chat"; id: string }
-  | { name: "results"; search: SavedSearch }
+  | { name: "results"; search: Pick<SavedSearch, "label" | "filters"> }
+  | { name: "area"; city: string; locality: string | null }
   | { name: "login"; then?: PrivatePage }
   | { name: "recent" | "emi" | "details" | PrivatePage };
 
@@ -53,6 +58,19 @@ export function BuyerApp() {
   const { tab, setTab, setStack, top, push, back } = useNavigation<Tab, Route>("search");
   const [saved, setSaved] = useState<string[]>([]);
   const [profileKey, setProfileKey] = useState(0);
+  const [compare, setCompareIds] = useState<string[]>([]);
+  useEffect(() => {
+    getCompare().then(setCompareIds).catch(() => {});
+  }, []);
+  const changeCompare = (ids: string[]) => {
+    setCompareIds(ids);
+    setCompare(ids).catch(() => {});
+  };
+  const flipCompare = (id: string) => {
+    const next = toggleCompare(compare, id);
+    if (next) changeCompare(next);
+    else Alert.alert("Four homes already", "Remove one from Compare homes first.", [{ text: "OK" }, { text: "Compare homes", onPress: () => push({ name: "compare" }) }]);
+  };
 
   // Signed in, the phone's shortlist and the account's are kept the same (also with brix4.com).
   useEffect(() => {
@@ -93,17 +111,34 @@ export function BuyerApp() {
     [setStack]
   );
   const signIn = () => push({ name: "login" });
+  const openArea = (city: string, locality: string | null) => push({ name: "area", city, locality });
   const openPrivate = (name: PrivatePage) => push(session ? { name } : { name: "login", then: name });
 
   if (top?.name === "login") return <LoginScreen audience="buyer" onBack={back} />;
 
   const list = { openListing, saved, toggleSave: toggle };
   const page = !top ? null : top.name === "listing" ? (
-    <ListingScreen key={top.id} id={top.id} saved={saved.includes(top.id)} toggleSave={() => toggle(top.id)} signIn={signIn} askDetails={() => push({ name: "details" })} />
+    <ListingScreen key={top.id} id={top.id} saved={saved.includes(top.id)} toggleSave={() => toggle(top.id)} signIn={signIn} askDetails={() => push({ name: "details" })} compare={compare} toggleCompare={() => flipCompare(top.id)} openCompare={() => push({ name: "compare" })} openArea={openArea} />
   ) : top.name === "details" ? (
     <DetailsScreen done={back} />
   ) : top.name === "results" ? (
     <SearchResultsScreen label={top.search.label} filters={top.search.filters} {...list} />
+  ) : top.name === "area" ? (
+    <AreaScreen
+      key={`${top.city}/${top.locality}`}
+      city={top.city}
+      locality={top.locality}
+      openArea={openArea}
+      openHomes={(kind) => {
+        const filters = fullFilters({ kind, city: top.city, locality: top.locality });
+        push({ name: "results", search: { label: searchLabel(filters), filters } });
+      }}
+      signIn={signIn}
+    />
+  ) : top.name === "compare" ? (
+    <CompareScreen ids={compare} toggle={flipCompare} clear={() => changeCompare([])} openListing={openListing} />
+  ) : top.name === "post" ? (
+    <PostPropertyScreen onPosted={() => setStack((s) => [...s.filter((r) => r.name !== "post" && r.name !== "posts"), { name: "posts" }])} />
   ) : top.name === "recent" ? (
     <RecentScreen {...list} />
   ) : top.name === "emi" ? (
@@ -119,7 +154,7 @@ export function BuyerApp() {
   ) : top.name === "messages" ? (
     <BuyerMessagesScreen openChat={(id) => push({ name: "chat", id })} />
   ) : top.name === "posts" ? (
-    <MyPostsScreen openListing={openListing} />
+    <MyPostsScreen openListing={openListing} post={() => push({ name: "post" })} />
   ) : top.name === "notifications" ? (
     <BuyerNotificationsScreen />
   ) : (
@@ -147,7 +182,7 @@ export function BuyerApp() {
       <View style={{ flex: 1, display: page ? "none" : "flex" }}>
         <View style={{ flex: 1 }}>
           <View style={{ flex: 1, display: tab === "search" ? "flex" : "none" }}>
-            <SearchScreen openListing={openListing} saved={saved} toggleSave={toggle} signIn={signIn} />
+            <SearchScreen openListing={openListing} saved={saved} toggleSave={toggle} signIn={signIn} openArea={openArea} />
           </View>
           {tab === "saved" ? <SavedScreen ids={saved} openListing={openListing} toggleSave={toggle} /> : null}
           {tab === "account" ? (
@@ -258,13 +293,14 @@ function BuyerAccount({
         <LinkRow icon="chatbubbles-outline" label="Messages" onPress={() => openPrivate("messages")} />
         <LinkRow icon="bookmark-outline" label="Saved searches and alerts" onPress={() => openPrivate("searches")} />
         <LinkRow icon="heart-outline" label="Saved homes" onPress={goToSaved} />
+        <LinkRow icon="git-compare-outline" label="Compare homes" onPress={() => openPrivate("compare")} />
         <LinkRow icon="time-outline" label="Recently viewed" onPress={openRecent} />
         <LinkRow icon="calculator-outline" label="EMI calculator" onPress={openEmi} last />
       </LinkGroup>
 
       <LinkGroup title="My property">
         <LinkRow icon="home-outline" label="My posted properties" onPress={() => openPrivate("posts")} />
-        <LinkRow icon="add-circle-outline" label="Post property free" sub="Get calls from buyers and tenants directly" onPress={() => openWeb("https://brix4.com/post-property")} last />
+        <LinkRow icon="add-circle-outline" label="Post property free" sub="Get calls from buyers and tenants directly" onPress={() => openPrivate("post")} last />
       </LinkGroup>
 
       <LinkGroup title="Settings and help">

@@ -62,6 +62,19 @@ export async function recordViewed(id: string) {
 
 export const clearRecent = () => AsyncStorage.removeItem(RECENT_KEY);
 
+const COMPARE_KEY = "brix4-compare";
+
+export async function getCompare(): Promise<string[]> {
+  try {
+    const v = JSON.parse((await AsyncStorage.getItem(COMPARE_KEY)) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export const setCompare = (ids: string[]) => AsyncStorage.setItem(COMPARE_KEY, JSON.stringify(ids));
+
 // ---------------------------------------------------------------------------
 // The name and number agents get, and what the buyer opened or contacted
 // ---------------------------------------------------------------------------
@@ -107,6 +120,20 @@ export async function recordContact(id: string, channel: "call" | "whatsapp") {
 // ---------------------------------------------------------------------------
 // Enquiries and site visits
 // ---------------------------------------------------------------------------
+
+/** Returns an error message, or null when the visit is requested. */
+export async function bookVisit(propertyId: string, d: ContactDetails, when: Date, note: string): Promise<string | null> {
+  const { error } = await supabase.rpc("book_portal_visit", {
+    p_property_id: propertyId,
+    p_name: d.name,
+    p_phone: d.phone,
+    p_when: when.toISOString(),
+    p_message: note.trim().slice(0, 1000) || null
+  });
+  if (!error) return null;
+  if (/later today|8 am|sign in|no longer available|phone/i.test(error.message)) return error.message;
+  return "Couldn't book. Please call or WhatsApp instead.";
+}
 
 export type Enquiry = {
   id: string;
@@ -188,15 +215,29 @@ export type OwnerListing = {
 export type OwnerEnquiry = { id: string; full_name: string; phone: string | null; created_at: string; property_id: string | null };
 
 /** null when the user has never posted as an owner. */
-export async function getOwnerPosts(userId: string): Promise<{ listings: OwnerListing[]; enquiries: OwnerEnquiry[] } | null> {
-  const { data: rows, error } = await supabase
+/** The account a private owner's listings belong to, or null before their first post. */
+export async function getOwnerOrg(userId: string): Promise<string | null> {
+  const { data, error } = await supabase
     .from("organization_members")
     .select("org_id, organizations!inner(kind)")
     .eq("user_id", userId)
     .eq("organizations.kind", "owner")
     .limit(1);
   if (error) throw error;
-  const orgId = rows?.[0]?.org_id as string | undefined;
+  return (data?.[0]?.org_id as string | undefined) ?? null;
+}
+
+/** First post: the name and number buyers will see on the owner's listings. */
+export async function setUpOwner(name: string, phone: string): Promise<{ orgId?: string; error?: string }> {
+  const number = contactPhone(phone);
+  if (!name.trim()) return { error: "Please enter your name." };
+  if (!number) return { error: "Please enter a 10-digit mobile number." };
+  const { data, error } = await supabase.rpc("ensure_owner_account", { p_name: name.trim(), p_phone: number });
+  return error ? { error: "Couldn't set up your account. Please try again." } : { orgId: data as string };
+}
+
+export async function getOwnerPosts(userId: string): Promise<{ listings: OwnerListing[]; enquiries: OwnerEnquiry[] } | null> {
+  const orgId = await getOwnerOrg(userId);
   if (!orgId) return null;
   const [listings, enquiries] = await Promise.all([
     supabase

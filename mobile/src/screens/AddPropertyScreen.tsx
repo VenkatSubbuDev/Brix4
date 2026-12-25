@@ -19,9 +19,13 @@ import { useSession } from "../lib/session";
 const BHK = ["1", "2", "3", "4", "5+"];
 const NO_BHK = new Set(["plot", "commercial_office", "commercial_shop", "warehouse", "agricultural_land"]);
 
-/** Add a listing from the phone, standing at the property: location from GPS, photos from the camera. */
-export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => void }) {
-  const { org } = useSession();
+/**
+ * Add a listing from the phone, standing at the property: location from GPS, photos from the camera.
+ * With ownerOrgId, a private owner posts their own property on brix4.com.
+ */
+export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: string) => void; ownerOrgId?: string }) {
+  const { org: agency } = useSession();
+  const orgId = ownerOrgId ?? agency?.orgId;
   const [kind, setKind] = useState<"sale" | "rent">("rent");
   const [type, setType] = useState<string>("apartment");
   const [bhk, setBhk] = useState<string | null>(null);
@@ -42,14 +46,14 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
 
   // Start from the agency's city.
   useEffect(() => {
-    if (!org) return;
-    getOrgProfile(org.orgId)
+    if (!orgId) return;
+    getOrgProfile(orgId)
       .then((p) => {
         if (p?.city) setCity((c) => c || p.city!);
         if (p?.state || p?.city) setState((s) => s || p?.state || stateForCity(p?.city ?? "")?.name || "");
       })
       .catch(() => {});
-  }, [org]);
+  }, [orgId]);
 
   const parsedPrice = parseIndianAmount(price);
   const needsBhk = !NO_BHK.has(type);
@@ -107,7 +111,7 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
   }
 
   async function save() {
-    if (!org) return;
+    if (!orgId) return;
     setError(null);
     if (!parsedPrice) return setError(kind === "rent" ? "Enter the rent per month, like 25000." : "Enter the price, like 85 L or 1.2 Cr.");
     const cleanCity = canonicalCity(city);
@@ -116,7 +120,7 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
     if (areaNum !== null && (!Number.isFinite(areaNum) || areaNum <= 0)) return setError("Area should be in sq ft, like 1250.");
     setBusy("save");
     const res = await createProperty(
-      org.orgId,
+      orgId,
       {
         title: title.trim() || autoTitle,
         property_type: type,
@@ -131,7 +135,8 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
         latitude: pin?.latitude ?? null,
         longitude: pin?.longitude ?? null
       },
-      { owner_name: ownerName.trim() || null, owner_phone: ownerPhone.trim() || null }
+      { owner_name: ownerName.trim() || null, owner_phone: ownerPhone.trim() || null },
+      ownerOrgId ? "Hide or remove another listing on brix4.com first." : undefined
     );
     if (!res.id) {
       setBusy(null);
@@ -139,7 +144,7 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
     }
     if (photos.length) {
       try {
-        await addListingPhotos(org.orgId, res.id, [], photos);
+        await addListingPhotos(orgId, res.id, [], photos);
       } catch (e) {
         setBusy(null);
         setError(`Listing saved, but photos didn't upload: ${(e as Error).message}. Add them from the listing.`);
@@ -153,7 +158,7 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
 
   return (
     <FormScroll style={styles.screen} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
-        <Text style={styles.h1}>Add listing</Text>
+        <Text style={styles.h1}>{ownerOrgId ? "Post your property" : "Add listing"}</Text>
 
         <ChipRow>
           <Chip label="For rent" selected={kind === "rent"} onPress={() => setKind("rent")} />
@@ -265,19 +270,21 @@ export function AddPropertyScreen({ onCreated }: { onCreated: (id: string) => vo
 
         <Field label="Title (optional)" placeholder={autoTitle} value={title} onChangeText={setTitle} />
 
+        {ownerOrgId ? null : (
         <View style={[styles.card, { gap: 10 }]}>
           <Text style={{ fontWeight: "700", fontSize: 15, color: colors.foreground }}>Owner (only your team sees this)</Text>
           <Field label="Owner name" placeholder="Owner's full name" value={ownerName} onChangeText={setOwnerName} autoCapitalize="words" />
           <Field label="Owner mobile number" placeholder="10-digit mobile number" value={ownerPhone} onChangeText={setOwnerPhone} keyboardType="phone-pad" />
         </View>
+        )}
 
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ fontSize: 15, color: colors.foreground, flex: 1 }}>Show on my website and brix4.com</Text>
+          <Text style={{ fontSize: 15, color: colors.foreground, flex: 1 }}>{ownerOrgId ? "Show on brix4.com" : "Show on my website and brix4.com"}</Text>
           <Switch value={isPublic} onValueChange={setIsPublic} trackColor={{ true: colors.brand }} />
         </View>
 
         <ErrorText message={error} />
-        <Button title={busy === "save" ? "Saving…" : "Save listing"} onPress={save} loading={busy === "save"} />
+        <Button title={busy === "save" ? "Saving…" : ownerOrgId ? "Post property" : "Save listing"} onPress={save} loading={busy === "save"} />
     </FormScroll>
   );
 }
