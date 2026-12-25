@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { backStep, visitTab } from "./back";
 import { addRecent, compareRows, hourLabel, mergeSaved, searchArgs, searchLabel, searchQuery, searchTab, splitVisits, toggleCompare, trendSeries, visitTime, visitTimeOk } from "./buyer-logic";
+import { pushTarget } from "./push-target";
 import { contactPhone, emi } from "./shared";
 
 /** Presses back until the app closes, with `gap` ms between presses. */
@@ -125,4 +126,17 @@ test("visit times are India time and at least an hour ahead", () => {
   assert.equal(visitTimeOk(now, visitTime(now, 0, 12)), true);
   assert.equal(visitTime(now, 1, 9).toISOString(), "2026-12-26T03:30:00.000Z");
   assert.deepEqual([9, 12, 19].map(hourLabel), ["9 am", "12 pm", "7 pm"]);
+});
+
+test("a tapped notification opens its own page, and only Brix4 links count", () => {
+  const id = "00000000-0000-4000-8000-0000000000a1";
+  assert.deepEqual(pushTarget(`https://agent.brix4.com/dashboard/leads/${id}`), { mode: "agent", name: "lead", id });
+  assert.deepEqual(pushTarget(`https://agent.brix4.com/dashboard/messages/${id}`), { mode: "agent", name: "chat", id });
+  assert.deepEqual(pushTarget("https://agent.brix4.com/dashboard/visits"), { mode: "agent", name: "visits" });
+  assert.deepEqual(pushTarget(`https://agent.brix4.com/dashboard/rentals/${id}`), { mode: "agent", name: "rentals" });
+  assert.deepEqual(pushTarget(`https://brix4.com/account/messages/${id}`), { mode: "buyer", name: "chat", id });
+  assert.deepEqual(pushTarget("https://brix4.com/explore?kind=rent&city=Pune"), { mode: "buyer", name: "search", query: "?kind=rent&city=Pune" });
+  assert.deepEqual(pushTarget("https://brix4.com/my-listings"), { mode: "buyer", name: "posts" });
+  assert.equal(pushTarget(`https://brix4.com/my-listings/messages/${id}`)?.name, "web");
+  for (const bad of [undefined, 5, "", "https://evil.example/dashboard/leads/x", "https://brix4.com.evil.example/explore", "javascript:alert(1)", "https://agent.brix4.com/dashboard/leads/x"]) assert.equal(pushTarget(bad), null);
 });

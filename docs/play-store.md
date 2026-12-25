@@ -97,6 +97,7 @@ Play Console → **Create app**
 | Photos | Yes | App functionality (listing photos the user picks) | Optional |
 | Other in-app messages | Yes | App functionality (enquiries, buyer–agent chat) | Optional |
 | Other user-generated content | Yes | App functionality (leads, notes, listings) | Required for agents |
+| Device or other IDs | Yes, once notifications are in the build | App functionality (the phone's notification address, only while notifications are on) | Optional |
 | App interactions | Yes | Analytics (last active, platform) | Required (automatic) |
 
 Not collected: financial info (payments happen on the website via Razorpay), health, files, calendar, call logs, SMS, contacts list, web history, device IDs for ads.

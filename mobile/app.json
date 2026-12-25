@@ -70,6 +70,14 @@
           ]
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#183475",
+          "defaultChannel": "updates"
+        }
+      ],
       "expo-web-browser",
       "expo-status-bar"
     ]

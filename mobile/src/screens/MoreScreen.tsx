@@ -8,7 +8,7 @@ import { getProfileCard, siteUrl } from "../lib/data";
 import { useMode } from "../lib/mode";
 import { ROLE_LABELS } from "../lib/shared";
 import { useSession } from "../lib/session";
-import { supabase } from "../lib/supabase";
+import { signOut } from "../lib/push";
 import { getAgencySettings } from "../lib/tools";
 
 /** The agent's Account tab: profile, own numbers, agency, settings, help. */
@@ -87,7 +87,7 @@ export function MoreScreen({ open, refreshKey }: { open: (page: "profile" | "per
       </LinkGroup>
 
       <Text style={styles.muted}>Rentals, campaigns, messages, reports and your team are under More tools on Home.</Text>
-      <Button title="Log out" icon="log-out-outline" variant="secondary" onPress={() => supabase.auth.signOut()} />
+      <Button title="Log out" icon="log-out-outline" variant="secondary" onPress={signOut} />
     </ScrollView>
   );
 }

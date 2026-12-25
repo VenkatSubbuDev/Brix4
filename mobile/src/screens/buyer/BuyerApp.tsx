@@ -4,13 +4,13 @@ import { LinkGroup, LinkRow } from "../../components/LinkRows";
 import { ListingCard } from "../../components/ListingCard";
 import { Avatar, Button, Card, Icon, colors, styles, type IconName } from "../../components/ui";
 import { askToDeleteAccount, emailHelp, rateApp, shareApp } from "../../lib/app-links";
-import { getCompare, pushSavedChange, recordViewed, setCompare, shouldAskDetails, syncShortlist, type SavedSearch } from "../../lib/buyer";
+import { getCompare, getSearches, pushSavedChange, recordViewed, setCompare, shouldAskDetails, syncShortlist, type SavedSearch } from "../../lib/buyer";
 import { fullFilters, searchLabel, toggleCompare } from "../../lib/buyer-logic";
 import { getProfileCard } from "../../lib/data";
 import { useMode } from "../../lib/mode";
 import { getSaved, listingsByIds, toggleSaved, type Listing } from "../../lib/portal";
 import { useSession } from "../../lib/session";
-import { supabase } from "../../lib/supabase";
+import { signOut, usePushTarget } from "../../lib/push";
 import { useNavigation } from "../../lib/useBack";
 import { openWeb } from "../../lib/web";
 import { LoginScreen } from "../LoginScreen";
@@ -54,7 +54,7 @@ const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] 
 
 /** The app for home seekers: the brix4.com search, a shortlist, and an optional account. */
 export function BuyerApp() {
-  const { session } = useSession();
+  const { session, loading } = useSession();
   const userId = session?.user.id;
   const { tab, setTab, setStack, top, push, back } = useNavigation<Tab, Route>("search");
   const [saved, setSaved] = useState<string[]>([]);
@@ -114,6 +114,22 @@ export function BuyerApp() {
   const signIn = () => push({ name: "login" });
   const openArea = (city: string, locality: string | null) => push({ name: "area", city, locality });
   const openPrivate = (name: PrivatePage) => push(session ? { name } : { name: "login", then: name });
+
+  usePushTarget(!loading, (t) => {
+    if (t.mode !== "buyer") return false;
+    if (t.name === "web") openWeb(t.link);
+    else if (t.name === "posts") openPrivate("posts");
+    else if (t.name === "chat") push(session ? { name: "chat", id: t.id } : { name: "login", then: "messages" });
+    else if (!session) push({ name: "login", then: "searches" });
+    else {
+      // The saved search itself, or the list of them if it was removed since.
+      getSearches()
+        .then((list) => list.find((s) => s.query === t.query))
+        .catch(() => undefined)
+        .then((search) => push(search ? { name: "results", search } : { name: "searches" }));
+    }
+    return true;
+  });
 
   if (top?.name === "login") return <LoginScreen audience="buyer" onBack={back} />;
 
@@ -320,7 +336,7 @@ function BuyerAccount({
         {session ? <LinkRow icon="trash-outline" label="Delete my account" danger onPress={askToDeleteAccount} last /> : null}
       </LinkGroup>
 
-      {session ? <Button title="Log out" icon="log-out-outline" variant="secondary" onPress={() => supabase.auth.signOut()} /> : null}
+      {session ? <Button title="Log out" icon="log-out-outline" variant="secondary" onPress={signOut} /> : null}
     </ScrollView>
   );
 }

@@ -7,7 +7,7 @@ import { Button, Centered, ErrorText, Icon, colors, styles, type IconName } from
 import { CallProvider } from "./lib/calls";
 import { ModeProvider, useMode } from "./lib/mode";
 import { SessionProvider, useSession } from "./lib/session";
-import { supabase } from "./lib/supabase";
+import { signOut, usePushRegistration, usePushTarget } from "./lib/push";
 import { useBackHandler, useNavigation } from "./lib/useBack";
 import { AgentNotificationsScreen, MyPerformanceScreen } from "./screens/AccountPages";
 import { AddLeadScreen } from "./screens/AddLeadScreen";
@@ -80,6 +80,12 @@ export default function App() {
 function Root() {
   const { ready, mode, setMode } = useMode();
   const { loading, session, org, error, reload } = useSession();
+  usePushRegistration(session?.user.id);
+  // A tapped notification may belong to the other side of the app: switch, and let that side open the page.
+  usePushTarget(ready, (t) => {
+    if (t.mode !== mode) setMode(t.mode);
+    return false;
+  });
   // Before the CRM opens, back returns to the welcome screen instead of closing the app.
   const outside = mode === "agent" && !loading && (!session || !org);
   useBackHandler(() => {
@@ -102,7 +108,7 @@ function Root() {
       <Centered>
         <ErrorText message={error ?? "Your account isn't part of an agency yet."} />
         <Button title="Try again" onPress={reload} />
-        <Button title="Log out" variant="secondary" onPress={() => supabase.auth.signOut()} />
+        <Button title="Log out" variant="secondary" onPress={signOut} />
         <Button title="Find a home instead" variant="secondary" onPress={() => setMode("buyer")} />
       </Centered>
     );
@@ -121,6 +127,11 @@ function Main() {
   const openLead = (id: string) => push({ name: "lead", id });
   const openProperty = (id: string) => push({ name: "property", id });
   const refresh = () => setRefreshKey((k) => k + 1);
+  usePushTarget(true, (t) => {
+    if (t.mode !== "agent") return false;
+    push(t.name === "lead" || t.name === "chat" ? { name: t.name, id: t.id } : { name: t.name });
+    return true;
+  });
 
   const stackView = top ? (
       <View style={{ flex: 1 }}>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Switch, Text, View } from "react-native";
+import { PushSwitch } from "../components/PushSettings";
 import { Card, ErrorText, colors, styles } from "../components/ui";
 import { useSession } from "../lib/session";
 import { getEnquiryEmails, getMyPerformance, setEnquiryEmails, type MyPerformance } from "../lib/tools";
@@ -84,6 +85,7 @@ export function AgentNotificationsScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <ToolHeader title="Notification settings" sub={`Emails go to ${session?.user.email ?? "your account"}.`} />
+      <PushSwitch about="New enquiries, site visits, messages, and leads given to you." />
       <ErrorText message={error} />
       {!canSeeAllLeads ? (
         <Text style={styles.muted}>New enquiry emails go to the agency&apos;s owners and managers, so there is nothing to set here for your role.</Text>

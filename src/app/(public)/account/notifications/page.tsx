@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Bell, CalendarCheck, MessageCircle, Users } from "lucide-react";
+import { Bell, CalendarCheck, Home, MessageCircle, Users } from "lucide-react";
 import { PortalFooter } from "@/components/portal/portal-footer";
 import { formatDateTime } from "@/lib/format";
 import { markAllReadPortal, openPortalNotification } from "@/lib/notification-actions";
@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Notifications | Brix4", robots: { index: false } };
 
-const ICONS: Record<string, typeof Bell> = { enquiry: Users, visit_booked: CalendarCheck, message: MessageCircle };
+const ICONS: Record<string, typeof Bell> = { enquiry: Users, visit_booked: CalendarCheck, message: MessageCircle, new_homes: Home };
 
 export default async function PortalNotificationsPage() {
   const supabase = await createClient();
