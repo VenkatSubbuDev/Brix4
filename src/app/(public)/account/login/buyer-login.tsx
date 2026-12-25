@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MailCheck } from "lucide-react";
+import { SignInDisclosure } from "@/components/portal/sign-in-gate";
 import { createClient } from "@/lib/supabase/client";
 
 /** brix4.com buyer sign-in: a one-time email link or Google. No password, no agency is created. */
@@ -40,7 +41,7 @@ export function BuyerLogin({ next, notice, disabled }: { next: string; notice?: 
       <section className="surface-panel w-full p-6 sm:p-8">
         <h1 className="font-heading text-2xl font-semibold tracking-tight">Sign in to Brix4</h1>
         <p className="mt-1.5 text-sm text-[color:var(--muted-foreground)]">
-          Keep your shortlist and saved searches on every phone and computer, see your enquiries, and get an email when new homes match.
+          Open any property, contact owners and agents, and keep your saved homes and searches on every phone and computer.
         </p>
         {notice ? <p className="mt-4 rounded-lg bg-[color:var(--accent-soft)] px-3 py-2 text-sm text-[color:var(--accent-strong)]">{notice}</p> : null}
 
@@ -72,7 +73,10 @@ export function BuyerLogin({ next, notice, disabled }: { next: string; notice?: 
         <button onClick={google} className="btn-secondary mt-3 w-full justify-center" disabled={loading || disabled}>
           Continue with Google
         </button>
-        <p className="mt-6 text-xs text-[color:var(--muted-foreground)]">
+        <div className="mt-6">
+          <SignInDisclosure />
+        </div>
+        <p className="mt-4 text-xs text-[color:var(--muted-foreground)]">
           Are you a property agent?{" "}
           <a href="https://agent.brix4.com/login" className="font-medium text-[color:var(--brand)]">
             Agent sign-in

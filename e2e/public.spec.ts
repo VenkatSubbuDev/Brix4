@@ -43,3 +43,9 @@ test("unknown agent site shows not found", async ({ page }) => {
   const res = await page.goto("/b/no-such-agent-xyz");
   expect(res?.status()).toBe(404);
 });
+
+test("compare asks signed-out visitors to sign in, then comes back", async ({ page }) => {
+  await page.goto("/compare");
+  const link = page.getByRole("link", { name: "Sign in to continue" });
+  await expect(link).toHaveAttribute("href", /\/account\/login\?next=%2Fcompare/);
+});

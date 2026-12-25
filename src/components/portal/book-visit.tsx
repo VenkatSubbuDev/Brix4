@@ -12,7 +12,7 @@ const timeLabel = (t: string) => {
 };
 
 /** Pick a day (next 14) and an hour; the agency gets a lead and a scheduled visit. */
-export function BookVisitForm({ propertyId, days, defaultName }: { propertyId: string; days: { value: string; label: string }[]; defaultName?: string }) {
+export function BookVisitForm({ propertyId, days, defaultName, defaultPhone }: { propertyId: string; days: { value: string; label: string }[]; defaultName?: string; defaultPhone?: string }) {
   const [state, action, pending] = useActionState<VisitBookingState, FormData>(bookPortalVisit.bind(null, propertyId), {});
 
   if (state.ok) {
@@ -42,7 +42,7 @@ export function BookVisitForm({ propertyId, days, defaultName }: { propertyId: s
         </select>
       </div>
       <input name="name" required defaultValue={defaultName} placeholder="Your name" aria-label="Your name" className="input-field" autoComplete="name" />
-      <input name="phone" required type="tel" inputMode="tel" placeholder="Mobile number" aria-label="Mobile number" className="input-field" autoComplete="tel" />
+      <input name="phone" required type="tel" inputMode="tel" defaultValue={defaultPhone} placeholder="Mobile number" aria-label="Mobile number" className="input-field" autoComplete="tel" />
       <input name="message" placeholder="Anything they should know (optional)" aria-label="Note" className="input-field" />
       <input name="company" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {state.error ? <p className="text-sm text-rose-600">{state.error}</p> : null}

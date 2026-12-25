@@ -43,14 +43,9 @@ async function loadSite(slug: string) {
   const { data } = await supabase.rpc("get_agent_site", { p_slug: slug });
   const site = (data as Site[] | null)?.[0];
   if (!site) return null;
-  const { data: listings } = await supabase
-    .from("properties")
-    .select("id, title, property_type, listing_kind, city, locality, price, bedrooms, area_sqft, furnishing, possession, description, media_urls, latitude, longitude")
-    .eq("org_id", site.org_id)
-    .eq("is_public", true)
-    .eq("status", "available")
-    .order("updated_at", { ascending: false })
-    .limit(100);
+  // The properties table is closed to signed-out visitors; this returns one agency's public listings.
+  const { data: listings, error } = await supabase.rpc("agent_site_listings", { p_slug: slug });
+  if (error) throw error;
   return { site, listings: (listings ?? []) as Listing[] };
 }
 

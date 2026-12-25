@@ -71,7 +71,7 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
           <Image source={require("../../assets/icon.png")} style={{ width: 64, height: 64, borderRadius: 16 }} />
           <Text style={[styles.h1, { fontSize: 26 }]}>{mode === "login" ? "Welcome back" : "Create your account"}</Text>
           <Text style={[styles.muted, { textAlign: "center" }]}>
-            {agent ? "Your leads, listings and follow-ups in one place." : "Save homes and contact owners and agents."}
+            {agent ? "Your leads, listings and follow-ups in one place." : "Open any property and contact owners and agents."}
           </Text>
         </View>
 
@@ -167,7 +167,13 @@ export function LoginScreen({ audience = "agent", onBack }: { audience?: "agent"
           <Button title={mode === "login" ? "Log in" : "Create account"} onPress={submit} loading={loading} />
         </View>
 
-        <Text style={[styles.muted, { textAlign: "center", fontSize: 12, marginTop: 16 }]}>
+        {agent ? null : (
+          <Text style={[styles.muted, { textAlign: "center", fontSize: 12, marginTop: 16 }]}>
+            Brix4 saves your account details and the properties you open, for your own account. Agents don&apos;t see what you
+            view. An owner or agent gets your name and number only when you contact them.
+          </Text>
+        )}
+        <Text style={[styles.muted, { textAlign: "center", fontSize: 12, marginTop: agent ? 16 : 8 }]}>
           By continuing you agree to the Brix4 terms and privacy policy at brix4.com.
         </Text>
       </FormScroll>

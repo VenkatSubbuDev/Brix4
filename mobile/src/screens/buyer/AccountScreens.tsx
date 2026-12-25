@@ -5,12 +5,14 @@ import { ListingCard, listingPrice } from "../../components/ListingCard";
 import { Avatar, Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles, type IconName } from "../../components/ui";
 import {
   clearRecent,
+  getContactDetails,
   getEnquiries,
   getOwnerPosts,
   getRecent,
   getSearches,
   removeSearch,
   runSearch,
+  saveContactDetails,
   setSearchAlerts,
   type Enquiry,
   type SavedSearch
@@ -371,6 +373,50 @@ export function BuyerNotificationsScreen() {
         </>
       ) : null}
     </Page>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Name and mobile number, asked once after the first sign-in
+// ---------------------------------------------------------------------------
+
+export function DetailsScreen({ done }: { done: () => void }) {
+  const { session } = useSession();
+  const userId = session?.user.id;
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    getContactDetails(userId)
+      .then((d) => {
+        setName((n) => n || d.name);
+        setPhone((n) => n || d.phone);
+      })
+      .catch(() => {});
+  }, [userId]);
+
+  async function save() {
+    if (!userId) return;
+    setSaving(true);
+    const err = await saveContactDetails(userId, { name, phone });
+    setSaving(false);
+    if (err) setError(err);
+    else done();
+  }
+
+  return (
+    <FormScroll style={styles.screen} contentContainerStyle={styles.content}>
+      <ToolHeader title="Your name and number" sub="Owners and agents get these only when you contact them, so they can call you back." />
+      <Card>
+        <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" autoCapitalize="words" placeholder="First and last name" />
+        <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="10-digit mobile number" />
+        <ErrorText message={error} />
+        <Button title="Save and continue" onPress={save} loading={saving} />
+      </Card>
+      <Button title="Skip for now" variant="secondary" onPress={done} />
+    </FormScroll>
   );
 }
 

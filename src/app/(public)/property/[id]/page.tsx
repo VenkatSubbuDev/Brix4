@@ -2,19 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Check, ChevronLeft, Home, LogIn, MapPin, MessageCircle, Phone, PlayCircle, ShieldCheck, Star, UserRound } from "lucide-react";
+import { BadgeCheck, Check, ChevronLeft, Home, MapPin, PlayCircle, ShieldCheck, Star, UserRound } from "lucide-react";
 import { StartChatForm } from "@/components/chat/chat-thread";
 import { BookVisitForm } from "@/components/portal/book-visit";
+import { ContactButtons } from "@/components/portal/contact-buttons";
 import { ContactAgentForm } from "@/components/portal/contact-form";
 import { ListingCard } from "@/components/portal/listing-card";
 import { EmiCalculator, ReportListing } from "@/components/portal/listing-tools";
 import { PortalFooter } from "@/components/portal/portal-footer";
 import { CompareButton, RecordView, ShortlistButton } from "@/components/portal/save-buttons";
+import { SignInGate } from "@/components/portal/sign-in-gate";
 import { formatDate, formatINR, phoneDigits, whatsappUrl } from "@/lib/format";
 import { propertyLabel } from "@/lib/properties/constants";
 import { getListing, nextVisitDays, listingHeadline, listingPrice, placeSlug, pricePerSqft, similarListings, youtubeEmbed } from "@/lib/portal";
 import { portalUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { getViewer } from "@/lib/viewer";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -25,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${listingHeadline(l)} for ${l.listing_kind === "rent" ? "rent" : "sale"} in ${place} — ${listingPrice(l)}`;
   return {
     title: `${title} | Brix4`,
-    description: l.description?.slice(0, 160) || `${l.title}. ${l.posted_by === "owner" ? "Listed by the owner, no brokerage." : `Listed by ${l.agency_name}. Call or WhatsApp the agent directly.`}`,
+    description: l.description?.slice(0, 160) || `${l.title}. ${l.posted_by === "owner" ? "Listed by the owner, no brokerage." : `Listed by ${l.agency_name}. See photos and contact the agent on Brix4.`}`,
     alternates: { canonical: portalUrl(`/property/${l.id}`) },
     openGraph: { title, images: l.hero_image_url ? [l.hero_image_url] : undefined }
   };
@@ -35,16 +38,11 @@ export default async function ListingPage({ params }: Props) {
   const { id } = await params;
   const l = await getListing(id);
   if (!l) notFound();
-  const supabase = await createClient();
-  const [similar, { data: claims }] = await Promise.all([similarListings(l.id), supabase.auth.getClaims()]);
-  const viewer = claims?.claims?.sub ?? null;
-  const [{ data: profile }, { data: chat }] = viewer
-    ? await Promise.all([
-        supabase.from("profiles").select("full_name").eq("id", viewer).maybeSingle(),
-        supabase.from("conversations").select("id").eq("buyer_id", viewer).eq("property_id", l.id).maybeSingle()
-      ])
-    : [{ data: null }, { data: null }];
-  const myName = (profile?.full_name as string | undefined) ?? undefined;
+  // Signed out, the database returns only the preview fields (migration 20261226000000), so most sections below are empty.
+  const [similar, viewer] = await Promise.all([similarListings(l.id), getViewer()]);
+  const { data: chat } = viewer
+    ? await (await createClient()).from("conversations").select("id").eq("buyer_id", viewer.id).eq("property_id", l.id).maybeSingle()
+    : { data: null };
 
   const place = [l.locality, l.city, l.state].filter(Boolean).join(", ");
   const headline = `${listingHeadline(l)}${l.project_name ? ` in ${l.project_name}` : ""}`;
@@ -54,9 +52,6 @@ export default async function ListingPage({ params }: Props) {
   const wa = whatsappUrl(l.agency_whatsapp, `Hi ${l.agency_name}, I saw "${l.title}" (${listingPrice(l)}) on Brix4. Is it available? ${link}`);
   const video = youtubeEmbed(l.video_url);
   const byOwner = l.posted_by === "owner";
-  // Owners' numbers come back only for signed-in visitors.
-  const needsSignIn = byOwner && !l.agency_phone && !l.agency_whatsapp;
-  const signInHref = `/account/login?next=${encodeURIComponent(`/property/${l.id}`)}`;
   const perSqft = pricePerSqft(l);
 
   const facts: [string, string][] = [
@@ -116,7 +111,7 @@ export default async function ListingPage({ params }: Props) {
           }
         ]}
       />
-      <RecordView id={l.id} />
+      <RecordView id={l.id} signedIn={!!viewer} />
       <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
         <nav className="flex flex-wrap items-center gap-1 text-sm text-[color:var(--muted-foreground)]" aria-label="Breadcrumb">
           <Link href={`/in/${placeSlug(l.city)}`} className="inline-flex items-center gap-1 hover:text-[color:var(--foreground)]">
@@ -260,7 +255,7 @@ export default async function ListingPage({ params }: Props) {
               </div>
             ) : null}
 
-            <ReportListing propertyId={l.id} />
+            {viewer ? <ReportListing propertyId={l.id} /> : null}
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
@@ -293,60 +288,47 @@ export default async function ListingPage({ params }: Props) {
                   ) : null}
                 </div>
               )}
-              {needsSignIn ? (
-                <a href={signInHref} className="btn-primary w-full justify-center">
-                  <LogIn className="h-4 w-4" /> Sign in to see the owner&apos;s number
-                </a>
+              {viewer ? (
+                <>
+                  <ContactButtons target={{ kind: "property", id: l.id }} who={byOwner ? "the owner" : l.agency_name} callDigits={callDigits} whatsapp={wa} name={viewer.name} phone={viewer.phone} />
+                  <div className="border-t border-[color:var(--border)] pt-4">
+                    <h2 className="mb-2 text-sm font-semibold">Ask for a call back</h2>
+                    <ContactAgentForm
+                      propertyId={l.id}
+                      agencyName={l.agency_name}
+                      defaultMessage={`I'm interested in this ${listingHeadline(l).toLowerCase()}. Please call me.`}
+                      name={viewer.name}
+                      phone={viewer.phone}
+                    />
+                  </div>
+                  <details className="border-t border-[color:var(--border)] pt-4">
+                    <summary className="cursor-pointer text-sm font-semibold">Book a site visit</summary>
+                    <div className="mt-3">
+                      <BookVisitForm propertyId={l.id} days={nextVisitDays(new Date())} defaultName={viewer.name} defaultPhone={viewer.phone} />
+                    </div>
+                  </details>
+                  <details className="border-t border-[color:var(--border)] pt-4">
+                    <summary className="cursor-pointer text-sm font-semibold">Message {byOwner ? "the owner" : "the agent"}</summary>
+                    <div className="mt-3">
+                      {chat ? (
+                        <Link href={`/account/messages/${chat.id}`} className="btn-secondary w-full justify-center">
+                          Open your conversation
+                        </Link>
+                      ) : (
+                        <StartChatForm propertyId={l.id} defaultName={viewer.name} defaultPhone={viewer.phone} />
+                      )}
+                    </div>
+                  </details>
+                </>
               ) : null}
-              <div className="grid grid-cols-2 gap-2">
-                {callDigits ? (
-                  <a href={`tel:+${callDigits}`} className="btn-secondary justify-center">
-                    <Phone className="h-4 w-4" /> Call
-                  </a>
-                ) : null}
-                {wa ? (
-                  <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-primary justify-center">
-                    <MessageCircle className="h-4 w-4" /> WhatsApp
-                  </a>
-                ) : null}
-              </div>
-              <div className={`border-t border-[color:var(--border)] pt-4 ${needsSignIn ? "hidden" : ""}`}>
-                <h2 className="mb-2 text-sm font-semibold">Ask for a call back</h2>
-                <ContactAgentForm
-                  propertyId={l.id}
-                  agencyName={l.agency_name}
-                  defaultMessage={`I'm interested in this ${listingHeadline(l).toLowerCase()}. Please call me.`}
-                />
-              </div>
-              <details className="border-t border-[color:var(--border)] pt-4">
-                <summary className="cursor-pointer text-sm font-semibold">Book a site visit</summary>
-                <div className="mt-3">
-                  {needsSignIn ? (
-                    <a href={signInHref} className="text-sm font-medium text-[color:var(--brand)]">
-                      Sign in to book a visit with the owner
-                    </a>
-                  ) : (
-                    <BookVisitForm propertyId={l.id} days={nextVisitDays(new Date())} defaultName={myName} />
-                  )}
-                </div>
-              </details>
-              <details className="border-t border-[color:var(--border)] pt-4">
-                <summary className="cursor-pointer text-sm font-semibold">Message {byOwner ? "the owner" : "the agent"}</summary>
-                <div className="mt-3">
-                  {chat ? (
-                    <Link href={`/account/messages/${chat.id}`} className="btn-secondary w-full justify-center">
-                      Open your conversation
-                    </Link>
-                  ) : viewer ? (
-                    <StartChatForm propertyId={l.id} defaultName={myName} />
-                  ) : (
-                    <a href={signInHref} className="text-sm font-medium text-[color:var(--brand)]">
-                      Sign in to chat here on Brix4
-                    </a>
-                  )}
-                </div>
-              </details>
             </div>
+            {viewer ? null : (
+              <SignInGate
+                next={`/property/${l.id}`}
+                title="Sign in to see this property"
+                text={`See all photos, the full details and the ${byOwner ? "owner" : "agent"}'s phone number.`}
+              />
+            )}
             {l.listing_kind === "sale" && l.price >= 500000 ? (
               <div className="hidden lg:block">
                 <EmiCalculator price={l.price} />

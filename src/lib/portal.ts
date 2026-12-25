@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { EMPTY_FILTERS, PAGE_SIZE, type PortalFilters, type PortalListing, type PortalListingDetail } from "@/lib/portal-format";
+import { getViewer } from "@/lib/viewer";
+import { EMPTY_FILTERS, PAGE_SIZE, previewOnly, type PortalFilters, type PortalListing, type PortalListingDetail } from "@/lib/portal-format";
 
 export * from "@/lib/portal-format";
 
@@ -62,7 +63,7 @@ export const getListing = cache(async (id: string): Promise<PortalListingDetail 
   if (error) throw error;
   const row = (data as PortalListingDetail[] | null)?.[0];
   if (!row) return null;
-  return {
+  const listing: PortalListingDetail = {
     ...row,
     price: Number(row.price),
     maintenance_monthly: row.maintenance_monthly == null ? null : Number(row.maintenance_monthly),
@@ -70,6 +71,7 @@ export const getListing = cache(async (id: string): Promise<PortalListingDetail 
     agency_rating: row.agency_rating == null ? null : Number(row.agency_rating),
     agency_reviews: Number(row.agency_reviews)
   };
+  return (await getViewer()) ? listing : previewOnly(listing);
 });
 
 export async function similarListings(id: string): Promise<PortalListing[]> {
@@ -225,7 +227,26 @@ export const getPortalProject = cache(async (id: string): Promise<PortalProject 
   const { data, error } = await supabase.rpc("portal_project", { p_id: id });
   if (error) throw error;
   const row = (data as PortalProject[] | null)?.[0];
-  return row ? { ...row, land_acres: row.land_acres == null ? null : Number(row.land_acres) } : null;
+  if (!row) return null;
+  const project = { ...row, land_acres: row.land_acres == null ? null : Number(row.land_acres) };
+  if (await getViewer()) return project;
+  // Same as portal_project does for signed-out callers.
+  return {
+    ...project,
+    hero_image_url: project.hero_image_url ?? project.media_urls?.[0] ?? null,
+    media_urls: [],
+    amenities: [],
+    rera_number: null,
+    description: null,
+    total_units: null,
+    land_acres: null,
+    brochure_url: null,
+    video_url: null,
+    latitude: null,
+    longitude: null,
+    agency_phone: null,
+    agency_whatsapp: null
+  };
 });
 
 export type PortalProjectCard = {

@@ -55,6 +55,40 @@ export type PortalListingDetail = Omit<PortalListing, "photo_count"> & {
   agency_reviews: number;
 };
 
+/**
+ * What a signed-out visitor, or Google, may see of a property. The database already does this (portal_listing);
+ * doing it here too means a details page can't open up if the two are ever out of step.
+ */
+export function previewOnly(l: PortalListingDetail): PortalListingDetail {
+  return {
+    ...l,
+    hero_image_url: l.hero_image_url ?? l.media_urls?.[0] ?? null,
+    media_urls: [],
+    amenities: [],
+    market: null,
+    bathrooms: null,
+    furnishing: null,
+    possession: null,
+    project_name: null,
+    latitude: null,
+    longitude: null,
+    agency_phone: null,
+    agency_whatsapp: null,
+    facing: null,
+    floor_number: null,
+    description: null,
+    rera_number: null,
+    video_url: null,
+    floor_plan_url: null,
+    maintenance_monthly: null,
+    deposit: null,
+    available_from: null,
+    parking: null,
+    pets_allowed: null,
+    agency_rera: null
+  };
+}
+
 export type PortalFilters = {
   kind: "sale" | "rent" | null;
   state: string | null;

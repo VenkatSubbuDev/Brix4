@@ -119,7 +119,7 @@ export async function sendEnquiry(propertyId: string, name: string, phone: strin
   if (!error) return null;
   if (error.message.includes("phone")) return "Please enter a valid mobile number.";
   if (error.message.includes("no longer available")) return "This property is no longer available.";
-  if (error.message.toLowerCase().includes("sign in")) return "Please sign in to contact the owner.";
+  if (error.message.toLowerCase().includes("sign in")) return "Please sign in first.";
   return "Couldn't send. Please call or WhatsApp instead.";
 }
 

@@ -182,8 +182,9 @@ await as(A, `insert into properties (id, org_id, title, property_type, city, pri
   ($1, $3, 'Public flat', 'apartment', 'Bengaluru', 23500000, 'available', true, $4),
   ($2, $3, 'Draft flat', 'apartment', 'Bengaluru', 9000000, 'draft', false, $4)`, [P1, P2, orgA, A]);
 await as(A, "insert into property_private (property_id, org_id, owner_name, owner_phone, commission_pct) values ($1, $2, 'Owner', '9900000999', 2)", [P1, orgA]);
-const anonProps = (await as("anon", "select title from properties")).rows.map((r) => r.title);
-ok(anonProps.length === 1 && anonProps[0] === "Public flat", "anon sees only public available listing", JSON.stringify(anonProps));
+ok((await as("anon", "select title from properties")).rows.length === 0, "anon reads nothing straight from the properties table");
+const cProps = (await as(C, "select title from properties")).rows.map((r) => r.title);
+ok(cProps.includes("Public flat") && !cProps.includes("Draft flat"), "signed-in people read only public available listings", JSON.stringify(cProps));
 ok((await as("anon", "select * from property_private")).rows.length === 0, "anon cannot see owner contact");
 ok((await as(C, "select * from property_private")).rows.length === 0, "outsider cannot see owner contact");
 ok((await as(B, "select owner_phone from property_private")).rows.length === 1, "team member sees owner contact");
@@ -305,6 +306,8 @@ ok(!(await fails(A, "update properties set state = 'Karnataka' where id = $1", [
 
 console.log("\nProperty portal");
 const P4 = "00000000-0000-4000-8000-0000000000f4";
+const VIS = "00000000-0000-4000-8000-0000000000c9"; // a signed-in visitor of brix4.com with nothing else on the account
+await db.query("insert into auth.users (id, email) values ($1, 'visitor@example.com')", [VIS]);
 await as(A, "insert into properties (id, org_id, title, property_type, city, price, status, is_public, created_by) values ($1, $2, 'Public flat', 'apartment', 'Bengaluru', 23500000, 'available', true, $3)", [P4, orgA, A]);
 await as(A, "update properties set listing_kind = 'sale', bedrooms = 3, locality = 'Whitefield', state = 'Karnataka' where id in ($1, $2)", [P4, P3]);
 const search = (await as("anon", "select * from portal_search(p_city => 'bengaluru', p_kind => 'sale')")).rows;
@@ -318,13 +321,13 @@ ok((await as("anon", "select * from portal_search(p_kind => 'rent')")).rows.leng
 ok((await as("anon", "select * from portal_listing($1)", [P4])).rows[0]?.agency_name === "Gowda Realty", "listing page shows the agency");
 ok((await as("anon", "select * from portal_listing($1)", [P2])).rows.length === 0, "draft listing has no portal page");
 ok((await as("anon", "select * from portal_cities()")).rows.some((r) => r.city === "Bengaluru"), "portal lists cities");
-ok(!(await fails("anon", "select submit_portal_inquiry($1, 'Arjun Rao', '97400 55511', 'Want to visit Sunday')", [P4])), "portal visitor contacts the agent");
+ok(!(await fails(VIS, "select submit_portal_inquiry($1, 'Arjun Rao', '97400 55511', 'Want to visit Sunday')", [P4])), "portal visitor contacts the agent");
 const pLead = await one("select l.source, l.property_id, l.org_id, (select note from lead_interactions i where i.lead_id = l.id order by created_at desc limit 1) as note from leads l where phone_normalized = '+919740055511'");
 ok(pLead?.org_id === orgA && pLead.property_id === P4 && pLead.source === "website" && /Brix4 portal inquiry about Public flat/.test(pLead.note), "portal inquiry becomes that agency's lead", JSON.stringify(pLead));
-ok(/no longer available/.test((await fails("anon", "select submit_portal_inquiry($1, 'X', '9740055599')", [P2])) ?? ""), "cannot enquire on a draft listing");
+ok(/no longer available/.test((await fails(VIS, "select submit_portal_inquiry($1, 'X', '9740055599')", [P2])) ?? ""), "cannot enquire on a draft listing");
 await db.query("update organizations set subscription_status = 'suspended' where id = $1", [orgA]);
 ok((await as("anon", "select * from portal_search()")).rows.every((r) => r.agency_slug !== "ravi"), "suspended agency's listings leave the portal");
-ok(/no longer available/.test((await fails("anon", "select submit_portal_inquiry($1, 'X', '9740055598')", [P4])) ?? ""), "suspended agency gets no portal leads");
+ok(/no longer available/.test((await fails(VIS, "select submit_portal_inquiry($1, 'X', '9740055598')", [P4])) ?? ""), "suspended agency gets no portal leads");
 await db.query("update organizations set subscription_status = 'active' where id = $1", [orgA]);
 
 console.log("\nLeads from 99acres and other portals");
@@ -361,7 +364,7 @@ ok((await as("anon", "select * from portal_search(p_agency => 'ravi')")).rows.le
 ok((await as("anon", "select * from portal_search(p_verified => true)")).rows.length === 0, "verified filter before verification");
 const similar = (await as("anon", "select portal_similar($1) as id", [P4])).rows.map((r) => r.id);
 ok(similar.length === 0 || !similar.includes(P4), "similar listings exclude the listing itself", JSON.stringify(similar));
-const detail = (await as("anon", "select * from portal_listing($1)", [P4])).rows[0];
+const detail = (await as(VIS, "select * from portal_listing($1)", [P4])).rows[0];
 ok(detail?.amenities?.includes("gym") && Number(detail.deposit) === 100000 && detail.agency_verified === false, "listing page has the new details", JSON.stringify(detail).slice(0, 200));
 ok((await as("anon", "select * from portal_localities('Bengaluru')")).rows.some((r) => r.locality === "Whitefield"), "locality stats for city pages");
 ok((await as("anon", "select * from portal_sitemap()")).rows.some((r) => r.kind === "listing" && r.key === P4), "sitemap lists the listing");
@@ -442,7 +445,7 @@ ok((await as(BUY2, "select * from buyer_enquiries")).rows.length === 0, "enquiri
 const mailsAfter = Number((await one("select count(*) as n from email_outbox where kind = 'new_enquiry'")).n);
 ok(mailsAfter > mailsBefore, "agency owner gets a new-enquiry email");
 await as(A, "update profiles set email_new_enquiries = false where id = $1", [A]);
-await as("anon", "select submit_portal_inquiry($1, 'Someone', '98860 22299')", [P4]);
+await as(VIS, "select submit_portal_inquiry($1, 'Someone', '98860 22299')", [P4]);
 ok(Number((await one("select count(*) as n from email_outbox where kind = 'new_enquiry'")).n) === mailsAfter, "owner can turn enquiry emails off");
 await as(A, "update profiles set email_new_enquiries = true where id = $1", [A]);
 
@@ -507,7 +510,74 @@ const ownerAlert = await one("select html from email_outbox where kind = 'search
 ok(!!ownerAlert && ownerAlert.html.includes("/property/" + OP[0]) && !ownerAlert.html.includes("/property/" + P4), "owners-only alert skips agency listings", ownerAlert?.html.slice(0, 200));
 ok((await as("anon", "select * from portal_listing($1)", [OP[0]])).rows[0]?.agency_phone === null, "listing page hides the owner's number when signed out");
 await as(A, "update organizations set phone = '98450 00001' where id = $1", [orgA]);
-ok((await as("anon", "select * from portal_listing($1)", [P4])).rows[0]?.agency_phone === "98450 00001", "agency numbers stay public");
+ok((await as(BUY, "select * from portal_listing($1)", [P4])).rows[0]?.agency_phone === "98450 00001", "signed-in buyers see the agency's number");
+
+console.log("\nSign in to view a property");
+await db.query("update properties set description = 'Corner flat', rera_number = 'PRM/1', hero_image_url = null, media_urls = '{https://x/1.jpg,https://x/2.jpg}', latitude = 12.969712, longitude = 77.749912 where id = $1", [P4]);
+{
+  // Every column a signed-out caller may see with a value; a new column in the function must be added here on purpose.
+  const PREVIEW = ["id", "title", "property_type", "listing_kind", "price", "bedrooms", "area_sqft", "locality", "city", "state", "hero_image_url",
+    "verified", "created_at", "updated_at", "agency_name", "agency_slug", "agency_verified", "agency_rating", "agency_reviews", "posted_by", "featured"];
+  const filled = (row) => Object.entries(row).filter(([, v]) => v !== null && !(Array.isArray(v) && !v.length)).map(([k]) => k);
+  const full = (await as(BUY, "select * from portal_listing($1)", [P4])).rows[0];
+  const open = (await as("anon", "select * from portal_listing($1)", [P4])).rows[0];
+  ok(filled(open).every((k) => PREVIEW.includes(k)), "signed-out property page is only the preview", filled(open).filter((k) => !PREVIEW.includes(k)).join());
+  ok(open.title === "Public flat" && open.hero_image_url === "https://x/1.jpg", "preview has the title and main photo");
+  ok(full.description === "Corner flat" && full.media_urls.length === 2 && full.rera_number === "PRM/1" && full.latitude === 12.969712, "signed in, everything is there");
+  const card = (await as("anon", "select * from portal_search(p_ids => array[$1]::uuid[])", [P4])).rows[0];
+  ok(card.agency_phone === null && card.agency_whatsapp === null && card.amenities.length === 0 && card.latitude === 12.97 && card.longitude === 77.75, "signed-out cards have no phone and only the area on the map", JSON.stringify(card));
+  ok((await as("anon", "select * from portal_search(p_limit => 200)")).rows.every((r) => r.agency_phone === null && r.agency_whatsapp === null), "no phone on any signed-out card");
+  const ag = (await as("anon", "select * from portal_agency('ravi')")).rows[0];
+  ok(ag.name && ag.phone === null && ag.whatsapp === null, "agency profile hides the phone when signed out");
+  ok((await as(BUY, "select * from portal_agency('ravi')")).rows[0].phone === "98450 00001", "and shows it when signed in");
+  ok(/Sign in/.test((await fails("anon", "select submit_portal_inquiry($1, 'Arjun', '97400 55512')", [P4])) ?? ""), "contacting an agent needs sign-in");
+  const own = (await as("anon", "select * from agent_site_listings('ravi')")).rows;
+  ok(own.some((r) => r.id === P4 && r.description === "Corner flat"), "the agent's own site still shows its listings to everyone");
+  await db.query("update organizations set slug = 'lakshmi' where id = $1", [orgO]);
+  ok((await as("anon", "select * from agent_site_listings('lakshmi')")).rows.length === 0, "a private owner has no agent site to read");
+  await db.query("update organizations set slug = null where id = $1", [orgO]);
+
+  const J = "00000000-0000-4000-8000-0000000000d7";
+  await db.query("insert into projects (id, org_id, name, city, description, brochure_url, media_urls, rera_number, latitude, longitude, unit_types) values ($1, $2, 'Lake View', 'Bengaluru', 'Towers', 'https://x/b.pdf', '{https://x/p1.jpg,https://x/p2.jpg}', 'PRM/9', 12.9, 77.7, '[{\"bhk\":2,\"price_min\":8500000}]')", [J, orgA]);
+  const PJ_OK = ["id", "name", "builder", "city", "state", "locality", "stage", "possession_date", "unit_types", "hero_image_url", "updated_at", "agency_name", "agency_slug", "agency_verified", "listing_ids"];
+  const pjOpen = (await as("anon", "select * from portal_project($1)", [J])).rows[0];
+  ok(pjOpen.name === "Lake View" && filled(pjOpen).every((k) => PJ_OK.includes(k)), "signed-out project page is only the preview", filled(pjOpen).filter((k) => !PJ_OK.includes(k)).join());
+  ok((await as(BUY, "select * from portal_project($1)", [J])).rows[0].brochure_url === "https://x/b.pdf", "signed in, the project is complete");
+
+  console.log("\nViews and contact taps");
+  const leadsOf = async (org) => Number((await one("select count(*) as n from leads where org_id = $1", [org])).n);
+  const notesOf = async () => Number((await one("select count(*) as n from lead_interactions where org_id = $1", [orgA])).n);
+  let before = await leadsOf(orgA);
+  const notes0 = await notesOf();
+  await as(VIS, "select record_view('property', $1)", [P4]);
+  await as(VIS, "select record_view('property', $1)", [P4]);
+  const act = (await as(VIS, "select * from buyer_activity")).rows;
+  ok(act.length === 1 && act[0].action === "view" && act[0].times === 2, "a view is kept as the buyer's activity", JSON.stringify(act));
+  ok((await leadsOf(orgA)) === before && (await notesOf()) === notes0, "a view alone sends the agent nothing");
+  ok((await as(A, "select * from buyer_activity")).rows.length === 0, "agents can't read who viewed");
+  ok(!!(await fails(VIS, "insert into buyer_activity (user_id, target_kind, target_id, action) values ($1, 'property', $2, 'call')", [VIS, P4])), "activity can't be written directly");
+  await as(A, "select record_view('property', $1)", [P4]);
+  ok((await as(A, "select * from buyer_activity")).rows.length === 0, "an agent opening their own listing isn't a buyer");
+  ok(!!(await fails("anon", "select record_view('property', $1)", [P4])) && !!(await fails("anon", "select record_contact('property', 'call', $1)", [P4])), "both need sign-in");
+  ok(/name and mobile/.test((await fails(VIS, "select record_contact('property', 'call', $1)", [P4])) ?? ""), "contact asks for name and number first");
+  await as(VIS, "update profiles set full_name = 'Tara Sen', phone = '9740077701' where id = $1", [VIS]);
+  ok((await as(VIS, "select record_contact('property', 'call', $1) as r", [P4])).rows[0].r === true, "tapping Call is recorded");
+  const tl = await one("select id, full_name, phone, source, property_id from leads where org_id = $1 and full_name = 'Tara Sen'", [orgA]);
+  ok(tl?.phone === "9740077701" && tl.source === "website" && tl.property_id === P4, "the agent gets a lead with name, number, listing and source", JSON.stringify(tl));
+  ok(/^Tapped Call on Brix4 about Public flat/.test((await one("select note from lead_interactions where lead_id = $1", [tl?.id])).note), "and what the buyer did");
+  ok((await as(VIS, "select record_contact('property', 'call', $1) as r", [P4])).rows[0].r === false && (await as(VIS, "select record_contact('property', 'whatsapp', $1) as r", [P4])).rows[0].r === false, "more taps the same day add nothing");
+  ok((await leadsOf(orgA)) === before + 1 && Number((await one("select count(*) as n from lead_interactions where lead_id = $1", [tl.id])).n) === 1, "one lead, one note");
+  await db.query("update buyer_activity set last_at = now() - interval '2 days' where user_id = $1", [VIS]);
+  await as(VIS, "select record_contact('property', 'whatsapp', $1)", [P4]);
+  ok((await leadsOf(orgA)) === before + 1 && Number((await one("select count(*) as n from lead_interactions where lead_id = $1", [tl.id])).n) === 2, "days later it's a new note on the same lead");
+  before = await leadsOf(orgA);
+  ok((await as(A, "select record_contact('property', 'call', $1) as r", [P4])).rows[0].r === false && (await leadsOf(orgA)) === before, "an agent calling their own listing makes no lead");
+  ok(!(await fails(VIS, "select record_contact('project', 'call', $1)", [J])) && !(await fails(VIS, "select record_contact('agency', 'call', null, 'ravi')")), "project and agency pages save the tap too");
+  ok((await leadsOf(orgA)) === before, "still the same lead");
+  ok(/no longer available/.test((await fails(VIS, "select record_contact('property', 'call', $1)", [P2])) ?? ""), "no lead from a draft listing");
+  ok((await as(VIS, "select * from buyer_enquiries")).rows.some((e) => e.message === "Tapped Call" && e.agency_phone === "98450 00001"), "the buyer sees it in My enquiries");
+  await db.query("delete from projects where id = $1", [J]);
+}
 ok(/Sign in/.test((await fails("anon", "select submit_portal_inquiry($1, 'Arjun', '97400 55512')", [OP[0]])) ?? ""), "contacting an owner needs sign-in");
 ok(!(await fails(BUY, "select submit_portal_inquiry($1, 'Kavya Rao', '97400 55513', 'Is it pet friendly?')", [OP[0]])), "signed-in buyer contacts the owner");
 ok(!!(await one("select id from leads where org_id = $1 and full_name = 'Kavya Rao'", [orgO])), "enquiry lands in the owner's leads");
@@ -559,10 +629,10 @@ ok((await one("select plan from organizations where id = $1", [orgA])).plan === 
 
 console.log("\nPhase 3: WhatsApp");
 await as(A, "update organizations set whatsapp_number = '98450 12345' where id = $1", [orgA]);
-await as("anon", "select submit_portal_inquiry($1, 'Ravi', '97400 55520')", [P4]);
+await as(VIS, "select submit_portal_inquiry($1, 'Ravi', '97400 55520')", [P4]);
 ok(Number((await one("select count(*) as n from whatsapp_outbox")).n) === 0, "no WhatsApp messages until it's set up");
 await db.exec("insert into vault.decrypted_secrets values ('whatsapp_token', 't'), ('whatsapp_phone_number_id', '1')");
-await as("anon", "select submit_portal_inquiry($1, 'Ravi', '97400 55520', 'Call me')", [P4]);
+await as(VIS, "select submit_portal_inquiry($1, 'Ravi', '97400 55520', 'Call me')", [P4]);
 const wa = await one("select to_phone, template, params from whatsapp_outbox");
 ok(wa?.to_phone === "919845012345" && wa.template === "new_enquiry" && wa.params[0] === "Ravi", "new enquiry queued to the agency's WhatsApp", JSON.stringify(wa));
 ok(!!(await fails(A, "select * from whatsapp_outbox")) || (await as(A, "select * from whatsapp_outbox")).rows.length === 0, "WhatsApp queue not readable by users");
@@ -582,9 +652,9 @@ console.log("\nPhase 4: visit booking");
 const now4 = new Date();
 const visitAt = new Date(Date.UTC(now4.getUTCFullYear(), now4.getUTCMonth(), now4.getUTCDate() + 2, 5, 30)).toISOString(); // 11:00 IST
 const lateAt = new Date(Date.UTC(now4.getUTCFullYear(), now4.getUTCMonth(), now4.getUTCDate() + 2, 17, 30)).toISOString(); // 23:00 IST
-ok(/later today/.test((await fails("anon", "select book_portal_visit($1, 'Meena', '97400 66601', now() - interval '1 day')", [P4])) ?? ""), "visit in the past rejected");
-ok(/8 am/.test((await fails("anon", "select book_portal_visit($1, 'Meena', '97400 66601', $2)", [P4, lateAt])) ?? ""), "visit at night rejected");
-ok(!(await fails("anon", "select book_portal_visit($1, 'Meena', '97400 66601', $2, 'Bringing my parents')", [P4, visitAt])), "visitor books a site visit");
+ok(/later today/.test((await fails(VIS, "select book_portal_visit($1, 'Meena', '97400 66601', now() - interval '1 day')", [P4])) ?? ""), "visit in the past rejected");
+ok(/8 am/.test((await fails(VIS, "select book_portal_visit($1, 'Meena', '97400 66601', $2)", [P4, lateAt])) ?? ""), "visit at night rejected");
+ok(!(await fails(VIS, "select book_portal_visit($1, 'Meena', '97400 66601', $2, 'Bringing my parents')", [P4, visitAt])), "visitor books a site visit");
 const booked = await one("select v.status, v.scheduled_for, l.full_name, l.status as lead_status from visits v join leads l on l.id = v.lead_id where v.org_id = $1 and l.full_name = 'Meena'", [orgA]);
 ok(booked?.status === "scheduled" && new Date(booked.scheduled_for).toISOString() === visitAt && booked.lead_status === "visit_scheduled", "booking shows in Site visits and moves the lead on", JSON.stringify(booked));
 ok((await as(A, "select * from notifications where kind = 'visit_booked'")).rows.length === 1, "agency is notified of the booking");

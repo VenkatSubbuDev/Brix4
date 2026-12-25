@@ -69,7 +69,7 @@ export default async function PortalHomePage() {
             Find your next home. Talk straight to the agent.
           </h1>
           <p className="mt-4 max-w-2xl text-pretty text-base text-[color:var(--muted-foreground)] sm:text-lg">
-            Flats, villas, plots and offices for rent and sale across India, listed by local agents you can call or WhatsApp in one tap.
+            Flats, villas, plots and offices for rent and sale across India, listed by local agents you can call or WhatsApp directly.
           </p>
           <div className="mt-8">
             <SearchBar cities={liveCities} />
