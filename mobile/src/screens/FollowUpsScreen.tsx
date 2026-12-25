@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { NotificationBell } from "../components/NotificationBell";
 import { RowSkeleton } from "../components/Skeleton";
 import { ErrorText, Icon, LeadRow, colors, styles } from "../components/ui";
 import { getFollowUps } from "../lib/data";
@@ -54,8 +55,9 @@ export function FollowUpsScreen({
 
   return (
     <View style={styles.screen}>
-      <View style={{ padding: 16, paddingBottom: 10, gap: 10 }}>
+      <View style={{ padding: 16, paddingBottom: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Text style={styles.h1}>Follow-ups</Text>
+        <NotificationBell />
       </View>
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 12 }}>

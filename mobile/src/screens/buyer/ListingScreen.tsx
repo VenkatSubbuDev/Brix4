@@ -5,7 +5,7 @@ import { FormScroll } from "../../components/FormScroll";
 import { LinkGroup, LinkRow } from "../../components/LinkRows";
 import { NearbyPlaces } from "../../components/NearbyPlaces";
 import { listingFacts, listingPrice } from "../../components/ListingCard";
-import { Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles } from "../../components/ui";
+import { Button, Card, ContactBar, ErrorText, Field, Icon, colors, openWhatsApp, styles } from "../../components/ui";
 import { getContactDetails, recordContact, recordView, type ContactDetails } from "../../lib/buyer";
 import { getListing, sendEnquiry, type ListingDetail } from "../../lib/portal";
 import { availableFromLabel, formatDate, formatINR, propertyLabel, roomFacts } from "../../lib/shared";
@@ -24,7 +24,8 @@ export function ListingScreen({
   compare,
   toggleCompare,
   openCompare,
-  openArea
+  openArea,
+  openChat
 }: {
   id: string;
   saved: boolean;
@@ -37,6 +38,7 @@ export function ListingScreen({
   toggleCompare: () => void;
   openCompare: () => void;
   openArea: (city: string, locality: string | null) => void;
+  openChat: (listing: { id: string; title: string }, details: ContactDetails) => void;
 }) {
   const { session } = useSession();
   const userId = session?.user.id;
@@ -102,6 +104,12 @@ export function ListingScreen({
     else openWhatsApp(phoneNo, `Hi, I saw "${l.title}" on Brix4 and I'm interested. ${url}`);
   }
 
+  function chat() {
+    if (!l || !details) return;
+    if (!(details.name && details.phone)) return askDetails();
+    openChat({ id: l.id, title: l.title }, details);
+  }
+
   async function enquire() {
     if (!l) return;
     setFormError(null);
@@ -162,21 +170,10 @@ export function ListingScreen({
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
         <Card>
           <Text style={styles.label}>{l.posted_by === "owner" ? "Posted by the owner" : `Listed by ${l.agency_name}`}</Text>
-          {phoneNo ? (
-            <>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Button title="Call" icon="call" onPress={() => contact("call")} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Button title="WhatsApp" icon="logo-whatsapp" variant="whatsapp" onPress={() => contact("whatsapp")} />
-                </View>
-              </View>
-              <Text style={[styles.rowSub, { fontSize: 12 }]}>When you tap Call or WhatsApp, the {who} gets your name and number.</Text>
-            </>
-          ) : (
-            <Text style={styles.muted}>Use the form below and the {who} will call you back.</Text>
-          )}
+          <ContactBar onCall={phoneNo ? () => contact("call") : undefined} onWhatsApp={phoneNo ? () => contact("whatsapp") : undefined} onChat={chat} />
+          <Text style={[styles.rowSub, { fontSize: 12 }]}>
+            When you {phoneNo ? "call, WhatsApp or chat" : "chat"}, the {who} gets your name and number.
+          </Text>
         </Card>
 
         <Card>

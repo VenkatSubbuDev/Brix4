@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, FlatList, Linking, Pressable, RefreshControl, ScrollView, Switch, Text, View } from "react-native";
 import { FormScroll } from "../../components/FormScroll";
 import { AvailabilityButtons } from "../../components/Availability";
-import { PushOffer, PushSwitch } from "../../components/PushSettings";
+import { PushSwitch } from "../../components/PushSettings";
 import { ListingCard, listingPrice } from "../../components/ListingCard";
 import { Avatar, Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles, type IconName } from "../../components/ui";
 import {
@@ -174,7 +174,6 @@ export function SearchesScreen({ openSearch }: { openSearch: (s: SavedSearch) =>
     ]);
   return (
     <Page title="Saved searches" sub="Tap one to see its homes now. The switch turns its daily alerts on or off." error={error} loading={!data} control={control}>
-      {data?.length ? <PushOffer text="Get a notification on this phone when new homes match your searches?" /> : null}
       {data?.length ? (
         <AlertSwitches searches={data} onChange={setData} onError={setError} open={openSearch} remove={remove} />
       ) : (
@@ -272,7 +271,7 @@ export function BuyerMessagesScreen({ openChat }: { openChat: (id: string) => vo
           })}
         </View>
       ) : (
-        <Empty icon="chatbubbles-outline" text="No messages yet. Start a chat from a home's page on brix4.com and it continues here." />
+        <Empty icon="chatbubbles-outline" text="No messages yet. Open a home and tap Chat to message its owner or agent." />
       )}
     </Page>
   );

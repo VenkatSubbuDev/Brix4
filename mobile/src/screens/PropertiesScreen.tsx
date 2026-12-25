@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { Button, Chip, ErrorText, Icon, SearchBox, StatusPill, colors, styles } from "../components/ui";
+import { NotificationBell } from "../components/NotificationBell";
 import { CardSkeleton } from "../components/Skeleton";
 import { listProperties } from "../lib/data";
 import { availabilityState, formatINR, propertyLabel } from "../lib/shared";
@@ -59,7 +60,10 @@ export function PropertiesScreen({
       <View style={{ padding: 16, paddingBottom: 8, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text style={styles.h1}>Listings</Text>
-          <Button title="Add listing" icon="add" onPress={addProperty} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Button title="Add listing" icon="add" onPress={addProperty} />
+            <NotificationBell />
+          </View>
         </View>
         <SearchBox placeholder="Title, locality or project" value={search} onChangeText={setSearch} autoCapitalize="none" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

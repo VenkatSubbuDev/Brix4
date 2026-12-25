@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  DEFAULT_LEAD_FILTER,
+  SCORE_RANGE,
   base64ToBytes,
+  filterCount,
   describeRequirement,
   formatStatusNote,
   groupFollowUps,
@@ -12,6 +15,7 @@ import {
   storagePathFromPublicUrl,
   validateNewLead
 } from "./logic";
+import { scoreBand } from "./shared";
 import type { LeadListItem, Requirement } from "./types";
 
 const lead = (id: string, next: string | null): LeadListItem => ({
@@ -126,4 +130,17 @@ test("pickContactPhone prefers an Indian mobile", () => {
   assert.equal(pickContactPhone([{ number: "+44 7700 900123", label: "home" }, { number: "+1 415 555 0100", label: "mobile" }]), "+1 415 555 0100");
   assert.equal(pickContactPhone([{ number: " ", label: "mobile" }, { number: "080 2222 3333", label: "work" }]), "080 2222 3333");
   assert.equal(pickContactPhone([]), null);
+});
+
+test("score filter uses the same limits as the Hot / Warm / Cold label", () => {
+  for (let score = 0; score <= 100; score++) {
+    const [from, below] = SCORE_RANGE[scoreBand(score).tone];
+    assert.ok(score >= from && score < below, String(score));
+  }
+});
+
+test("the filter button counts only choices made in the sheet", () => {
+  assert.equal(filterCount(DEFAULT_LEAD_FILTER), 0);
+  assert.equal(filterCount({ ...DEFAULT_LEAD_FILTER, band: "hot" }), 0);
+  assert.equal(filterCount({ status: "won", source: "facebook", sort: "score", band: "all" }), 3);
 });

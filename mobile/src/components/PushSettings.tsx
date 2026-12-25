@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Linking, Switch, Text, View } from "react-native";
-import { getPushState, notNow, pushSupported, turnOffPush, turnOnPush, type PushState } from "../lib/push";
+import { getPushState, pushSupported, turnOffPush, turnOnPush, type PushState } from "../lib/push";
 import { Button, Card, ErrorText, colors, styles } from "./ui";
 
 function usePush() {
@@ -28,7 +28,7 @@ function usePush() {
     }
     setBusy(false);
   }
-  return { state, setState, blocked, busy, error, change };
+  return { state, blocked, busy, error, change };
 }
 
 function Blocked() {
@@ -55,29 +55,6 @@ export function PushSwitch({ about }: { about: string }) {
       </View>
       {blocked ? <Blocked /> : null}
       <ErrorText message={error} />
-    </Card>
-  );
-}
-
-/** Offers notifications where they are useful. Android's own question comes only after "Turn on"; "Not now" hides this for good. */
-export function PushOffer({ text }: { text: string }) {
-  const { state, setState, blocked, busy, error, change } = usePush();
-  if (!pushSupported || state !== "new") return null;
-  return (
-    <Card>
-      <Text style={styles.rowTitle}>{text}</Text>
-      {blocked ? <Blocked /> : null}
-      <ErrorText message={error} />
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <View style={{ flex: 1 }}>
-          <Button title="Not now" variant="secondary" onPress={() => notNow().then(() => setState("later"))} />
-        </View>
-        {blocked ? null : (
-          <View style={{ flex: 1 }}>
-            <Button title="Turn on" loading={busy} onPress={() => change(true)} />
-          </View>
-        )}
-      </View>
     </Card>
   );
 }

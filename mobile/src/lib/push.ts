@@ -1,4 +1,4 @@
-// Phone notifications (Android, through Firebase). Nothing is asked or sent until the person turns them on.
+// Phone notifications (Android, through Firebase). Android asks once, right after sign-in; the switch in settings changes it later.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { useEffect, useRef } from "react";
@@ -9,7 +9,7 @@ import { supabase } from "./supabase";
 /** Only in builds made with the Firebase file (see docs/phone-notifications.md); elsewhere the switch doesn't show. */
 export const pushSupported = Platform.OS === "android" && process.env.EXPO_PUBLIC_PUSH === "1";
 
-const STATE_KEY = "brix4-push"; // "on", "off" or "later"
+const STATE_KEY = "brix4-push"; // "on", "off" or "later" (said no)
 const TOKEN_KEY = "brix4-push-token";
 const CHANNEL = "updates";
 
@@ -20,8 +20,6 @@ export async function getPushState(): Promise<PushState> {
   if (v === "on") return (await Notifications.getPermissionsAsync()).granted ? "on" : "off";
   return v === "off" || v === "later" ? v : "new";
 }
-
-export const notNow = () => AsyncStorage.setItem(STATE_KEY, "later");
 
 async function register() {
   const token = String((await Notifications.getDevicePushTokenAsync()).data);
@@ -65,17 +63,25 @@ export async function signOut() {
     await Promise.race([forgetPhone().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
     // If that didn't get through, a new address makes the old one stop working.
     if (await AsyncStorage.getItem(TOKEN_KEY)) await Notifications.unregisterForNotificationsAsync().catch(() => {});
-    await AsyncStorage.multiRemove([TOKEN_KEY, STATE_KEY]);
+    await AsyncStorage.removeItem(TOKEN_KEY);
+    // A "no" on this phone stays a "no"; otherwise the next person to sign in is asked.
+    if ((await AsyncStorage.getItem(STATE_KEY)) === "on") await AsyncStorage.removeItem(STATE_KEY);
   }
   await supabase.auth.signOut();
 }
 
-/** Firebase changes a phone's address now and then: save the current one each time the app starts signed in. */
+/**
+ * Signed in for the first time on this phone: Android's own question, once. Later starts save the phone's
+ * current address again, because Firebase changes it now and then.
+ */
 export function usePushRegistration(userId: string | undefined) {
   useEffect(() => {
     if (!pushSupported || !userId) return;
     getPushState()
-      .then((s) => (s === "on" ? register() : undefined))
+      .then(async (s) => {
+        if (s === "on") await register();
+        else if (s === "new" && (await turnOnPush()) !== "on") await AsyncStorage.setItem(STATE_KEY, "later");
+      })
       .catch(() => {});
   }, [userId]);
 }
@@ -83,6 +89,13 @@ export function usePushRegistration(userId: string | undefined) {
 // ---------------------------------------------------------------------------
 // Taps
 // ---------------------------------------------------------------------------
+
+/** Calls `cb` when a notification arrives while the app is open. Returns how to stop. */
+export function onPush(cb: () => void) {
+  if (!pushSupported) return () => {};
+  const sub = Notifications.addNotificationReceivedListener(cb);
+  return () => sub.remove();
+}
 
 let pending: PushTarget | null = null;
 const listeners = new Set<() => void>();

@@ -10,6 +10,7 @@ import {
   Centered,
   Chip,
   ChipRow,
+  ContactBar,
   ErrorText,
   SectionTitle,
   ScorePill,
@@ -19,6 +20,7 @@ import {
 } from "../components/ui";
 import { DetailSkeleton } from "../components/Skeleton";
 import { useCalls } from "../lib/calls";
+import { useInbox } from "../lib/inbox";
 import {
   changeStatus,
   getLead,
@@ -58,6 +60,7 @@ export function LeadScreen({
 }) {
   const { org, session } = useSession();
   const { startCall } = useCalls();
+  const { chats, openChat } = useInbox();
   const [lead, setLead] = useState<Lead | null>(null);
   const [interactions, setInteractions] = useState<Interaction[]>([]);
   const [matches, setMatches] = useState<Property[]>([]);
@@ -114,21 +117,12 @@ export function LeadScreen({
         {lead.notes ? <Text style={styles.muted}>{lead.notes}</Text> : null}
       </View>
 
-      {lead.phone ? (
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Button title="Call" icon="call" onPress={() => startCall(lead)} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button
-              title="WhatsApp"
-              icon="logo-whatsapp"
-              variant="whatsapp"
-              onPress={() => setSharing(true)}
-            />
-          </View>
-        </View>
-      ) : null}
+      <ContactBar
+        onCall={lead.phone ? () => startCall(lead) : undefined}
+        onWhatsApp={lead.phone ? () => setSharing(true) : undefined}
+        onChat={() => openChat(lead)}
+        unread={chats.get(lead.id)?.unread}
+      />
 
       <Card>
         <Text style={styles.label}>Log what happened</Text>

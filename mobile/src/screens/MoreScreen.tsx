@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { openCrm, openWeb } from "../lib/web";
 import { Pressable, ScrollView, Share, Text, View } from "react-native";
 import { LinkGroup, LinkRow } from "../components/LinkRows";
+import { NotificationBell } from "../components/NotificationBell";
 import { Avatar, Button, Card, Chip, ChipRow, colors, styles } from "../components/ui";
 import { askToDeleteAccount, emailHelp, rateApp, shareApp } from "../lib/app-links";
 import { getProfileCard, siteUrl } from "../lib/data";
@@ -36,7 +37,10 @@ export function MoreScreen({ open, refreshKey }: { open: (page: "profile" | "per
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.h1}>Account</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={styles.h1}>Account</Text>
+        <NotificationBell />
+      </View>
       <Pressable onPress={() => open("profile")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 14 }, pressed && { opacity: 0.85 }]}>
         <Avatar name={name || session?.user.email} url={avatarUrl} size={52} />
         <View style={{ flex: 1, gap: 2 }}>

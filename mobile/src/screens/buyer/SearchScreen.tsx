@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { ListingCard } from "../../components/ListingCard";
 import { MicButton } from "../../components/MicButton";
+import { NotificationBell } from "../../components/NotificationBell";
 import { ErrorText, Icon, SearchBox, colors, styles } from "../../components/ui";
 import { saveSearch } from "../../lib/buyer";
 import { MAX_BUDGETS, searchLabel, searchTab, type AppSearch } from "../../lib/buyer-logic";
@@ -112,7 +113,10 @@ export function SearchScreen({
   const header = (
     <View style={{ gap: 12, paddingBottom: 4 }}>
       <View style={{ backgroundColor: colors.brand, padding: 16, paddingTop: 18, gap: 12, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 }}>
-        <Text style={{ color: "#fff", fontSize: 22, fontWeight: "700" }}>Find your next home</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text style={{ color: "#fff", fontSize: 22, fontWeight: "700" }}>Find your next home</Text>
+          <NotificationBell light />
+        </View>
         <View style={{ flexDirection: "row", backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 12, padding: 4 }}>
           {TABS.map(([k, label]) => (
             <Pressable

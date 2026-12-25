@@ -8,6 +8,9 @@ export type PushTarget =
   | { mode: "buyer"; name: "search"; query: string }
   | { mode: "buyer"; name: "web"; link: string };
 
+/** Whose notification it is: the CRM's, or the home seeker's (private owners included). */
+export const linkSide = (link: string | null) => (link?.startsWith("https://agent.brix4.com/") ? "agent" : "buyer");
+
 const ID = "([0-9a-f-]{36})";
 
 /** Reads the notification's link. Anything that isn't one of Brix4's own pages gives null, and the app just opens. */
