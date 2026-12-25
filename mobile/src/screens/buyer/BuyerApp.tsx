@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { LinkGroup, LinkRow } from "../../components/LinkRows";
 import { ListingCard } from "../../components/ListingCard";
 import { Avatar, Button, Card, Icon, colors, styles, type IconName } from "../../components/ui";
 import { askToDeleteAccount, emailHelp, rateApp, shareApp } from "../../lib/app-links";
-import { pushSavedChange, recordViewed, syncShortlist, type SavedSearch } from "../../lib/buyer";
+import { pushSavedChange, recordViewed, shouldAskDetails, syncShortlist, type SavedSearch } from "../../lib/buyer";
 import { getProfileCard } from "../../lib/data";
 import { useMode } from "../../lib/mode";
 import { getSaved, listingsByIds, toggleSaved, type Listing } from "../../lib/portal";
@@ -18,6 +18,7 @@ import { ChatScreen } from "../tools/MessagesScreen";
 import {
   BuyerMessagesScreen,
   BuyerNotificationsScreen,
+  DetailsScreen,
   EmiScreen,
   EnquiriesScreen,
   MyPostsScreen,
@@ -37,7 +38,7 @@ type Route =
   | { name: "chat"; id: string }
   | { name: "results"; search: SavedSearch }
   | { name: "login"; then?: PrivatePage }
-  | { name: "recent" | "emi" | PrivatePage };
+  | { name: "recent" | "emi" | "details" | PrivatePage };
 
 const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] = [
   { key: "search", label: "Search", icon: "search-outline", activeIcon: "search" },
@@ -63,7 +64,16 @@ export function BuyerApp() {
   }, [userId]);
 
   // Signing in replaces the sign-in page with the page the user was heading for, if any.
+  // The first time, the name and number page opens on top of it.
+  const signingIn = useRef(false);
   useEffect(() => {
+    signingIn.current = top?.name === "login";
+  }, [top]);
+  useEffect(() => {
+    if (userId && signingIn.current)
+      shouldAskDetails(userId)
+        .then((ask) => ask && setStack((s) => [...s, { name: "details" }]))
+        .catch(() => {});
     if (userId) setStack((s) => s.flatMap((r): Route[] => (r.name !== "login" ? [r] : r.then ? [{ name: r.then }] : [])));
   }, [userId, setStack]);
 
@@ -89,7 +99,9 @@ export function BuyerApp() {
 
   const list = { openListing, saved, toggleSave: toggle };
   const page = !top ? null : top.name === "listing" ? (
-    <ListingScreen key={top.id} id={top.id} saved={saved.includes(top.id)} toggleSave={() => toggle(top.id)} signIn={signIn} />
+    <ListingScreen key={top.id} id={top.id} saved={saved.includes(top.id)} toggleSave={() => toggle(top.id)} signIn={signIn} askDetails={() => push({ name: "details" })} />
+  ) : top.name === "details" ? (
+    <DetailsScreen done={back} />
   ) : top.name === "results" ? (
     <SearchResultsScreen label={top.search.label} filters={top.search.filters} {...list} />
   ) : top.name === "recent" ? (
@@ -234,8 +246,8 @@ function BuyerAccount({
         </Pressable>
       ) : (
         <Card>
-          <Text style={styles.label}>Sign in to see owners&apos; numbers</Text>
-          <Text style={styles.muted}>It also keeps your enquiries, saved homes and searches together. Browsing works without an account.</Text>
+          <Text style={styles.label}>Sign in to open properties</Text>
+          <Text style={styles.muted}>See all photos, details and phone numbers, and keep your enquiries and saved homes together. Searching works without an account.</Text>
           <Button title="Sign in or sign up" icon="log-in-outline" onPress={signIn} />
         </Card>
       )}

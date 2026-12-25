@@ -2,6 +2,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { addRecent, mergeSaved, searchArgs, searchLabel, searchQuery, fullFilters, type SearchFilters } from "./buyer-logic";
 import { getSaved, setSaved, type Listing } from "./portal";
+import { contactPhone } from "./shared";
 import { supabase } from "./supabase";
 
 // ---------------------------------------------------------------------------
@@ -60,6 +61,48 @@ export async function recordViewed(id: string) {
 }
 
 export const clearRecent = () => AsyncStorage.removeItem(RECENT_KEY);
+
+// ---------------------------------------------------------------------------
+// The name and number agents get, and what the buyer opened or contacted
+// ---------------------------------------------------------------------------
+
+export type ContactDetails = { name: string; phone: string };
+
+export async function getContactDetails(userId: string): Promise<ContactDetails> {
+  const { data, error } = await supabase.from("profiles").select("full_name, phone").eq("id", userId).maybeSingle();
+  if (error) throw error;
+  return { name: ((data?.full_name as string | null) ?? "").trim(), phone: contactPhone(data?.phone as string | null) ?? "" };
+}
+
+/** Returns an error message, or null. The number is not checked with an OTP, so never call it verified. */
+export async function saveContactDetails(userId: string, d: ContactDetails): Promise<string | null> {
+  const phone = contactPhone(d.phone);
+  if (!d.name.trim()) return "Please enter your name.";
+  if (!phone) return "Please enter a 10-digit mobile number.";
+  const { error } = await supabase.from("profiles").update({ full_name: d.name.trim().slice(0, 120), phone }).eq("id", userId);
+  return error ? "Couldn't save. Please try again." : null;
+}
+
+const ASKED_KEY = "brix4-details-asked";
+
+/** True the first time this person signs in on this phone without a name or number. */
+export async function shouldAskDetails(userId: string): Promise<boolean> {
+  if ((await AsyncStorage.getItem(ASKED_KEY)) === userId) return false;
+  const d = await getContactDetails(userId);
+  if (d.name && d.phone) return false;
+  await AsyncStorage.setItem(ASKED_KEY, userId);
+  return true;
+}
+
+/** Kept in the buyer's own activity. Agents never see it. */
+export async function recordView(id: string) {
+  await supabase.rpc("record_view", { p_kind: "property", p_id: id });
+}
+
+/** A tap on Call or WhatsApp becomes a lead for the agent; the database skips repeats within a day. */
+export async function recordContact(id: string, channel: "call" | "whatsapp") {
+  await supabase.rpc("record_contact", { p_kind: "property", p_channel: channel, p_id: id });
+}
 
 // ---------------------------------------------------------------------------
 // Enquiries and site visits

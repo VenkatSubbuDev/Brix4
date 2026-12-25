@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { backStep, visitTab } from "./back";
 import { addRecent, mergeSaved, searchArgs, searchLabel, searchQuery, splitVisits } from "./buyer-logic";
-import { emi } from "./shared";
+import { contactPhone, emi } from "./shared";
 
 /** Presses back until the app closes, with `gap` ms between presses. */
 function pressUntilExit(pages: number, tabs: number, gap: number, max = 10) {
@@ -80,4 +80,11 @@ test("emi", () => {
   assert.equal(Math.round(emi(5000000, 8.5, 20)), 43391);
   assert.equal(emi(1200000, 0, 10), 10000);
   assert.equal(emi(0, 8.5, 20), 0);
+});
+
+test("contactPhone refuses numbers an agent couldn't call", () => {
+  assert.equal(contactPhone("12345"), null);
+  assert.equal(contactPhone(""), null);
+  assert.equal(contactPhone(null), null);
+  assert.equal(contactPhone("97400 77701"), "+919740077701");
 });

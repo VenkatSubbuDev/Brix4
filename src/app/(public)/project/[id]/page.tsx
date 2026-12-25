@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Building, Check, ChevronLeft, FileText, MessageCircle, Phone } from "lucide-react";
+import { BadgeCheck, Building, Check, ChevronLeft, FileText } from "lucide-react";
+import { ContactButtons } from "@/components/portal/contact-buttons";
 import { ListingCard } from "@/components/portal/listing-card";
 import { PortalFooter } from "@/components/portal/portal-footer";
 import { priceRange } from "@/components/portal/project-card";
+import { RecordProjectView } from "@/components/portal/save-buttons";
+import { SignInGate } from "@/components/portal/sign-in-gate";
 import { formatDate, phoneDigits, whatsappUrl } from "@/lib/format";
 import { getPortalProject, listingsByIds, placeSlug, youtubeEmbed } from "@/lib/portal";
 import { projectStageLabel } from "@/lib/projects/constants";
 import { propertyLabel } from "@/lib/properties/constants";
 import { portalUrl } from "@/lib/site";
+import { getViewer } from "@/lib/viewer";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -22,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${p.name}${p.builder ? ` by ${p.builder}` : ""}, ${place}${range ? ` — ${range}` : ""}`;
   return {
     title: `${title} | Brix4`,
-    description: p.description?.slice(0, 160) || `${p.name} in ${place}: unit types, prices, brochure and RERA details. Call or WhatsApp the agent.`,
+    description: p.description?.slice(0, 160) || `${p.name} in ${place}: unit types, prices, brochure and RERA details on Brix4.`,
     alternates: { canonical: portalUrl(`/project/${p.id}`) },
     openGraph: { title, images: p.hero_image_url ? [p.hero_image_url] : undefined }
   };
@@ -31,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProjectPage({ params }: Props) {
   const p = await getPortalProject((await params).id);
   if (!p) notFound();
-  const listings = await listingsByIds(p.listing_ids);
+  const [listings, viewer] = await Promise.all([listingsByIds(p.listing_ids), getViewer()]);
   const photos = [...new Set([p.hero_image_url, ...(p.media_urls ?? [])].filter((u): u is string => !!u))];
   const call = phoneDigits(p.agency_phone || p.agency_whatsapp);
   const wa = whatsappUrl(p.agency_whatsapp, `Hi ${p.agency_name}, I'm interested in ${p.name} (seen on Brix4). ${portalUrl(`/project/${p.id}`)}`);
@@ -185,15 +189,8 @@ export default async function ProjectPage({ params }: Props) {
                 </Link>
               ) : null}
               <div className="grid gap-2">
-                {call ? (
-                  <a href={`tel:+${call}`} className="btn-primary inline-flex items-center justify-center gap-2 text-sm">
-                    <Phone className="h-4 w-4" /> Call for site visit
-                  </a>
-                ) : null}
-                {wa ? (
-                  <a href={wa} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center justify-center gap-2 text-sm">
-                    <MessageCircle className="h-4 w-4" /> WhatsApp
-                  </a>
+                {viewer ? (
+                  <ContactButtons target={{ kind: "project", id: p.id }} who={p.agency_name} callDigits={call} whatsapp={wa} name={viewer.name} phone={viewer.phone} />
                 ) : null}
                 {p.brochure_url ? (
                   <a href={p.brochure_url} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center justify-center gap-2 text-sm">
@@ -202,6 +199,11 @@ export default async function ProjectPage({ params }: Props) {
                 ) : null}
               </div>
             </div>
+            {viewer ? (
+              <RecordProjectView id={p.id} />
+            ) : (
+              <SignInGate next={`/project/${p.id}`} title="Sign in to see this project" text="See all photos, the brochure, RERA details and the agent's phone number." />
+            )}
             {p.rera_number ? (
               <p className="text-xs text-[color:var(--muted-foreground)]">
                 RERA {p.rera_number}. Check it on your state&apos;s RERA website before you pay a booking amount.

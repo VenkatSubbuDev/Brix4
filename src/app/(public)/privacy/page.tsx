@@ -37,6 +37,28 @@ const sections: { id?: string; title: string; body: React.ReactNode }[] = [
     )
   },
   {
+    id: "home-seekers",
+    title: "When you look for a home on Brix4",
+    body: (
+      <>
+        <p>
+          You can search without an account. To open a property, on brix4.com or in the app, you sign in. We then save, in your
+          account:
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>your email, name and mobile number. We do not check the number with a code;</li>
+          <li>the properties and projects you open, and when. Owners and agents cannot see what you viewed;</li>
+          <li>the homes and searches you save, your enquiries, visits and messages.</li>
+        </ul>
+        <p>
+          <strong>When you contact an owner or agent</strong>, by tapping Call or WhatsApp, sending an enquiry, booking a visit or
+          starting a chat, they get your name, your mobile number and which property you asked about. They may call or WhatsApp
+          you about it. Viewing a property alone sends them nothing.
+        </p>
+      </>
+    )
+  },
+  {
     title: "Phone app permissions",
     body: (
       <>
@@ -110,7 +132,8 @@ const sections: { id?: string; title: string; body: React.ReactNode }[] = [
     title: "How long we keep it",
     body: (
       <p>
-        As long as the agency&apos;s account is open. When an agency asks us to close its account we delete its data within 30
+        Home seekers&apos; accounts and activity: until you ask us to delete the account. Agency data: as long as the
+        agency&apos;s account is open. When an agency asks us to close its account we delete its data within 30
         days, except what the law requires us to keep.
       </p>
     )

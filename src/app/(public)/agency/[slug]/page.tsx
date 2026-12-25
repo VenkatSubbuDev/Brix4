@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Globe, MapPin, MessageCircle, Phone, Star } from "lucide-react";
+import { BadgeCheck, Globe, LogIn, MapPin, Star } from "lucide-react";
+import { ContactButtons } from "@/components/portal/contact-buttons";
 import { ListingCard } from "@/components/portal/listing-card";
 import { ReviewForm } from "@/components/portal/listing-tools";
 import { PortalFooter } from "@/components/portal/portal-footer";
 import { formatDate, phoneDigits, whatsappUrl } from "@/lib/format";
 import { EMPTY_FILTERS, getAgency, getAgencyReviews, searchListings } from "@/lib/portal";
 import { agentSiteUrl, portalUrl } from "@/lib/site";
+import { getViewer } from "@/lib/viewer";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -16,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const where = [a.city, a.state].filter(Boolean).join(", ");
   return {
     title: `${a.name}${where ? `, ${where}` : ""} — property agent | Brix4`,
-    description: a.about?.slice(0, 160) || `${a.name} has ${a.listings} homes listed on Brix4. Call or WhatsApp them directly.`,
+    description: a.about?.slice(0, 160) || `${a.name} has ${a.listings} homes listed on Brix4.`,
     alternates: { canonical: portalUrl(`/agency/${a.slug}`) }
   };
 }
@@ -35,7 +37,7 @@ export default async function AgencyPage({ params }: Props) {
   const { slug } = await params;
   const a = await getAgency(slug);
   if (!a) notFound();
-  const [reviews, { listings }] = await Promise.all([getAgencyReviews(a.slug), searchListings({ ...EMPTY_FILTERS, sort: "newest" }, { agency: a.slug, limit: 48 })]);
+  const [viewer, reviews, { listings }] = await Promise.all([getViewer(), getAgencyReviews(a.slug), searchListings({ ...EMPTY_FILTERS, sort: "newest" }, { agency: a.slug, limit: 48 })]);
   const call = phoneDigits(a.phone || a.whatsapp);
   const wa = whatsappUrl(a.whatsapp, `Hi ${a.name}, I found you on Brix4.`);
 
@@ -90,16 +92,13 @@ export default async function AgencyPage({ params }: Props) {
             {a.about ? <p className="max-w-3xl whitespace-pre-line pt-1 text-sm">{a.about}</p> : null}
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-col">
-            {call ? (
-              <a href={`tel:+${call}`} className="btn-primary inline-flex items-center justify-center gap-2 text-sm">
-                <Phone className="h-4 w-4" /> Call
+            {viewer ? (
+              <ContactButtons target={{ kind: "agency", slug: a.slug }} who={a.name} callDigits={call} whatsapp={wa} name={viewer.name} phone={viewer.phone} />
+            ) : (
+              <a href={`/account/login?next=${encodeURIComponent(`/agency/${a.slug}`)}`} className="btn-primary inline-flex items-center justify-center gap-2 text-sm">
+                <LogIn className="h-4 w-4" /> Sign in to contact
               </a>
-            ) : null}
-            {wa ? (
-              <a href={wa} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center justify-center gap-2 text-sm">
-                <MessageCircle className="h-4 w-4" /> WhatsApp
-              </a>
-            ) : null}
+            )}
             <a href={agentSiteUrl(a.slug)} className="btn-secondary inline-flex items-center justify-center gap-2 text-sm">
               <Globe className="h-4 w-4" /> Website
             </a>

@@ -3,6 +3,7 @@ import { ActivityIndicator, Dimensions, Image, Linking, ScrollView, Share, Text,
 import { FormScroll } from "../../components/FormScroll";
 import { listingFacts, listingPrice } from "../../components/ListingCard";
 import { Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles } from "../../components/ui";
+import { getContactDetails, recordContact, recordView, type ContactDetails } from "../../lib/buyer";
 import { getListing, sendEnquiry, type ListingDetail } from "../../lib/portal";
 import { formatINR, propertyLabel } from "../../lib/shared";
 import { useSession } from "../../lib/session";
@@ -15,14 +16,19 @@ export function ListingScreen({
   id,
   saved,
   toggleSave,
-  signIn
+  signIn,
+  askDetails
 }: {
   id: string;
   saved: boolean;
   toggleSave: () => void;
   signIn: () => void;
+  /** Opens the name and number page, then comes back here. */
+  askDetails: () => void;
 }) {
   const { session } = useSession();
+  const userId = session?.user.id;
+  const [details, setDetails] = useState<ContactDetails | null>(null);
   const [l, setL] = useState<ListingDetail | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -36,7 +42,19 @@ export function ListingScreen({
     getListing(id)
       .then(setL)
       .catch((e: Error) => setError(e.message));
-  }, [id, session?.user.id]); // reload after sign-in: owners' numbers show only to signed-in people
+  }, [id, userId]); // reload after sign-in: signed out, the database returns only the preview
+
+  useEffect(() => {
+    if (!userId) return;
+    recordView(id).catch(() => {});
+    getContactDetails(userId)
+      .then((d) => {
+        setDetails(d);
+        setName((n) => n || d.name);
+        setPhone((n) => n || d.phone);
+      })
+      .catch(() => {});
+  }, [id, userId]);
 
   if (error) return <View style={styles.content}><ErrorText message={error} /></View>;
   if (l === undefined) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.brand} />;
@@ -59,6 +77,15 @@ export function ListingScreen({
     ["Maintenance", l.maintenance_monthly ? `${formatINR(l.maintenance_monthly)}/month` : null],
     ["RERA", l.rera_number]
   ];
+
+  /** The call never waits for the lead to save, or fails with it. */
+  function contact(channel: "call" | "whatsapp") {
+    if (!l || !phoneNo) return;
+    if (details && !(details.name && details.phone)) return askDetails();
+    recordContact(l.id, channel).catch(() => {});
+    if (channel === "call") Linking.openURL(`tel:${l.agency_phone || phoneNo}`);
+    else openWhatsApp(phoneNo, `Hi, I saw "${l.title}" on Brix4 and I'm interested. ${url}`);
+  }
 
   async function enquire() {
     if (!l) return;
@@ -99,25 +126,22 @@ export function ListingScreen({
         </View>
       </View>
 
+      {session ? (
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
         <Card>
           <Text style={styles.label}>{l.posted_by === "owner" ? "Posted by the owner" : `Listed by ${l.agency_name}`}</Text>
           {phoneNo ? (
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Button title="Call" icon="call" onPress={() => Linking.openURL(`tel:${l.agency_phone || phoneNo}`)} />
+            <>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Button title="Call" icon="call" onPress={() => contact("call")} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button title="WhatsApp" icon="logo-whatsapp" variant="whatsapp" onPress={() => contact("whatsapp")} />
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Button
-                  title="WhatsApp"
-                  icon="logo-whatsapp"
-                  variant="whatsapp"
-                  onPress={() => openWhatsApp(phoneNo, `Hi, I saw "${l.title}" on Brix4 and I'm interested. ${url}`)}
-                />
-              </View>
-            </View>
-          ) : l.posted_by === "owner" && !session ? (
-            <Button title="Sign in to see the owner's number" icon="lock-closed-outline" variant="secondary" onPress={signIn} />
+              <Text style={[styles.rowSub, { fontSize: 12 }]}>When you tap Call or WhatsApp, the {who} gets your name and number.</Text>
+            </>
           ) : (
             <Text style={styles.muted}>Use the form below and the {who} will call you back.</Text>
           )}
@@ -164,6 +188,18 @@ export function ListingScreen({
           )}
         </Card>
       </View>
+      ) : (
+        <View style={{ paddingHorizontal: 16 }}>
+          <Card>
+            <Text style={styles.rowTitle}>Sign in to see this property</Text>
+            <Text style={styles.muted}>See all photos, the full details and the {who}&apos;s phone number. It&apos;s free.</Text>
+            <Button title="Sign in to continue" icon="log-in-outline" onPress={signIn} />
+            <Text style={[styles.rowSub, { fontSize: 12 }]}>
+              Brix4 saves the properties you open, for your own account. The {who} gets your name and number only when you contact them.
+            </Text>
+          </Card>
+        </View>
+      )}
     </FormScroll>
   );
 }

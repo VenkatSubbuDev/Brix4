@@ -20,6 +20,11 @@ export function normalizeIndianPhone(raw: string | null | undefined): string | n
   return digits;
 }
 
+/** A contact number for a person: normalised, or null when it has fewer than 10 digits (same rule as the database). */
+export function contactPhone(raw: string | null | undefined): string | null {
+  return (raw ?? "").replace(/\D/g, "").length >= 10 ? normalizeIndianPhone(raw) : null;
+}
+
 /** "+919845012345" -> "+91 98450 12345". Other formats are returned unchanged. */
 export function formatPhone(phone: string | null | undefined) {
   const n = normalizeIndianPhone(phone);

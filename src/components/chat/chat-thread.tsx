@@ -58,12 +58,12 @@ export function ChatThread({ conversationId, messages, side, otherName }: { conv
 }
 
 /** First message about a listing (signed-in buyers). */
-export function StartChatForm({ propertyId, defaultName }: { propertyId: string; defaultName?: string }) {
+export function StartChatForm({ propertyId, defaultName, defaultPhone }: { propertyId: string; defaultName?: string; defaultPhone?: string }) {
   const [state, action, pending] = useActionState<ChatState, FormData>(startChat.bind(null, propertyId), {});
   return (
     <form action={action} className="space-y-2.5">
       <input name="name" required defaultValue={defaultName} placeholder="Your name" aria-label="Your name" className="input-field" autoComplete="name" />
-      <input name="phone" required type="tel" inputMode="tel" placeholder="Mobile number" aria-label="Mobile number" className="input-field" autoComplete="tel" />
+      <input name="phone" required type="tel" inputMode="tel" defaultValue={defaultPhone} placeholder="Mobile number" aria-label="Mobile number" className="input-field" autoComplete="tel" />
       <textarea name="body" required rows={2} placeholder="Ask about the price, parking, visiting…" aria-label="Message" className="input-field" />
       {state.error ? <p className="text-sm text-rose-600">{state.error}</p> : null}
       <button type="submit" disabled={pending} className="btn-secondary w-full justify-center">

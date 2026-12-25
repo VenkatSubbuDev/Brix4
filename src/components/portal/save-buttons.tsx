@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BellPlus, Check, GitCompare, Heart } from "lucide-react";
+import { recordView } from "@/lib/viewer-actions";
 import { MAX_COMPARE, saved, useSaved } from "./saved";
 
 export function ShortlistButton({ id, className = "" }: { id: string; className?: string }) {
@@ -44,9 +45,19 @@ export function CompareButton({ id }: { id: string }) {
   );
 }
 
-/** Remembers that this listing was viewed. */
-export function RecordView({ id }: { id: string }) {
-  useEffect(() => saved.viewed(id), [id]);
+/** Remembers that this listing was viewed: in this browser, and in the account when signed in. */
+export function RecordView({ id, signedIn }: { id: string; signedIn: boolean }) {
+  useEffect(() => {
+    saved.viewed(id);
+    if (signedIn) recordView("property", id).catch(() => {});
+  }, [id, signedIn]);
+  return null;
+}
+
+export function RecordProjectView({ id }: { id: string }) {
+  useEffect(() => {
+    recordView("project", id).catch(() => {});
+  }, [id]);
   return null;
 }
 

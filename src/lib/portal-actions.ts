@@ -28,6 +28,7 @@ export async function submitPortalInquiry(propertyId: string, _prev: InquiryStat
   if (error) {
     if (error.message.includes("phone")) return { error: "Please enter a valid mobile number." };
     if (error.message.includes("no longer available")) return { error: "This property is no longer available." };
+    if (error.message.includes("Sign in")) return { error: "Please sign in again, then send." };
     return { error: "Couldn't send. Please call or WhatsApp the agent instead." };
   }
   return { ok: true };
