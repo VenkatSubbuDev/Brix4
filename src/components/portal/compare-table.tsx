@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Check, Home, X } from "lucide-react";
-import { propertyLabel } from "@/lib/properties/constants";
+import { propertyLabel, roomFacts } from "@/lib/properties/constants";
 import { listingHeadline, listingPrice, pricePerSqft, type PortalListing } from "@/lib/portal-format";
 import { saved, useSaved } from "./saved";
 import { useListings } from "./saved-lists";
@@ -15,6 +15,7 @@ const ROWS: [string, (l: PortalListing) => string | null][] = [
   ["Bathrooms", (l) => (l.bathrooms ? String(l.bathrooms) : null)],
   ["Furnishing", (l) => (l.furnishing ? propertyLabel("furnishing", l.furnishing) : null)],
   ["Possession", (l) => (l.possession === "ready" ? "Ready to move" : l.possession === "under_construction" ? "Under construction" : null)],
+  ...["For", "Rooms", "Meals"].map((k): [string, (l: PortalListing) => string | null] => [k, (l) => roomFacts(l).find((f) => f[0] === k)?.[1] ?? null]),
   ["Location", (l) => [l.locality, l.city].filter(Boolean).join(", ")],
   ["Project", (l) => l.project_name],
   ["Verified", (l) => (l.verified ? "Yes" : "No")],
@@ -72,7 +73,7 @@ export function CompareTable() {
             </tr>
           </thead>
           <tbody className="divide-y divide-[color:var(--border)]">
-            {ROWS.map(([label, get]) => (
+            {ROWS.filter(([label, get]) => !["For", "Rooms", "Meals"].includes(label) || listings.some(get)).map(([label, get]) => (
               <tr key={label}>
                 <th scope="row" className="p-3 text-left text-xs font-medium text-[color:var(--muted-foreground)]">
                   {label}

@@ -13,7 +13,7 @@ import { PortalFooter } from "@/components/portal/portal-footer";
 import { CompareButton, RecordView, ShortlistButton } from "@/components/portal/save-buttons";
 import { SignInGate } from "@/components/portal/sign-in-gate";
 import { formatDate, formatINR, phoneDigits, whatsappUrl } from "@/lib/format";
-import { propertyLabel } from "@/lib/properties/constants";
+import { propertyLabel, roomFacts } from "@/lib/properties/constants";
 import { getListing, nextVisitDays, listingHeadline, listingPrice, placeSlug, pricePerSqft, similarListings, youtubeEmbed } from "@/lib/portal";
 import { portalUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -56,6 +56,7 @@ export default async function ListingPage({ params }: Props) {
 
   const facts: [string, string][] = [
     ["Type", propertyLabel("type", l.property_type)],
+    ...roomFacts(l),
     l.bedrooms ? ["Bedrooms", `${l.bedrooms} BHK`] : null,
     l.bathrooms ? ["Bathrooms", String(l.bathrooms)] : null,
     l.area_sqft ? ["Area", `${l.area_sqft.toLocaleString("en-IN")} sq ft`] : null,

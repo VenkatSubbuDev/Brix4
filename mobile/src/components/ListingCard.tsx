@@ -1,14 +1,14 @@
 import { Image, Pressable, Text, View } from "react-native";
 import type { Listing } from "../lib/portal";
-import { formatINR, propertyLabel } from "../lib/shared";
+import { formatINR, priceUnit, propertyLabel, roomLine } from "../lib/shared";
 import { Icon, colors, styles } from "./ui";
 
-export function listingPrice(l: Pick<Listing, "price" | "listing_kind">) {
-  return `${formatINR(l.price)}${l.listing_kind === "rent" ? "/month" : ""}`;
+export function listingPrice(l: Pick<Listing, "price" | "listing_kind"> & { property_type?: string }) {
+  return `${formatINR(l.price)}${priceUnit(l)}`;
 }
 
-export function listingFacts(l: Pick<Listing, "bedrooms" | "area_sqft" | "property_type">) {
-  return [l.bedrooms ? `${l.bedrooms} BHK` : null, propertyLabel("type", l.property_type), l.area_sqft ? `${l.area_sqft} sq ft` : null]
+export function listingFacts(l: Pick<Listing, "bedrooms" | "area_sqft" | "property_type" | "pg_for" | "room_sharing" | "meals_included">) {
+  return [l.bedrooms ? `${l.bedrooms} BHK` : null, propertyLabel("type", l.property_type), roomLine(l) || null, l.area_sqft ? `${l.area_sqft} sq ft` : null]
     .filter(Boolean)
     .join(" · ");
 }

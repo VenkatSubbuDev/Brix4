@@ -1,7 +1,7 @@
 // Portal types and helpers that are safe in the browser too (no server imports).
 import { formatINR, parseIndianAmount } from "@/lib/format";
 import { canonicalCity, stateByName } from "@/lib/india-locations";
-import { AMENITIES, FURNISHING, LISTING_PROPERTY_TYPES } from "@/lib/properties/constants";
+import { AMENITIES, FURNISHING, LISTING_PROPERTY_TYPES, ROOM_SHARING, SEARCH_PROPERTY_TYPES, SHARED_LIVING, isSharedLiving, priceUnit, roomSearchWords, typePlural } from "@/lib/properties/constants";
 
 export type PortalListing = {
   id: string;
@@ -34,6 +34,9 @@ export type PortalListing = {
   /** "owner": posted by a private owner (agency_* fields are the owner; phone hidden until the visitor signs in). */
   posted_by: "owner" | "agent";
   featured: boolean;
+  pg_for: string | null;
+  room_sharing: number[] | null;
+  meals_included: boolean | null;
 };
 
 export type PortalListingDetail = Omit<PortalListing, "photo_count"> & {
@@ -85,7 +88,10 @@ export function previewOnly(l: PortalListingDetail): PortalListingDetail {
     available_from: null,
     parking: null,
     pets_allowed: null,
-    agency_rera: null
+    agency_rera: null,
+    pg_for: null,
+    room_sharing: null,
+    meals_included: null
   };
 }
 
@@ -106,6 +112,10 @@ export type PortalFilters = {
   photos: boolean;
   pets: boolean;
   postedBy: "owner" | "agent" | null;
+  /** PGs and shared rooms only. */
+  pgFor: "men" | "women" | null;
+  sharing: number | null;
+  meals: boolean;
   sort: "newest" | "price_low" | "price_high" | "verified";
   page: number;
 };
@@ -150,7 +160,8 @@ export const BUDGETS = {
 
 export const EMPTY_FILTERS: PortalFilters = {
   kind: null, state: null, city: null, locality: null, q: null, type: null, bhk: null, min: null, max: null,
-  furnishing: null, possession: null, amenities: [], verified: false, photos: false, pets: false, postedBy: null, sort: "newest", page: 1
+  furnishing: null, possession: null, amenities: [], verified: false, photos: false, pets: false, postedBy: null,
+  pgFor: null, sharing: null, meals: false, sort: "newest", page: 1
 };
 
 type Params = Record<string, string | string[] | undefined>;
@@ -161,8 +172,13 @@ const flag = (v: string | string[] | undefined) => ["1", "true", "on", "yes"].in
 
 /** Reads /explore?kind=rent&city=Pune&bhk=2&max=40000&amenities=gym,lift into filters, ignoring anything unknown. */
 export function parseFilters(params: Params): PortalFilters {
-  const kind = one(params.kind);
-  const type = one(params.type);
+  // "PG / rooms" in the search box is rent plus the shared type.
+  const pg = one(params.kind) === "pg";
+  const kind = pg ? "rent" : one(params.kind);
+  const type = pg && !isSharedLiving(one(params.type)) ? SHARED_LIVING : one(params.type);
+  const shared = isSharedLiving(type);
+  const pgFor = one(params.for);
+  const sharing = Number(one(params.sharing));
   const bhk = Number(one(params.bhk));
   const sort = one(params.sort);
   const page = Number(one(params.page));
@@ -176,7 +192,7 @@ export function parseFilters(params: Params): PortalFilters {
     city: one(params.city) ? canonicalCity(one(params.city)!.slice(0, 60)) || null : null,
     locality: one(params.locality)?.slice(0, 80) ?? null,
     q: one(params.q)?.slice(0, 80) ?? null,
-    type: LISTING_PROPERTY_TYPES.some((t) => t.value === type) ? type : null,
+    type: SEARCH_PROPERTY_TYPES.some((t) => t.value === type) ? type : null,
     bhk: Number.isInteger(bhk) && bhk >= 1 && bhk <= 4 ? bhk : null,
     min: amount(one(params.min)),
     max: amount(one(params.max)),
@@ -187,6 +203,9 @@ export function parseFilters(params: Params): PortalFilters {
     photos: flag(params.photos),
     pets: flag(params.pets),
     postedBy: by === "owner" || by === "agent" ? by : null,
+    pgFor: shared && (pgFor === "men" || pgFor === "women") ? pgFor : null,
+    sharing: shared && ROOM_SHARING.some((s) => s.value === sharing) ? sharing : null,
+    meals: shared && flag(params.meals),
     sort: sort === "price_low" || sort === "price_high" || sort === "verified" ? sort : "newest",
     page: Number.isInteger(page) && page > 1 && page < 500 ? page : 1
   };
@@ -211,6 +230,9 @@ export function filtersToQuery(f: Partial<PortalFilters>) {
   if (f.photos) q.set("photos", "1");
   if (f.pets) q.set("pets", "1");
   if (f.postedBy) q.set("by", f.postedBy);
+  if (f.pgFor) q.set("for", f.pgFor);
+  if (f.sharing) q.set("sharing", String(f.sharing));
+  if (f.meals) q.set("meals", "1");
   if (f.sort && f.sort !== "newest") q.set("sort", f.sort);
   if (f.page && f.page > 1) q.set("page", String(f.page));
   const s = q.toString();
@@ -219,11 +241,10 @@ export function filtersToQuery(f: Partial<PortalFilters>) {
 
 /** "2 BHK flats for rent in Pune" style heading for the results page. */
 export function describeSearch(f: PortalFilters) {
-  const type = f.type ? (LISTING_PROPERTY_TYPES.find((t) => t.value === f.type)?.label ?? "Properties") : null;
-  const what = [f.bhk ? `${f.bhk}${f.bhk === 4 ? "+" : ""} BHK` : null, type ? `${type.toLowerCase()}s` : f.bhk ? "homes" : "Properties"]
+  const what = [f.bhk ? `${f.bhk}${f.bhk === 4 ? "+" : ""} BHK` : null, f.type ? typePlural(f.type) : f.bhk ? "homes" : "Properties"]
     .filter(Boolean)
     .join(" ");
-  const kind = f.kind === "rent" ? " for rent" : f.kind === "sale" ? " for sale" : "";
+  const kind = isSharedLiving(f.type) ? roomSearchWords(f) : f.kind === "rent" ? " for rent" : f.kind === "sale" ? " for sale" : "";
   const place = f.locality ?? f.q;
   const where = place ? ` in ${place}${f.city ? `, ${f.city}` : ""}` : f.city ? ` in ${f.city}` : f.state ? ` in ${f.state}` : " across India";
   const budget = f.max ? ` under ${formatINR(f.max)}` : f.min ? ` from ${formatINR(f.min)}` : "";
@@ -231,14 +252,16 @@ export function describeSearch(f: PortalFilters) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** "₹45K/month" for rent, "₹1.2 Cr" for sale. */
-export function listingPrice(l: { price: number; listing_kind: string }) {
-  return `${formatINR(l.price)}${l.listing_kind === "rent" ? "/month" : ""}`;
+/** "₹45K/month" for rent, "₹8K/month per bed" for a PG, "₹1.2 Cr" for sale. */
+export function listingPrice(l: { price: number; listing_kind: string; property_type?: string }) {
+  return `${formatINR(l.price)}${priceUnit(l)}`;
 }
 
 /** "3 BHK apartment" / "Plot" / "Office". */
 export function listingHeadline(l: { bedrooms: number | null; property_type: string }) {
   const type = LISTING_PROPERTY_TYPES.find((t) => t.value === l.property_type)?.label ?? "Property";
+  if (l.property_type === "pg_hostel") return type;
+  if (l.property_type === "shared_room") return l.bedrooms ? `Room in a shared ${l.bedrooms} BHK` : type;
   return l.bedrooms ? `${l.bedrooms} BHK ${type.toLowerCase()}` : type;
 }
 

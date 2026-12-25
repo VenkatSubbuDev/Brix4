@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { BadgeCheck, Camera, Home, MapPin, ShieldCheck, UserRound } from "lucide-react";
-import { propertyLabel } from "@/lib/properties/constants";
+import { propertyLabel, roomLine } from "@/lib/properties/constants";
 import { listingHeadline, listingPrice, pricePerSqft, type PortalListing } from "@/lib/portal-format";
 import { CompareButton, ShortlistButton } from "./save-buttons";
 
 export function ListingCard({ listing: l, priority = false }: { listing: PortalListing; priority?: boolean }) {
   const place = [l.locality, l.city].filter(Boolean).join(", ");
   const facts = [
+    roomLine(l) || null,
     l.area_sqft ? `${l.area_sqft.toLocaleString("en-IN")} sq ft` : null,
     pricePerSqft(l),
     l.furnishing ? propertyLabel("furnishing", l.furnishing) : null,

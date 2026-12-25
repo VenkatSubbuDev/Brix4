@@ -195,7 +195,7 @@ export async function createLead(
 // ---------------------------------------------------------------------------
 
 const PROPERTY_COLUMNS =
-  "id, title, property_type, listing_kind, city, state, locality, price, status, bedrooms, area_sqft, furnishing, possession, description, is_public, media_urls, latitude, longitude";
+  "id, title, property_type, listing_kind, city, state, locality, price, status, bedrooms, area_sqft, furnishing, possession, pg_for, room_sharing, meals_included, description, is_public, media_urls, latitude, longitude";
 const ACTIVE_PROPERTY_STATUSES = ["available", "token_received", "under_negotiation"];
 
 export async function getDashboardStats(orgId: string, onlyUserId?: string): Promise<DashboardStats> {
@@ -262,6 +262,9 @@ export type NewProperty = {
   locality: string | null;
   bedrooms: number | null;
   area_sqft: number | null;
+  pg_for: string | null;
+  room_sharing: number[] | null;
+  meals_included: boolean | null;
   is_public: boolean;
   latitude: number | null;
   longitude: number | null;

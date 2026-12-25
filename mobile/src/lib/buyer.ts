@@ -1,6 +1,6 @@
 // Data for the home seeker's account screens. Same tables as brix4.com/account and /my-listings; RLS returns own rows only.
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { addRecent, mergeSaved, searchArgs, searchLabel, searchQuery, fullFilters, type SearchFilters } from "./buyer-logic";
+import { addRecent, mergeSaved, searchArgs, searchLabel, searchQuery, fullFilters, type AppSearch, type SearchFilters } from "./buyer-logic";
 import { getSaved, setSaved, type Listing } from "./portal";
 import { contactPhone } from "./shared";
 import { supabase } from "./supabase";
@@ -171,7 +171,7 @@ export async function getSearches(): Promise<SavedSearch[]> {
 }
 
 /** Saves the current search to the account. Returns an error message, or null. */
-export async function saveSearch(userId: string, f: Pick<SearchFilters, "kind" | "city" | "q" | "bhk">): Promise<string | null> {
+export async function saveSearch(userId: string, f: AppSearch): Promise<string | null> {
   const { count } = await supabase.from("buyer_searches").select("id", { count: "exact", head: true });
   if ((count ?? 0) >= MAX_SEARCHES) return `You can keep ${MAX_SEARCHES} searches. Remove one in Account first.`;
   const { error } = await supabase

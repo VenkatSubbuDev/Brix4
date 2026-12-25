@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { submitKeepingValues } from "@/components/leads/submit";
 import { LocationFields } from "@/components/location-fields";
 import { formatINR } from "@/lib/format";
 import type { PropertyActionState } from "@/lib/properties/actions";
-import { AMENITIES, FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PARKING, PROPERTY_STATUSES } from "@/lib/properties/constants";
+import { AMENITIES, FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PARKING, PG_FOR, PROPERTY_STATUSES, ROOM_SHARING, isSharedLiving } from "@/lib/properties/constants";
 import type { Property, PropertyPrivate } from "@/lib/properties/queries";
 
 type Props = {
@@ -40,6 +40,7 @@ function priceInput(price: number | undefined) {
 
 export function PropertyForm({ action, property: p, owner, submitLabel, defaultCity, defaultState, projects, variant = "agent" }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
+  const [type, setType] = useState<string>(p?.property_type ?? "apartment");
 
   return (
     <form onSubmit={submitKeepingValues(formAction)} className="space-y-6">
@@ -54,11 +55,17 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
             <option value="sale">Sale</option>
           </select>
         </Field>
-        <Field label="Price" hint="Sale: 85 L or 1.2 Cr. Rent: monthly, e.g. 45000">
+        <Field label="Price" hint={
+            type === "pg_hostel"
+              ? "Monthly rent for one bed, from the lowest, e.g. 8000"
+              : type === "shared_room"
+                ? "Monthly rent one person pays, e.g. 12000"
+                : "Sale: 85 L or 1.2 Cr. Rent: monthly, e.g. 45000"
+          }>
           <input name="price" required defaultValue={priceInput(p?.price)} className="input-field" inputMode="decimal" />
         </Field>
         <Field label="Property type">
-          <select name="property_type" defaultValue={p?.property_type ?? "apartment"} className="input-field">
+          <select name="property_type" value={type} onChange={(e) => setType(e.target.value)} className="input-field">
             {LISTING_PROPERTY_TYPES.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -75,6 +82,38 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
             ))}
           </select>
         </Field>
+        {isSharedLiving(type) ? (
+          <>
+            <Field label="Who it's for">
+              <select name="pg_for" defaultValue={p?.pg_for ?? ""} className="input-field">
+                <option value="">Not set</option>
+                {PG_FOR.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Meals">
+              <select name="meals_included" defaultValue={p?.meals_included == null ? "" : p.meals_included ? "yes" : "no"} className="input-field">
+                <option value="">Not set</option>
+                <option value="yes">Included in the rent</option>
+                <option value="no">Not included</option>
+              </select>
+            </Field>
+            <fieldset className="sm:col-span-2">
+              <legend className="text-sm font-medium">Rooms you offer</legend>
+              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                {ROOM_SHARING.map((s) => (
+                  <label key={s.value} className="flex items-center gap-2">
+                    <input type="checkbox" name="room_sharing" value={s.value} defaultChecked={p?.room_sharing?.includes(s.value)} />
+                    {s.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </>
+        ) : null}
         <LocationFields city={p?.city ?? defaultCity} state={p?.state ?? defaultState} locality={p?.locality} cityRequired />
         <Field label="BHK">
           <input name="bedrooms" type="number" min={0} max={20} defaultValue={p?.bedrooms ?? ""} className="input-field" />

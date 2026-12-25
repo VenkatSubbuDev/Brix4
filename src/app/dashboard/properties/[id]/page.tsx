@@ -12,7 +12,7 @@ import { labelFor } from "@/lib/leads/constants";
 import { getOrgProfile } from "@/lib/org";
 import { getProjectOptions } from "@/lib/projects/queries";
 import { deleteProperty, updateProperty } from "@/lib/properties/actions";
-import { propertyLabel } from "@/lib/properties/constants";
+import { priceUnit, propertyLabel, roomLine } from "@/lib/properties/constants";
 import { getProperty } from "@/lib/properties/queries";
 import { getSession } from "@/lib/session";
 import { agentSiteUrl } from "@/lib/site";
@@ -30,12 +30,12 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
   if (!result) notFound();
   const { property: p, ownerDetails, interestedLeads, matchingLeads } = result;
 
-  const price = `${formatINR(p.price)}${p.listing_kind === "rent" ? "/month" : ""}`;
+  const price = `${formatINR(p.price)}${priceUnit(p)}`;
   const siteLink = org?.slug && p.is_public && p.status === "available" ? agentSiteUrl(org.slug) : null;
   const shareText = [
     p.title,
     `${price} · ${[p.locality, p.city].filter(Boolean).join(", ")}`,
-    [p.bedrooms ? `${p.bedrooms} BHK` : null, p.area_sqft ? `${p.area_sqft} sq ft` : null, propertyLabel("furnishing", p.furnishing) !== "—" ? propertyLabel("furnishing", p.furnishing) : null]
+    [roomLine(p) || null, p.bedrooms ? `${p.bedrooms} BHK` : null, p.area_sqft ? `${p.area_sqft} sq ft` : null, propertyLabel("furnishing", p.furnishing) !== "—" ? propertyLabel("furnishing", p.furnishing) : null]
       .filter(Boolean)
       .join(" · "),
     p.latitude != null && p.longitude != null ? `Location: https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` : null,

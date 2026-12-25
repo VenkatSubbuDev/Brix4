@@ -6,7 +6,7 @@ import { DetailSkeleton } from "../components/Skeleton";
 import { getMatchingLeads, getOrgProfile, getProperty, siteUrl } from "../lib/data";
 import { MAX_PHOTOS, addListingPhotos, choosePhotos, currentLocation, removeListingPhoto, saveListingLocation } from "../lib/device";
 import { mapsUrl } from "../lib/logic";
-import { formatINR, labelFor, propertyLabel } from "../lib/shared";
+import { formatINR, labelFor, priceUnit, propertyLabel, roomLine } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { Property } from "../lib/types";
 
@@ -92,8 +92,9 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
 
   if (!p) return error ? <Centered><ErrorText message={error} /></Centered> : <DetailSkeleton />;
 
-  const price = `${formatINR(p.price)}${p.listing_kind === "rent" ? "/month" : ""}`;
+  const price = `${formatINR(p.price)}${priceUnit(p)}`;
   const details = [
+    roomLine(p) || null,
     p.bedrooms ? `${p.bedrooms} BHK` : null,
     p.area_sqft ? `${p.area_sqft} sq ft` : null,
     p.furnishing ? propertyLabel("furnishing", p.furnishing) : null,
