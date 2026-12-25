@@ -125,6 +125,8 @@ jobs:
       ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
       ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
       ANDROID_UPLOAD_PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+      # Phone notifications (see docs/phone-notifications.md). Without it the app builds with them hidden.
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -141,6 +143,14 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      - name: Add the Firebase file for phone notifications
+        if: env.GOOGLE_SERVICES_JSON != ''
+        run: |
+          printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+          if ! node -e "const j=JSON.parse(require('fs').readFileSync('google-services.json','utf8'));if(!j.client.some(c=>c.client_info.android_client_info?.package_name==='com.brix4.app'))process.exit(1)"; then
+            echo "::error::GOOGLE_SERVICES_JSON must be the whole google-services.json file for the Android app com.brix4.app."; exit 1
+          fi
+          echo "EXPO_PUBLIC_PUSH=1" >> "$GITHUB_ENV"
       - name: Generate the native Android project
         run: npx expo prebuild --platform android --no-install
       - name: Build release APK

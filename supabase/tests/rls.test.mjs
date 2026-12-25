@@ -788,5 +788,62 @@ console.log("\nPGs and shared rooms");
   ok(mail.includes("Men PG") && !mail.includes("Women PG") && !mail.includes("Room for anyone"), "email alerts follow the PG filters", mail.slice(0, 200));
 }
 
+// Phone notifications
+{
+  // A stand-in for pg_net: keeps what would have been posted.
+  await db.exec(`create schema if not exists net; create table net.posts (url text, body jsonb, headers jsonb);
+    create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 1000)
+    returns bigint language sql as $f$ insert into net.posts values (url, body, headers) returning 1::bigint $f$;`);
+  const [phone, other] = ["phone-".padEnd(40, "a"), "phone-".padEnd(40, "b")];
+  const posts = async () => (await db.query("select * from net.posts")).rows;
+  const notify = (user, title) => db.query("insert into notifications (user_id, kind, title, body, link) values ($1, 'message', $2, 'Hello', 'https://brix4.com/my-listings')", [user, title]);
+
+  ok(!!(await fails(BUY, "select * from push_tokens")), "phone addresses can't be read");
+  ok(!!(await fails("anon", "select save_push_token($1)", [phone])), "signed out, no phone can be added");
+  await as(BUY, "select save_push_token($1)", [phone]);
+  await notify(BUY, "Before setup");
+  ok((await posts()).length === 0, "nothing is sent before the secrets exist");
+  ok(!!(await fails("anon", "select forget_push_tokens(null, $1)", [[phone]])), "no secret set: phones can't be removed from outside");
+
+  await db.exec("insert into vault.decrypted_secrets values ('push_url', 'https://qa.brix4.com/api/push'), ('push_secret', 's3cret')");
+  await notify(BUY, "Reply");
+  await notify(BUY2, "No phone");
+  let sent = await posts();
+  ok(sent.length === 1 && sent[0].body.messages.length === 1 && sent[0].body.messages[0].token === phone && sent[0].body.messages[0].title === "Reply", "sent only to the person's own phone", JSON.stringify(sent));
+  ok(sent[0]?.headers.Authorization === "Bearer s3cret" && sent[0].url.endsWith("/api/push"), "sent to the website with the secret");
+
+  await as(BUY2, "select save_push_token($1)", [phone]);
+  await db.exec("delete from net.posts");
+  await notify(BUY, "Old user");
+  ok((await posts()).length === 0, "after someone else signs in on the phone, the first person's stop");
+  await as(BUY, "select remove_push_token($1)", [phone]);
+  ok((await db.query("select 1 from push_tokens where token = $1", [phone])).rows.length === 1, "nobody can remove another person's phone");
+
+  await as(BUY2, "select save_push_token($1)", [other]);
+  ok(!!(await fails("anon", "select forget_push_tokens('wrong', $1)", [[other]])), "a wrong secret can't remove phones");
+  await as("anon", "select forget_push_tokens('s3cret', $1)", [[other]]);
+  ok((await db.query("select 1 from push_tokens where token = $1", [other])).rows.length === 0, "the website removes phones without the app");
+
+  // New homes for a saved search, next to the email.
+  await db.query("update buyer_searches set last_alerted_at = now() - interval '3 days' where user_id = $1 and query = '?pg'", [BUY2]);
+  await db.exec("delete from net.posts; delete from notifications where kind = 'new_homes'; delete from email_outbox where kind = 'search_alert'");
+  await db.query("select public.queue_search_alerts()");
+  const home = (await db.query("select title, link from notifications where user_id = $1 and kind = 'new_homes'", [BUY2])).rows;
+  sent = await posts();
+  ok(home.length === 1 && home[0].title === "1 new home: PG for men" && home[0].link === "https://brix4.com/explore?pg", "a saved search match becomes a notification", JSON.stringify(home));
+  ok(sent.some((p) => p.body.messages.some((m) => m.token === phone && m.link === "https://brix4.com/explore?pg")), "and goes to the phone");
+  ok((await one("select count(*)::int as n from email_outbox where kind = 'search_alert' and to_email = 'buyer2@example.com'")).n === 1, "the email is still sent");
+
+  // A real enquiry, and a failing sender must not lose it.
+  await as(A, "select save_push_token($1)", ["agent-".padEnd(40, "c")]);
+  await db.exec("delete from net.posts");
+  await db.query("insert into notifications (user_id, kind, title, body) values ($1, 'lead_assigned', 'Lead assigned to you: Asha', '9999999999')", [A]);
+  sent = await posts();
+  ok(sent.length === 1 && !JSON.stringify(sent[0].body).includes("9999999999"), "a lead's number stays out of the notification");
+  await db.exec("alter table net.posts add constraint broken check (url is null) not valid");
+  await notify(A, "Kept");
+  ok((await one("select count(*)::int as n from notifications where title = 'Kept'")).n === 1, "if sending breaks, the notification itself is kept");
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

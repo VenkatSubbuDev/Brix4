@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { openCrm, openWeb } from "../lib/web";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { PushOffer } from "../components/PushSettings";
 import { Avatar, ErrorText, Icon, LeadRow, colors, styles, type IconName } from "../components/ui";
 import { RowSkeleton, StatsSkeleton } from "../components/Skeleton";
 import { getDashboardStats, getFollowUps, getOrgProfile, getProfileCard, siteUrl as agencySiteUrl } from "../lib/data";
@@ -126,6 +127,7 @@ export function HomeScreen({
 
       <View style={{ paddingHorizontal: 16 }}>
         <ErrorText message={error} />
+        <PushOffer text="Get a notification on this phone when a new lead comes in?" />
       </View>
 
       {data ? (

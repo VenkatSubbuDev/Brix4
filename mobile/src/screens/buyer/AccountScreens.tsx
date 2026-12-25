@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, FlatList, Linking, Pressable, RefreshControl, ScrollView, Switch, Text, View } from "react-native";
 import { FormScroll } from "../../components/FormScroll";
+import { PushOffer, PushSwitch } from "../../components/PushSettings";
 import { ListingCard, listingPrice } from "../../components/ListingCard";
 import { Avatar, Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles, type IconName } from "../../components/ui";
 import {
@@ -147,9 +148,9 @@ function AlertSwitches({ searches, onChange, onError, open, remove }: { searches
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Pressable disabled={!open} onPress={() => open?.(s)} accessibilityRole={open ? "link" : undefined} style={{ flex: 1, gap: 2 }}>
           <Text style={[styles.rowTitle, open ? { color: colors.brand } : null]}>{s.label}</Text>
-          <Text style={styles.rowSub}>Email alerts {s.alerts ? "on" : "off"}</Text>
+          <Text style={styles.rowSub}>Daily alerts {s.alerts ? "on" : "off"}</Text>
         </Pressable>
-        <Switch value={s.alerts} onValueChange={(v) => toggle(s, v)} trackColor={{ true: colors.brand }} accessibilityLabel={`Email alerts for ${s.label}`} />
+        <Switch value={s.alerts} onValueChange={(v) => toggle(s, v)} trackColor={{ true: colors.brand }} accessibilityLabel={`Daily alerts for ${s.label}`} />
       </View>
       {remove ? <TextLink title="Remove" danger onPress={() => remove(s)} /> : null}
     </Card>
@@ -171,7 +172,8 @@ export function SearchesScreen({ openSearch }: { openSearch: (s: SavedSearch) =>
       }
     ]);
   return (
-    <Page title="Saved searches" sub="Tap one to see its homes now. The switch turns its email alerts on or off." error={error} loading={!data} control={control}>
+    <Page title="Saved searches" sub="Tap one to see its homes now. The switch turns its daily alerts on or off." error={error} loading={!data} control={control}>
+      {data?.length ? <PushOffer text="Get a notification on this phone when new homes match your searches?" /> : null}
       {data?.length ? (
         <AlertSwitches searches={data} onChange={setData} onError={setError} open={openSearch} remove={remove} />
       ) : (
@@ -356,6 +358,7 @@ export function BuyerNotificationsScreen() {
     <Page title="Notification settings" sub={`Emails go to ${session?.user.email ?? "your account"}.`} error={error} loading={!data} control={control}>
       {data ? (
         <>
+          <PushSwitch about="New homes for your saved searches, replies, and enquiries on your properties." />
           {data.isOwner ? (
             <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               <View style={{ flex: 1, gap: 2 }}>

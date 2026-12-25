@@ -124,7 +124,8 @@ const sections: { id?: string; title: string; body: React.ReactNode }[] = [
     body: (
       <p>
         Supabase (database, sign-in and file storage), Vercel (hosting), Google (sign-in with Google, and Analytics if you
-        accept) and Microsoft (Clarity, if you accept). They process data only to provide their service to us.
+        accept, and Firebase, which delivers phone notifications if you turn them on in the Android app) and Microsoft
+        (Clarity, if you accept). They process data only to provide their service to us.
       </p>
     )
   },
