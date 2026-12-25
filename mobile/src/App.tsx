@@ -129,6 +129,11 @@ function Main() {
   const refresh = () => setRefreshKey((k) => k + 1);
   usePushTarget(true, (t) => {
     if (t.mode !== "agent") return false;
+    if (t.name === "properties") {
+      setStack([]);
+      setTab("properties");
+      return true;
+    }
     push(t.name === "lead" || t.name === "chat" ? { name: t.name, id: t.id } : { name: t.name });
     return true;
   });
@@ -146,7 +151,7 @@ function Main() {
         {top.name === "lead" ? (
           <LeadScreen key={top.id} id={top.id} onBack={back} openProperty={openProperty} refreshKey={refreshKey} />
         ) : top.name === "property" ? (
-          <PropertyScreen key={top.id} id={top.id} openLead={openLead} />
+          <PropertyScreen key={top.id} id={top.id} openLead={openLead} onChanged={refresh} />
         ) : top.name === "profile" ? (
           <ProfileScreen
             onSaved={() => {

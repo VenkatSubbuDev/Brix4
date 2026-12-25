@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { availabilityUpdate, type AvailabilityChoice } from "./availability";
 import { fieldsFromForm, listingError } from "./form-fields";
 
 export type PropertyActionState = { ok?: boolean; error?: string; message?: string };
@@ -61,6 +62,19 @@ export async function updateProperty(id: string, _prev: PropertyActionState, fd:
 
   revalidateProperties(id);
   return { ok: true, message: "Saved." };
+}
+
+/** Still available, sold, rented (with the day it is free again) or show again. */
+export async function setAvailability(id: string, choice: AvailabilityChoice, freeFrom?: string): Promise<{ error?: string }> {
+  if (!UUID.test(id) || !["still", "sold", "rented", "show"].includes(choice)) return { error: "Listing not found." };
+  const orgId = (await getSession()).org.orgId;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("properties").update(availabilityUpdate(choice, freeFrom)).eq("id", id).eq("org_id", orgId).select("id");
+  if (error) return { error: listingError(error.message) };
+  if (!data?.length) return { error: "You can't edit this listing." };
+  revalidateProperties(id);
+  revalidatePath(`/property/${id}`);
+  return {};
 }
 
 export async function deleteProperty(id: string) {

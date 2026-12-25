@@ -28,6 +28,7 @@ export type Listing = {
   pg_for?: string | null;
   room_sharing?: number[] | null;
   meals_included?: boolean | null;
+  available_from?: string | null;
 };
 
 export type ListingDetail = Listing & {
@@ -43,6 +44,8 @@ export type ListingDetail = Listing & {
   pets_allowed: boolean | null;
   amenities: string[];
   rera_number: string | null;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export const PAGE = 20;

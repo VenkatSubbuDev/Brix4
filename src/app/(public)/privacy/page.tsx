@@ -91,6 +91,17 @@ const sections: { id?: string; title: string; body: React.ReactNode }[] = [
     )
   },
   {
+    title: "Property location and maps",
+    body: (
+      <p>
+        When you tap &quot;Use my current location&quot; while adding a property, we store that point as the property&apos;s place on
+        the map. To fill in the address and to show what is nearby (metro, schools, hospitals), our server sends the point, or the
+        area&apos;s name, to map services that use OpenStreetMap data (Nominatim and Photon), without your name or account. Signed-in
+        visitors can see the property&apos;s place on the map.
+      </p>
+    )
+  },
+  {
     title: "Usage and approximate location",
     body: (
       <p>

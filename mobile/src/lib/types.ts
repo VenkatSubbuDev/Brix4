@@ -76,6 +76,11 @@ export type Property = {
   media_urls: string[] | null;
   latitude: number | null;
   longitude: number | null;
+  district: string | null;
+  available_from: string | null;
+  confirmed_at: string;
+  freshness_asks: number;
+  stale_hidden_at: string | null;
 };
 
 export type DashboardStats = { openLeads: number; newThisWeek: number; wonThisMonth: number; activeListings: number };

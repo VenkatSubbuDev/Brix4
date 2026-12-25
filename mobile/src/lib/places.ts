@@ -1,6 +1,7 @@
 // Prices and reviews of a city or locality: the same public database functions as brix4.com/in/[city]/[locality].
 import { estimateArgs, toEstimate, type EstimateInput } from "./shared";
 import { supabase } from "./supabase";
+import { webUrl } from "./web";
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 
@@ -73,4 +74,24 @@ export async function getEstimate(input: EstimateInput) {
   const { data, error } = await supabase.rpc("portal_price_estimate", estimateArgs(input));
   if (error) throw error;
   return toEstimate(data);
+}
+
+export type Nearby = { groups: { kind: string; label: string; places: { name: string; distance: string }[] }[]; centre: boolean };
+
+/** Metro, schools, hospitals and more near a home, from the website (signed-in people only). Null when it can't be read. */
+export async function getNearby(home: { latitude: number | null; longitude: number | null; locality: string | null; city: string }): Promise<Nearby | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return null;
+    const q = new URLSearchParams({ city: home.city });
+    if (home.locality) q.set("locality", home.locality);
+    if (home.latitude != null && home.longitude != null) {
+      q.set("lat", String(home.latitude));
+      q.set("lng", String(home.longitude));
+    }
+    const res = await fetch(webUrl(`https://brix4.com/api/nearby?${q}`), { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+    return res.ok ? ((await res.json()) as Nearby) : null;
+  } catch {
+    return null;
+  }
 }

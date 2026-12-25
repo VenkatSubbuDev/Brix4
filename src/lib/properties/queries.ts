@@ -30,6 +30,7 @@ export type Property = {
   latitude: number | null;
   longitude: number | null;
   state: string | null;
+  district: string | null;
   amenities: string[];
   video_url: string | null;
   floor_plan_url: string | null;
@@ -43,6 +44,9 @@ export type Property = {
   meals_included: boolean | null;
   verified_at: string | null;
   featured_until: string | null;
+  confirmed_at: string;
+  freshness_asks: number;
+  stale_hidden_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -55,7 +59,7 @@ export type PropertyPrivate = {
 };
 
 export const PROPERTY_COLUMNS =
-  "id, title, property_type, listing_kind, market, city, state, locality, price, status, bedrooms, bathrooms, area_sqft, description, project_name, project_id, tower, floor_number, unit_number, facing, furnishing, possession, rera_number, is_public, media_urls, latitude, longitude, amenities, video_url, floor_plan_url, maintenance_monthly, deposit, available_from, parking, pets_allowed, pg_for, room_sharing, meals_included, verified_at, featured_until, created_at, updated_at";
+  "id, title, property_type, listing_kind, market, city, state, district, locality, price, status, bedrooms, bathrooms, area_sqft, description, project_name, project_id, tower, floor_number, unit_number, facing, furnishing, possession, rera_number, is_public, media_urls, latitude, longitude, amenities, video_url, floor_plan_url, maintenance_monthly, deposit, available_from, parking, pets_allowed, pg_for, room_sharing, meals_included, verified_at, featured_until, confirmed_at, freshness_asks, stale_hidden_at, created_at, updated_at";
 
 export type PropertyFilters = { status?: string; kind?: string; q?: string };
 

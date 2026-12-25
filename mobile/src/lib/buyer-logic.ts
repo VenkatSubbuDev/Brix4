@@ -1,5 +1,5 @@
 // Rules behind the home seeker's account screens. No React Native imports, so they run in tests.
-import { SHARED_LIVING, formatINR, isSharedLiving, priceUnit, propertyLabel, roomFacts, roomSearchWords, startOfIstDay, typePlural } from "./shared";
+import { SHARED_LIVING, formatINR, isSharedLiving, moveInBy, type MoveIn, priceUnit, propertyLabel, roomFacts, roomSearchWords, startOfIstDay, typePlural } from "./shared";
 
 /** What a saved search stores in buyer_searches.filters (same shape as the website's PortalFilters, no page or sort). */
 export type SearchFilters = {
@@ -23,21 +23,22 @@ export type SearchFilters = {
   pgFor: "men" | "women" | null;
   sharing: number | null;
   meals: boolean;
+  moveIn: MoveIn | null;
 };
 
 export const fullFilters = (f: Partial<SearchFilters>): SearchFilters => ({
   kind: null, state: null, city: null, locality: null, q: null, type: null, bhk: null, min: null, max: null, furnishing: null,
   possession: null, amenities: [], verified: false, photos: false, pets: false, postedBy: null,
-  pgFor: null, sharing: null, meals: false, ...f
+  pgFor: null, sharing: null, meals: false, moveIn: null, ...f
 });
 
 /** The filters the app's search screen sets. */
-export type AppSearch = Pick<SearchFilters, "kind" | "city" | "q" | "type" | "bhk" | "max" | "pgFor" | "sharing" | "meals">;
+export type AppSearch = Pick<SearchFilters, "kind" | "city" | "q" | "type" | "bhk" | "max" | "pgFor" | "sharing" | "meals" | "moveIn">;
 
 /** Rent, Buy or PG: switching clears the choices that only fit the other tabs, and keeps the place. */
 export const searchTab = (tab: "rent" | "sale" | "pg", place: { city: string | null; q: string | null }): AppSearch => ({
   kind: tab === "sale" ? "sale" : "rent", type: tab === "pg" ? SHARED_LIVING : null, city: place.city, q: place.q,
-  bhk: null, max: null, pgFor: null, sharing: null, meals: false
+  bhk: null, max: null, pgFor: null, sharing: null, meals: false, moveIn: null
 });
 
 /** "Up to" budget choices for each tab. */
@@ -59,6 +60,7 @@ export function searchQuery(f: AppSearch) {
   if (f.pgFor) p.set("for", f.pgFor);
   if (f.sharing) p.set("sharing", String(f.sharing));
   if (f.meals) p.set("meals", "1");
+  if (f.moveIn) p.set("movein", f.moveIn);
   const s = p.toString();
   return s ? `?${s}` : "";
 }
@@ -83,7 +85,8 @@ export function searchArgs(input: Partial<SearchFilters>, limit: number, offset 
     p_sort: "newest", p_limit: limit, p_offset: offset, p_furnishing: f.furnishing, p_possession: f.possession,
     p_amenities: f.amenities.length ? f.amenities : null, p_verified: f.verified || null, p_photos: f.photos || null, p_pets: f.pets || null,
     p_ids: null, p_since: null, p_agency: null, p_locality: f.locality, p_posted_by: f.postedBy,
-    p_pg_for: f.pgFor, p_sharing: f.sharing, p_meals: f.meals || null
+    p_pg_for: f.pgFor, p_sharing: f.sharing, p_meals: f.meals || null,
+    p_available_by: moveInBy(f.moveIn)
   };
 }
 

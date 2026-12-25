@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BadgeCheck, MessageCircle } from "lucide-react";
 import { FeaturePanel } from "@/components/billing/feature-panel";
 import { ContactButtons } from "@/components/leads/contact-buttons";
+import { AvailabilityButtons } from "@/components/properties/availability-buttons";
 import { FloorPlan, ListingPhotos } from "@/components/properties/listing-photos";
 import { PropertyForm } from "@/components/properties/property-form";
 import { getBilling, getCatalog } from "@/lib/billing/queries";
@@ -11,7 +12,8 @@ import { formatINR, whatsappUrl } from "@/lib/format";
 import { labelFor } from "@/lib/leads/constants";
 import { getOrgProfile } from "@/lib/org";
 import { getProjectOptions } from "@/lib/projects/queries";
-import { deleteProperty, updateProperty } from "@/lib/properties/actions";
+import { deleteProperty, setAvailability, updateProperty } from "@/lib/properties/actions";
+import { availabilityState, availableFromLabel } from "@/lib/properties/availability";
 import { priceUnit, propertyLabel, roomLine } from "@/lib/properties/constants";
 import { getProperty } from "@/lib/properties/queries";
 import { getSession } from "@/lib/session";
@@ -38,6 +40,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
     [roomLine(p) || null, p.bedrooms ? `${p.bedrooms} BHK` : null, p.area_sqft ? `${p.area_sqft} sq ft` : null, propertyLabel("furnishing", p.furnishing) !== "—" ? propertyLabel("furnishing", p.furnishing) : null]
       .filter(Boolean)
       .join(" · "),
+    p.status === "available" ? availableFromLabel(p.available_from) : null,
     p.latitude != null && p.longitude != null ? `Location: https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` : null,
     p.media_urls?.[0] ? `Photo: ${p.media_urls[0]}` : null,
     siteLink ? `More: ${siteLink}` : null
@@ -77,9 +80,15 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
-        <PropertyForm action={updateProperty.bind(null, p.id)} projects={projects} property={p} owner={ownerDetails} submitLabel="Save changes" />
+        <PropertyForm key={`${p.status}${p.is_public}${p.available_from}`} action={updateProperty.bind(null, p.id)} projects={projects} property={p} owner={ownerDetails} submitLabel="Save changes" />
 
         <aside className="space-y-4">
+          {availabilityState(p).choices.length ? (
+            <section className="surface-panel space-y-2">
+              <h2 className="text-sm font-semibold">{availabilityState(p).label}</h2>
+              <AvailabilityButtons id={p.id} listing={p} action={setAvailability} />
+            </section>
+          ) : null}
           {billing && catalog ? (
             <FeaturePanel
               propertyId={p.id}

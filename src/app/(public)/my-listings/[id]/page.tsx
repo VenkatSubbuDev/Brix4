@@ -4,12 +4,14 @@ import { redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { FeaturePanel } from "@/components/billing/feature-panel";
 import { PortalFooter } from "@/components/portal/portal-footer";
+import { AvailabilityButtons } from "@/components/properties/availability-buttons";
 import { ListingPhotos } from "@/components/properties/listing-photos";
 import { PropertyForm } from "@/components/properties/property-form";
 import { getCatalog } from "@/lib/billing/queries";
 import { paymentsConfigured } from "@/lib/billing/razorpay";
 import { getOwnerAccount } from "@/lib/owner";
-import { deleteOwnerListing, updateOwnerListing } from "@/lib/owner-actions";
+import { deleteOwnerListing, setOwnerAvailability, updateOwnerListing } from "@/lib/owner-actions";
+import { availabilityState } from "@/lib/properties/availability";
 import { getProperty } from "@/lib/properties/queries";
 
 export const metadata: Metadata = { title: "Edit listing | Brix4", robots: { index: false } };
@@ -40,8 +42,12 @@ export default async function OwnerListingPage({ params, searchParams }: { param
         </div>
         {added ? <p className="text-sm text-emerald-700 dark:text-emerald-300">Listing saved. Add photos so buyers notice it.</p> : null}
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-          <PropertyForm action={updateOwnerListing.bind(null, p.id)} property={p} submitLabel="Save changes" variant="owner" />
+          <PropertyForm key={`${p.status}${p.is_public}${p.available_from}`} action={updateOwnerListing.bind(null, p.id)} property={p} submitLabel="Save changes" variant="owner" />
           <aside className="space-y-4">
+            <section className="surface-panel space-y-2">
+              <h2 className="text-sm font-semibold">{availabilityState(p).label}</h2>
+              <AvailabilityButtons id={p.id} listing={p} action={setOwnerAvailability} />
+            </section>
             <ListingPhotos orgId={account.org.id} propertyId={p.id} photos={p.media_urls ?? []} latitude={p.latitude} longitude={p.longitude} />
             <FeaturePanel
               propertyId={p.id}

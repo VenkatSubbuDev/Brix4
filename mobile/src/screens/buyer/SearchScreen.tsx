@@ -8,7 +8,7 @@ import { saveSearch } from "../../lib/buyer";
 import { MAX_BUDGETS, searchLabel, searchTab, type AppSearch } from "../../lib/buyer-logic";
 import { getCities, searchListings, type Listing } from "../../lib/portal";
 import { useSession } from "../../lib/session";
-import { ROOM_SHARING, canonicalCity, formatINR, propertyLabel, typePlural } from "../../lib/shared";
+import { MOVE_IN, ROOM_SHARING, canonicalCity, formatINR, propertyLabel, typePlural } from "../../lib/shared";
 
 const BHK = [1, 2, 3, 4];
 const TYPES = { rent: ["apartment", "independent_house", "villa", "commercial_office", "commercial_shop"], sale: ["apartment", "independent_house", "villa", "plot"] };
@@ -181,6 +181,9 @@ export function SearchScreen({
         )}
       </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+        {MOVE_IN.map((m) => (
+          <FilterChip key={m.value} label={m.label} selected={filters.moveIn === m.value} onPress={() => flip("moveIn", m.value, null)} />
+        ))}
         {MAX_BUDGETS[tab].map((n) => (
           <FilterChip key={n} label={`Up to ${formatINR(n)}`} selected={filters.max === n} onPress={() => flip("max", n, null)} />
         ))}

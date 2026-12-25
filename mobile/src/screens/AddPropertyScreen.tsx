@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { FreeFromPicker } from "../components/Availability";
 import { FormScroll } from "../components/FormScroll";
-import { Button, Chip, ChipRow, ErrorText, Field, Icon, colors, styles } from "../components/ui";
+import { SelectField } from "../components/SelectField";
+import { Button, Chip, ChipRow, ErrorText, Field, colors, styles } from "../components/ui";
 import { createProperty, getOrgProfile } from "../lib/data";
 import { MAX_PHOTOS, addListingPhotos, choosePhotos, currentLocation } from "../lib/device";
 import {
@@ -11,11 +13,15 @@ import {
   ROOM_SHARING,
   canonicalCity,
   citySuggestions,
+  districtForCity,
+  districtsOf,
   formatINR,
   isSharedLiving,
+  matchDistrict,
   parseIndianAmount,
   stateByName,
-  stateForCity
+  stateForCity,
+  townsOf
 } from "../lib/shared";
 import { useSession } from "../lib/session";
 
@@ -41,7 +47,8 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
   const [locality, setLocality] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
-  const [showStates, setShowStates] = useState(false);
+  const [district, setDistrict] = useState("");
+  const [freeFrom, setFreeFrom] = useState<string | null>(null);
   const [pin, setPin] = useState<{ latitude: number; longitude: number } | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [ownerName, setOwnerName] = useState("");
@@ -56,7 +63,9 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
     getOrgProfile(orgId)
       .then((p) => {
         if (p?.city) setCity((c) => c || p.city!);
-        if (p?.state || p?.city) setState((s) => s || p?.state || stateForCity(p?.city ?? "")?.name || "");
+        const home = stateByName(p?.state) ?? stateForCity(p?.city ?? "");
+        if (home) setState((s) => s || home.name);
+        if (home && p?.city) setDistrict((d) => d || districtForCity(home.code, p.city!) || "");
       })
       .catch(() => {});
   }, [orgId]);
@@ -69,19 +78,28 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
     .filter(Boolean)
     .join(" ");
 
-  const cityOptions = useMemo(() => {
-    const q = city.trim().toLowerCase();
-    const all = citySuggestions(state || null);
-    if (!q) return all.slice(0, 8);
-    const exact = all.some((c) => c.toLowerCase() === q);
-    return exact ? [] : all.filter((c) => c.toLowerCase().includes(q)).slice(0, 8);
-  }, [city, state]);
+  const code = stateByName(state)?.code;
+  const towns = district ? townsOf(code, district) : citySuggestions(state || null);
 
-  function pickCity(c: string) {
-    const clean = canonicalCity(c);
+  function pickState(name: string) {
+    if (name === state) return;
+    setState(name);
+    setDistrict("");
+    setCity("");
+  }
+
+  function pickDistrict(name: string) {
+    setDistrict(name);
+    const list = townsOf(code, name);
+    setCity((c) => (list.includes(c) ? c : list.length === 1 ? list[0] : ""));
+  }
+
+  function pickCity(raw: string) {
+    const clean = canonicalCity(raw);
     setCity(clean);
-    const s = stateForCity(clean);
-    if (s) setState(s.name);
+    const home = state ? stateByName(state) : stateForCity(clean);
+    if (home && !state) setState(home.name);
+    if (!district) setDistrict(districtForCity(home?.code, clean) ?? "");
   }
 
   async function useMyLocation() {
@@ -91,10 +109,14 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
       const here = await currentLocation();
       if (!here) return;
       setPin({ latitude: here.latitude, longitude: here.longitude });
-      if (here.locality && !locality) setLocality(here.locality);
-      if (here.city) pickCity(here.city);
-      const s = stateByName(here.region);
-      if (s) setState(s.name);
+      if (here.locality) setLocality(here.locality);
+      const town = here.city ? canonicalCity(here.city) : "";
+      const s = stateByName(here.region) ?? stateForCity(town);
+      if (s) {
+        setState(s.name);
+        setDistrict(matchDistrict(s.code, here.district) ?? districtForCity(s.code, town) ?? "");
+        setCity(town);
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -135,6 +157,8 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
         price: parsedPrice,
         city: cleanCity,
         state: stateByName(state)?.name ?? stateForCity(cleanCity)?.name ?? null,
+        district: district || null,
+        available_from: freeFrom,
         locality: locality.trim() || null,
         bedrooms: needsBhk && bhk ? Number.parseInt(bhk, 10) : null,
         area_sqft: areaNum,
@@ -233,6 +257,9 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
         {parsedPrice ? <Text style={[styles.muted, { marginTop: -8 }]}>{formatINR(parsedPrice)}</Text> : null}
         <Field label="Area (sq ft)" placeholder="1250" value={area} onChangeText={setArea} keyboardType="number-pad" />
 
+        <Text style={styles.label}>When is it free?</Text>
+        <FreeFromPicker value={freeFrom} onChange={setFreeFrom} nowLabel="Free now" />
+
         <View style={[styles.card, { gap: 12 }]}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={{ fontWeight: "700", fontSize: 15, color: colors.foreground }}>Location</Text>
@@ -247,41 +274,11 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
             loading={busy === "location"}
             onPress={useMyLocation}
           />
-          <Field label="Locality / area" placeholder="Whitefield" value={locality} onChangeText={setLocality} />
-          <Field label="City" placeholder="Bengaluru" value={city} onChangeText={setCity} onBlur={() => city && pickCity(city)} />
-          {cityOptions.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
-              {cityOptions.map((c) => (
-                <Chip key={c} label={c} onPress={() => pickCity(c)} />
-              ))}
-            </ScrollView>
-          ) : null}
-          <Pressable
-            onPress={() => setShowStates((v) => !v)}
-            style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4 }}
-            accessibilityRole="button"
-          >
-            <Text style={styles.label}>State</Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Text style={{ color: state ? colors.foreground : colors.muted, fontSize: 15 }}>{state || "Choose state"}</Text>
-              <Icon name={showStates ? "chevron-up" : "chevron-down"} color={colors.muted} />
-            </View>
-          </Pressable>
-          {showStates ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {INDIA_STATES.map((s) => (
-                <Chip
-                  key={s.code}
-                  label={s.name}
-                  selected={state === s.name}
-                  onPress={() => {
-                    setState(s.name);
-                    setShowStates(false);
-                  }}
-                />
-              ))}
-            </View>
-          ) : null}
+          <SelectField label="Country" value="India" placeholder="India" options={["India"]} onChange={() => {}} />
+          <SelectField label="State" value={state} placeholder="Choose state" options={INDIA_STATES.map((s) => s.name)} onChange={pickState} />
+          <SelectField label="District" value={district} placeholder={state ? "Choose district" : "Choose the state first"} options={districtsOf(code)} onChange={pickDistrict} disabled={!state} />
+          <SelectField label="City or town" value={city} placeholder={state ? "Choose or type the town" : "Choose the state first"} options={towns} onChange={pickCity} disabled={!state} allowOther />
+          <Field label="Locality / area" placeholder="Whitefield" value={locality} onChangeText={setLocality} hint="Buyers see the metro, schools and hospitals near it. Pinning the location makes the distances exact." />
         </View>
 
         <View style={[styles.card, { gap: 10 }]}>

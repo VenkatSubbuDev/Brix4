@@ -3,11 +3,12 @@ import { ActivityIndicator, Dimensions, Image, Linking, ScrollView, Share, Text,
 import { BookVisit } from "../../components/BookVisit";
 import { FormScroll } from "../../components/FormScroll";
 import { LinkGroup, LinkRow } from "../../components/LinkRows";
+import { NearbyPlaces } from "../../components/NearbyPlaces";
 import { listingFacts, listingPrice } from "../../components/ListingCard";
 import { Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles } from "../../components/ui";
 import { getContactDetails, recordContact, recordView, type ContactDetails } from "../../lib/buyer";
 import { getListing, sendEnquiry, type ListingDetail } from "../../lib/portal";
-import { formatINR, propertyLabel, roomFacts } from "../../lib/shared";
+import { availableFromLabel, formatDate, formatINR, propertyLabel, roomFacts } from "../../lib/shared";
 import { useSession } from "../../lib/session";
 import { webUrl } from "../../lib/web";
 
@@ -78,6 +79,7 @@ export function ListingScreen({
   const comparing = compare.includes(l.id);
   const facts: [string, string | null][] = [
     ["Type", propertyLabel("type", l.property_type)],
+    ["Available from", availableFromLabel(l.available_from) ? formatDate(l.available_from) : null],
     ...roomFacts(l),
     ["Bedrooms", l.bedrooms ? `${l.bedrooms} BHK` : null],
     ["Bathrooms", l.bathrooms ? String(l.bathrooms) : null],
@@ -129,6 +131,7 @@ export function ListingScreen({
         <Text style={[styles.rowTitle, { fontSize: 17 }]}>{l.title}</Text>
         <Text style={styles.rowSub}>{listingFacts(l)}</Text>
         <Text style={styles.rowSub}>{[l.locality, l.city].filter(Boolean).join(", ")}</Text>
+        {availableFromLabel(l.available_from) ? <Text style={{ color: "#92400e", fontWeight: "600" }}>{availableFromLabel(l.available_from)}</Text> : null}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
           <View style={{ flex: 1 }}>
             <Button title={saved ? "Saved" : "Save"} icon={saved ? "heart" : "heart-outline"} variant="secondary" onPress={toggleSave} />
@@ -201,6 +204,8 @@ export function ListingScreen({
             <Text style={styles.muted}>{l.amenities.map((a) => propertyLabel("amenity", a)).join(" · ")}</Text>
           </Card>
         ) : null}
+
+        <NearbyPlaces listing={l} />
 
         <BookVisit propertyId={l.id} who={who} details={details} askDetails={askDetails} />
 

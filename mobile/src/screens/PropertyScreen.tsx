@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { Alert, Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { AvailabilityButtons } from "../components/Availability";
 import { ShareSheet } from "../components/ShareSheet";
 import { Button, Card, Centered, ContactIcons, ErrorText, SectionTitle, StatusPill, colors, openWhatsApp, styles } from "../components/ui";
 import { DetailSkeleton } from "../components/Skeleton";
 import { getMatchingLeads, getOrgProfile, getProperty, siteUrl } from "../lib/data";
 import { MAX_PHOTOS, addListingPhotos, choosePhotos, currentLocation, removeListingPhoto, saveListingLocation } from "../lib/device";
 import { mapsUrl } from "../lib/logic";
-import { formatINR, labelFor, priceUnit, propertyLabel, roomLine } from "../lib/shared";
+import { availabilityState, availableFromLabel, formatINR, labelFor, priceUnit, propertyLabel, roomLine } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { Property } from "../lib/types";
 
 type Match = Awaited<ReturnType<typeof getMatchingLeads>>[number];
 
-export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: string) => void }) {
+export function PropertyScreen({ id, openLead, onChanged }: { id: string; openLead: (id: string) => void; onChanged: () => void }) {
   const { org, session } = useSession();
   const [p, setP] = useState<Property | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
@@ -20,6 +21,8 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"photos" | "location" | null>(null);
   const [shareTo, setShareTo] = useState<Match | null>(null);
+
+  const [version, setVersion] = useState(0); // bumped to read the listing again after a change
 
   useEffect(() => {
     if (!org) return;
@@ -33,7 +36,7 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
         setError((e as Error).message);
       }
     })();
-  }, [org, id]);
+  }, [org, id, version]);
 
   async function addPhotos(source: "camera" | "gallery") {
     if (!org || !p) return;
@@ -106,6 +109,7 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
     p.title,
     `${price} · ${[p.locality, p.city].filter(Boolean).join(", ")}`,
     details.join(" · "),
+    p.status === "available" ? availableFromLabel(p.available_from) : null,
     map ? `Location: ${map}` : null,
     photos[0] ? `Photo: ${photos[0]}` : null,
     site && p.is_public ? `More: ${site}` : null
@@ -125,6 +129,12 @@ export function PropertyScreen({ id, openLead }: { id: string; openLead: (id: st
           <StatusPill status={p.status} label={propertyLabel("status", p.status)} />
         </View>
       </View>
+      {org && availabilityState(p).choices.length ? (
+        <Card>
+          <Text style={styles.label}>{availabilityState(p).label}</Text>
+          <AvailabilityButtons orgId={org.orgId} id={p.id} listing={p} onChanged={() => { setVersion((v) => v + 1); onChanged(); }} />
+        </Card>
+      ) : null}
       {details.length ? <Text style={{ color: colors.foreground }}>{details.join(" · ")}</Text> : null}
       {p.description ? <Text style={{ color: colors.foreground }}>{p.description}</Text> : null}
 

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
@@ -8,11 +9,13 @@ import { BookVisitForm } from "@/components/portal/book-visit";
 import { ContactButtons } from "@/components/portal/contact-buttons";
 import { ContactAgentForm } from "@/components/portal/contact-form";
 import { ListingCard } from "@/components/portal/listing-card";
+import { NearbyPlaces } from "@/components/portal/nearby-places";
 import { EmiCalculator, ReportListing } from "@/components/portal/listing-tools";
 import { PortalFooter } from "@/components/portal/portal-footer";
 import { CompareButton, RecordView, ShortlistButton } from "@/components/portal/save-buttons";
 import { SignInGate } from "@/components/portal/sign-in-gate";
 import { formatDate, formatINR, phoneDigits, whatsappUrl } from "@/lib/format";
+import { availableFromLabel } from "@/lib/properties/availability";
 import { propertyLabel, roomFacts } from "@/lib/properties/constants";
 import { getListing, nextVisitDays, listingHeadline, listingPrice, placeSlug, pricePerSqft, similarListings, youtubeEmbed } from "@/lib/portal";
 import { portalUrl } from "@/lib/site";
@@ -63,7 +66,7 @@ export default async function ListingPage({ params }: Props) {
     perSqft ? ["Price per sq ft", perSqft] : null,
     l.furnishing ? ["Furnishing", propertyLabel("furnishing", l.furnishing)] : null,
     l.possession ? ["Possession", l.possession === "ready" ? "Ready to move" : "Under construction"] : null,
-    l.available_from ? ["Available from", formatDate(l.available_from)] : null,
+    availableFromLabel(l.available_from) ? ["Available from", formatDate(l.available_from)] : null,
     l.deposit ? ["Deposit", formatINR(l.deposit)] : null,
     l.maintenance_monthly ? ["Maintenance", `${formatINR(l.maintenance_monthly)}/month`] : null,
     l.parking ? ["Parking", propertyLabel("parking", l.parking)] : null,
@@ -171,6 +174,9 @@ export default async function ListingPage({ params }: Props) {
               </p>
               <h1 className="mt-1 font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{l.title}</h1>
               <p className="text-sm text-[color:var(--muted-foreground)]">{headline}</p>
+              {availableFromLabel(l.available_from) ? (
+                <p className="mt-1 text-sm font-medium text-amber-800 dark:text-amber-200">{availableFromLabel(l.available_from)}</p>
+              ) : null}
               <p className="mt-1 font-heading text-3xl font-semibold">
                 {listingPrice(l)}
                 {perSqft ? <span className="ml-2 text-sm font-normal text-[color:var(--muted-foreground)]">{perSqft}</span> : null}
@@ -215,6 +221,13 @@ export default async function ListingPage({ params }: Props) {
                   ))}
                 </ul>
               </section>
+            ) : null}
+
+            {/* Signed-in visitors only, so search engines don't use up the free map service. */}
+            {viewer ? (
+              <Suspense fallback={<p className="text-sm text-[color:var(--muted-foreground)]">Finding metro, schools and hospitals nearby…</p>}>
+                <NearbyPlaces listing={l} />
+              </Suspense>
             ) : null}
 
             {l.description ? (

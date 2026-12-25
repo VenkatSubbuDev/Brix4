@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { moveInBy } from "@/lib/properties/availability";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 import { EMPTY_FILTERS, PAGE_SIZE, previewOnly, type PortalFilters, type PortalListing, type PortalListingDetail } from "@/lib/portal-format";
@@ -40,7 +41,8 @@ export async function searchListings(f: PortalFilters, opts: SearchOptions = {})
     p_posted_by: f.postedBy,
     p_pg_for: f.pgFor,
     p_sharing: f.sharing,
-    p_meals: f.meals || null
+    p_meals: f.meals || null,
+    p_available_by: moveInBy(f.moveIn)
   });
   if (error) throw error;
   const rows = (data ?? []) as (PortalListing & { total_count: number })[];

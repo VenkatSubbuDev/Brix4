@@ -845,5 +845,70 @@ console.log("\nPGs and shared rooms");
   ok((await one("select count(*)::int as n from notifications where title = 'Kept'")).n === 1, "if sending breaks, the notification itself is kept");
 }
 
+// Still available? Hidden after two questions without an answer; the date a home is free from.
+{
+  const F = "00000000-0000-4000-8000-00000000f001";
+  const G = "00000000-0000-4000-8000-00000000f002";
+  await db.query("update organizations set subscription_status = 'active' where id = $1", [orgA]);
+  await db.exec("update properties set is_public = false where is_public; delete from email_outbox; delete from notifications");
+  const add = (id, title) => db.query("insert into properties (id, org_id, title, property_type, listing_kind, city, price, status, is_public, created_by) values ($1, $2, $3, 'apartment', 'rent', 'Pune', 30000, 'available', true, $4)", [id, orgA, title, A]);
+  await add(F, "Fresh <flat>");
+  await add(G, "Free flat");
+  const get = (id) => one("select *, confirmed_at > now() - interval '1 minute' as fresh from properties where id = $1", [id]);
+  const run = async () => (await one("select public.queue_listing_checks() as n")).n;
+  const later = (days) => db.query("update properties set confirmed_at = confirmed_at - make_interval(days => $1), freshness_asked_at = freshness_asked_at - make_interval(days => $1) where id in ($2, $3)", [days, F, G]);
+  const mails = async () => (await db.query("select * from email_outbox where kind = 'listing_check'")).rows;
+
+  ok((await run()) === 0, "a new listing isn't asked about");
+  await later(16);
+  await run();
+  let f = await get(F);
+  let m = await mails();
+  ok(f.freshness_asks === 1 && f.is_public, "asked after 15 days, still on the site");
+  ok(new Set(m.map((x) => x.to_email)).size === m.length && m.length > 0 && m[0].subject === "Are your 2 listings still available?", "one email per person for all listings", JSON.stringify(m.map((x) => [x.to_email, x.subject])));
+  ok(m[0].html.includes("Fresh &lt;flat&gt;") && m[0].html.includes(`https://agent.brix4.com/dashboard/properties/${F}`), "with a safe title and a link to each");
+  ok((await db.query("select 1 from notifications where kind = 'listing_check' and user_id = $1", [A])).rows.length === 1, "and one notification");
+  ok((await run()) === 0, "not asked again the same day");
+
+  await as(A, "update properties set is_public = true where id = $1", [G]);
+  let g = await get(G);
+  ok(g.fresh && g.freshness_asks === 0, "Still available resets the clock");
+  await as(A, "update properties set confirmed_at = now() + interval '9 years' where id = $1", [G]);
+  ok((await one("select confirmed_at < now() + interval '1 day' as t from properties where id = $1", [G])).t, "nobody can switch the question off");
+
+  await later(6);
+  await run();
+  ok((await get(F)).freshness_asks === 2 && (await get(F)).is_public, "asked a second time after 5 days");
+  await later(6);
+  await run();
+  f = await get(F);
+  ok(!f.is_public && !!f.stale_hidden_at && f.status === "available", "hidden after two questions without an answer");
+  ok((await mails()).some((x) => x.subject === "We took a listing off Brix4"), "and the owner is told");
+  ok((await as("anon", "select 1 from portal_search(p_ids => array[$1]::uuid[])", [F])).rows.length === 0, "gone from search");
+  await as(A, "update properties set is_public = true where id = $1", [F]);
+  f = await get(F);
+  ok(f.is_public && !f.stale_hidden_at && f.freshness_asks === 0, "Show again brings it back");
+
+  // Rented, free again in two months.
+  await as(A, "update properties set status = 'rented', available_from = current_date + 50 where id = $1", [G]);
+  ok((await as("anon", "select 1 from portal_search(p_ids => array[$1]::uuid[])", [G])).rows.length === 0, "a rented home leaves the site");
+  await db.exec("delete from email_outbox");
+  await run();
+  m = await mails();
+  ok(m.length > 0 && m[0].subject === "Your rented property is free again soon", "asked before it is free again", JSON.stringify(m.map((x) => x.subject)));
+  await later(30);
+  await db.exec("update properties set confirmed_at = now() where id = '" + F + "'");
+  ok((await run()) === 0 && (await get(G)).status === "rented", "asked only once, and never shown by itself");
+
+  await as(A, "update properties set status = 'available' where id = $1", [G]);
+  const ids = async (by) => (await as("anon", `select id, available_from from portal_search(p_available_by => ${by})`)).rows.map((r) => r.id);
+  ok(!(await ids("current_date")).includes(G) && (await ids("current_date")).includes(F), "ready now leaves out homes that are free later");
+  ok((await ids("current_date + 60")).includes(G), "a later move-in finds them");
+  ok(!!(await as("anon", "select available_from from portal_listing($1)", [G])).rows[0].available_from, "the date shows before signing in");
+  ok(!!(await fails(A, "select public.queue_listing_checks()")), "people can't run the job");
+  await db.query("update buyer_searches set alerts = true, filters = filters || '{\"moveIn\": \"1m\"}'");
+  ok(!(await db.query("select public.queue_search_alerts()").then(() => null, (e) => e)), "saved searches with a move-in choice still work");
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
