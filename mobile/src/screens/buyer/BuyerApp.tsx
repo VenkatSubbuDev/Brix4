@@ -1,19 +1,43 @@
 import { useCallback, useEffect, useState } from "react";
-import { openWeb } from "../../lib/web";
-import { ActivityIndicator, BackHandler, FlatList, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import { LinkGroup, LinkRow } from "../../components/LinkRows";
 import { ListingCard } from "../../components/ListingCard";
-import { Button, Card, Icon, colors, styles, type IconName } from "../../components/ui";
+import { Avatar, Button, Card, Icon, colors, styles, type IconName } from "../../components/ui";
+import { askToDeleteAccount, emailHelp, rateApp, shareApp } from "../../lib/app-links";
+import { pushSavedChange, recordViewed, syncShortlist, type SavedSearch } from "../../lib/buyer";
+import { getProfileCard } from "../../lib/data";
 import { useMode } from "../../lib/mode";
 import { getSaved, listingsByIds, toggleSaved, type Listing } from "../../lib/portal";
 import { useSession } from "../../lib/session";
 import { supabase } from "../../lib/supabase";
+import { useNavigation } from "../../lib/useBack";
+import { openWeb } from "../../lib/web";
 import { LoginScreen } from "../LoginScreen";
-import { DELETE_ACCOUNT_URL } from "../MoreScreen";
+import { ProfileScreen } from "../ProfileScreen";
+import { ChatScreen } from "../tools/MessagesScreen";
+import {
+  BuyerMessagesScreen,
+  BuyerNotificationsScreen,
+  EmiScreen,
+  EnquiriesScreen,
+  MyPostsScreen,
+  MyVisitsScreen,
+  RecentScreen,
+  SearchResultsScreen,
+  SearchesScreen
+} from "./AccountScreens";
 import { ListingScreen } from "./ListingScreen";
 import { SearchScreen } from "./SearchScreen";
 
 type Tab = "search" | "saved" | "account";
-type Route = { name: "listing"; id: string } | { name: "login" };
+/** Account pages that show the signed-in user's own data. */
+type PrivatePage = "profile" | "enquiries" | "visits" | "searches" | "messages" | "posts" | "notifications";
+type Route =
+  | { name: "listing"; id: string }
+  | { name: "chat"; id: string }
+  | { name: "results"; search: SavedSearch }
+  | { name: "login"; then?: PrivatePage }
+  | { name: "recent" | "emi" | PrivatePage };
 
 const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] = [
   { key: "search", label: "Search", icon: "search-outline", activeIcon: "search" },
@@ -21,66 +45,102 @@ const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] 
   { key: "account", label: "Account", icon: "person-circle-outline", activeIcon: "person-circle" }
 ];
 
-/** The app for home seekers: the brix4.com search, a shortlist on the phone, and an optional account. */
+/** The app for home seekers: the brix4.com search, a shortlist, and an optional account. */
 export function BuyerApp() {
   const { session } = useSession();
-  const [tab, setTab] = useState<Tab>("search");
-  const [stack, setStack] = useState<Route[]>([]);
+  const userId = session?.user.id;
+  const { tab, setTab, setStack, top, push, back } = useNavigation<Tab, Route>("search");
   const [saved, setSaved] = useState<string[]>([]);
-  const top = stack[stack.length - 1];
+  const [profileKey, setProfileKey] = useState(0);
 
+  // Signed in, the phone's shortlist and the account's are kept the same (also with brix4.com).
   useEffect(() => {
-    getSaved().then(setSaved);
-  }, []);
+    let cancelled = false;
+    (userId ? syncShortlist(userId) : getSaved()).then((ids) => !cancelled && setSaved(ids)).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
-  // Signing in closes the sign-in page.
+  // Signing in replaces the sign-in page with the page the user was heading for, if any.
   useEffect(() => {
-    if (session) setStack((s) => s.filter((r) => r.name !== "login"));
-  }, [session]);
+    if (userId) setStack((s) => s.flatMap((r): Route[] => (r.name !== "login" ? [r] : r.then ? [{ name: r.then }] : [])));
+  }, [userId, setStack]);
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!stack.length) return false;
-      setStack((s) => s.slice(0, -1));
-      return true;
-    });
-    return () => sub.remove();
-  }, [stack.length]);
-
-  const toggle = useCallback(async (id: string) => {
-    const nowSaved = await toggleSaved(id);
-    setSaved((s) => (nowSaved ? [id, ...s] : s.filter((x) => x !== id)));
-  }, []);
-  const push = (r: Route) => setStack((s) => [...s, r]);
-  const back = () => setStack((s) => s.slice(0, -1));
-  const openListing = (id: string) => push({ name: "listing", id });
+  const toggle = useCallback(
+    async (id: string) => {
+      const nowSaved = await toggleSaved(id);
+      setSaved((s) => (nowSaved ? [id, ...s] : s.filter((x) => x !== id)));
+      pushSavedChange(userId, id, nowSaved).catch(() => {});
+    },
+    [userId]
+  );
+  const openListing = useCallback(
+    (id: string) => {
+      setStack((s) => [...s, { name: "listing", id }]);
+      recordViewed(id).catch(() => {});
+    },
+    [setStack]
+  );
+  const signIn = () => push({ name: "login" });
+  const openPrivate = (name: PrivatePage) => push(session ? { name } : { name: "login", then: name });
 
   if (top?.name === "login") return <LoginScreen audience="buyer" onBack={back} />;
 
+  const list = { openListing, saved, toggleSave: toggle };
+  const page = !top ? null : top.name === "listing" ? (
+    <ListingScreen key={top.id} id={top.id} saved={saved.includes(top.id)} toggleSave={() => toggle(top.id)} signIn={signIn} />
+  ) : top.name === "results" ? (
+    <SearchResultsScreen label={top.search.label} filters={top.search.filters} {...list} />
+  ) : top.name === "recent" ? (
+    <RecentScreen {...list} />
+  ) : top.name === "emi" ? (
+    <EmiScreen />
+  ) : top.name === "chat" ? (
+    <ChatScreen key={top.id} id={top.id} openListing={openListing} />
+  ) : top.name === "enquiries" ? (
+    <EnquiriesScreen openListing={openListing} />
+  ) : top.name === "visits" ? (
+    <MyVisitsScreen openListing={openListing} />
+  ) : top.name === "searches" ? (
+    <SearchesScreen openSearch={(search) => push({ name: "results", search })} />
+  ) : top.name === "messages" ? (
+    <BuyerMessagesScreen openChat={(id) => push({ name: "chat", id })} />
+  ) : top.name === "posts" ? (
+    <MyPostsScreen openListing={openListing} />
+  ) : top.name === "notifications" ? (
+    <BuyerNotificationsScreen />
+  ) : (
+    <ProfileScreen
+      agent={false}
+      onPhotoChanged={() => setProfileKey((k) => k + 1)}
+      onSaved={() => {
+        setProfileKey((k) => k + 1);
+        back();
+      }}
+    />
+  );
+
   return (
     <>
-      {top?.name === "listing" ? (
+      {page ? (
         <View style={{ flex: 1 }}>
           <Pressable onPress={back} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 12 }}>
             <Icon name="chevron-back" color={colors.brand} />
             <Text style={{ color: colors.brand, fontWeight: "600", fontSize: 15 }}>Back</Text>
           </Pressable>
-          <ListingScreen
-            key={top.id}
-            id={top.id}
-            saved={saved.includes(top.id)}
-            toggleSave={() => toggle(top.id)}
-            signIn={() => push({ name: "login" })}
-          />
+          {page}
         </View>
       ) : null}
-      <View style={{ flex: 1, display: top ? "none" : "flex" }}>
+      <View style={{ flex: 1, display: page ? "none" : "flex" }}>
         <View style={{ flex: 1 }}>
           <View style={{ flex: 1, display: tab === "search" ? "flex" : "none" }}>
-            <SearchScreen openListing={openListing} saved={saved} toggleSave={toggle} />
+            <SearchScreen openListing={openListing} saved={saved} toggleSave={toggle} signIn={signIn} />
           </View>
           {tab === "saved" ? <SavedScreen ids={saved} openListing={openListing} toggleSave={toggle} /> : null}
-          {tab === "account" ? <BuyerAccount signIn={() => push({ name: "login" })} /> : null}
+          {tab === "account" ? (
+            <BuyerAccount signIn={signIn} openPrivate={openPrivate} openRecent={() => push({ name: "recent" })} openEmi={() => push({ name: "emi" })} goToSaved={() => setTab("saved")} profileKey={profileKey} />
+          ) : null}
         </View>
         <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
           {TABS.map((t) => {
@@ -131,43 +191,82 @@ function SavedScreen({ ids, openListing, toggleSave }: { ids: string[]; openList
   );
 }
 
-function BuyerAccount({ signIn }: { signIn: () => void }) {
+function BuyerAccount({
+  signIn,
+  openPrivate,
+  openRecent,
+  openEmi,
+  goToSaved,
+  profileKey
+}: {
+  signIn: () => void;
+  openPrivate: (page: PrivatePage) => void;
+  openRecent: () => void;
+  openEmi: () => void;
+  goToSaved: () => void;
+  profileKey: number;
+}) {
   const { session } = useSession();
   const { setMode } = useMode();
+  const [card, setCard] = useState<{ name: string | null; avatarUrl: string | null } | null>(null);
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (userId) getProfileCard(userId).then(setCard).catch(() => {});
+    else setCard(null);
+  }, [userId, profileKey]);
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.h1}>Account</Text>
-      <Card>
-        {session ? (
-          <>
-            <Text style={styles.label}>Signed in as</Text>
-            <Text style={styles.muted}>{session.user.email}</Text>
-            <Button title="Log out" variant="secondary" onPress={() => supabase.auth.signOut()} />
-            <Pressable onPress={() => Linking.openURL(DELETE_ACCOUNT_URL)} accessibilityRole="button">
-              <Text style={{ color: colors.danger, fontWeight: "600", textAlign: "center", paddingVertical: 6 }}>Delete my account</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Text style={styles.label}>Sign in to see owners' numbers</Text>
-            <Text style={styles.muted}>Browsing and saving homes works without an account.</Text>
-            <Button title="Sign in or sign up" icon="log-in-outline" onPress={signIn} />
-          </>
-        )}
-      </Card>
-      <Card>
-        <Text style={styles.label}>Own a property?</Text>
-        <Text style={styles.muted}>Post it free on Brix4 and get calls from buyers and tenants directly.</Text>
-        <Button title="Post property free" icon="add-circle-outline" variant="secondary" onPress={() => openWeb("https://brix4.com/post-property")} />
-      </Card>
-      <Card>
-        <Text style={styles.label}>Are you an agent or broker?</Text>
-        <Text style={styles.muted}>Switch to the Brix4 CRM for leads, follow-ups and listings.</Text>
-        <Button title="Switch to agent app" icon="briefcase-outline" variant="secondary" onPress={() => setMode("agent")} />
-      </Card>
-      <Pressable onPress={() => openWeb("https://brix4.com/privacy")} accessibilityRole="link">
-        <Text style={[styles.muted, { textAlign: "center", textDecorationLine: "underline" }]}>Privacy policy</Text>
-      </Pressable>
+      {session ? (
+        <Pressable
+          onPress={() => openPrivate("profile")}
+          accessibilityRole="button"
+          accessibilityLabel="Edit your profile"
+          style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 14 }, pressed && { opacity: 0.85 }]}
+        >
+          <Avatar name={card?.name || session.user.email} url={card?.avatarUrl} size={52} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.rowTitle}>{card?.name || "Add your name"}</Text>
+            <Text style={styles.rowSub} numberOfLines={1}>{session.user.email}</Text>
+          </View>
+          <Text style={{ color: colors.brand, fontWeight: "600" }}>Edit</Text>
+        </Pressable>
+      ) : (
+        <Card>
+          <Text style={styles.label}>Sign in to see owners&apos; numbers</Text>
+          <Text style={styles.muted}>It also keeps your enquiries, saved homes and searches together. Browsing works without an account.</Text>
+          <Button title="Sign in or sign up" icon="log-in-outline" onPress={signIn} />
+        </Card>
+      )}
+
+      <LinkGroup title="My home search">
+        <LinkRow icon="mail-outline" label="My enquiries" onPress={() => openPrivate("enquiries")} />
+        <LinkRow icon="calendar-outline" label="My site visits" onPress={() => openPrivate("visits")} />
+        <LinkRow icon="chatbubbles-outline" label="Messages" onPress={() => openPrivate("messages")} />
+        <LinkRow icon="bookmark-outline" label="Saved searches and alerts" onPress={() => openPrivate("searches")} />
+        <LinkRow icon="heart-outline" label="Saved homes" onPress={goToSaved} />
+        <LinkRow icon="time-outline" label="Recently viewed" onPress={openRecent} />
+        <LinkRow icon="calculator-outline" label="EMI calculator" onPress={openEmi} last />
+      </LinkGroup>
+
+      <LinkGroup title="My property">
+        <LinkRow icon="home-outline" label="My posted properties" onPress={() => openPrivate("posts")} />
+        <LinkRow icon="add-circle-outline" label="Post property free" sub="Get calls from buyers and tenants directly" onPress={() => openWeb("https://brix4.com/post-property")} last />
+      </LinkGroup>
+
+      <LinkGroup title="Settings and help">
+        <LinkRow icon="notifications-outline" label="Notification settings" onPress={() => openPrivate("notifications")} />
+        <LinkRow icon="briefcase-outline" label="Switch to agent app" sub="CRM for agents and brokers" onPress={() => setMode("agent")} />
+        <LinkRow icon="help-circle-outline" label="Help and feedback" onPress={emailHelp} />
+        <LinkRow icon="star-outline" label="Rate the app" onPress={rateApp} />
+        <LinkRow icon="share-social-outline" label="Share the app" onPress={shareApp} />
+        <LinkRow icon="document-text-outline" label="Terms of use" onPress={() => openWeb("https://brix4.com/terms")} />
+        <LinkRow icon="shield-checkmark-outline" label="Privacy policy" onPress={() => openWeb("https://brix4.com/privacy")} last={!session} />
+        {session ? <LinkRow icon="trash-outline" label="Delete my account" danger onPress={askToDeleteAccount} last /> : null}
+      </LinkGroup>
+
+      {session ? <Button title="Log out" icon="log-out-outline" variant="secondary" onPress={() => supabase.auth.signOut()} /> : null}
     </ScrollView>
   );
 }

@@ -4,6 +4,7 @@ import { FormScroll } from "../../components/FormScroll";
 import { Button, Card, Chip, ChipRow, ErrorText, Field, colors, styles } from "../../components/ui";
 import { formatDate, formatINR, parseIndianAmount, phoneDigits } from "../../lib/shared";
 import { useSession } from "../../lib/session";
+import { useBackHandler } from "../../lib/useBack";
 import {
   agreementEnd,
   createRental,
@@ -26,6 +27,10 @@ export function RentalsScreen() {
   const [rentals, setRentals] = useState<Rental[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  useBackHandler(() => {
+    setAdding(false);
+    return true;
+  }, adding);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {

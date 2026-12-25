@@ -4,7 +4,10 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Tex
 import { ListingCard } from "../../components/ListingCard";
 import { MicButton } from "../../components/MicButton";
 import { ErrorText, Icon, SearchBox, colors, styles } from "../../components/ui";
+import { saveSearch } from "../../lib/buyer";
+import { searchLabel } from "../../lib/buyer-logic";
 import { getCities, searchListings, type Listing, type Search } from "../../lib/portal";
+import { useSession } from "../../lib/session";
 import { canonicalCity } from "../../lib/shared";
 
 const BHK = [1, 2, 3, 4];
@@ -13,12 +16,15 @@ const BHK = [1, 2, 3, 4];
 export function SearchScreen({
   openListing,
   saved,
-  toggleSave
+  toggleSave,
+  signIn
 }: {
   openListing: (id: string) => void;
   saved: string[];
   toggleSave: (id: string) => void;
+  signIn: () => void;
 }) {
+  const { session } = useSession();
   const [filters, setFilters] = useState<Search>({ kind: "rent", city: null, q: null, bhk: null });
   const [query, setQuery] = useState("");
   const [cities, setCities] = useState<{ city: string; listings: number }[]>([]);
@@ -90,6 +96,13 @@ export function SearchScreen({
     }
   }
 
+  /** Keeps this search in the account; signed-out visitors are asked to sign in first. */
+  async function saveThisSearch() {
+    if (!session) return signIn();
+    const err = await saveSearch(session.user.id, filters).catch(() => "Couldn't save the search. Try again.");
+    setNote(err ?? `Saved "${searchLabel(filters)}". Find it in Account.`);
+  }
+
   const header = (
     <View style={{ gap: 12, paddingBottom: 4 }}>
       <View style={{ backgroundColor: colors.brand, padding: 16, paddingTop: 18, gap: 12, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 }}>
@@ -155,10 +168,16 @@ export function SearchScreen({
         {note ? <Text style={styles.muted}>{note}</Text> : null}
         <ErrorText message={error} />
         {listings ? (
-          <Text style={styles.muted}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <Text style={[styles.muted, { flexShrink: 1 }]}>
             {total} {total === 1 ? "home" : "homes"} {filters.kind === "rent" ? "for rent" : "for sale"}
             {filters.city ? ` in ${filters.city}` : ""}
           </Text>
+            <Pressable onPress={saveThisSearch} hitSlop={8} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Icon name="bookmark-outline" size={15} color={colors.brand} />
+              <Text style={{ color: colors.brand, fontWeight: "600", fontSize: 13 }}>Save this search</Text>
+            </Pressable>
+          </View>
         ) : null}
       </View>
     </View>

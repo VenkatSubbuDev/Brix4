@@ -4,6 +4,7 @@ import { FormScroll } from "../../components/FormScroll";
 import { Button, Card, Chip, ChipRow, ErrorText, Field, styles } from "../../components/ui";
 import { CAMPAIGN_SOURCES, formatDate, formatINR, labelFor, parseIndianAmount } from "../../lib/shared";
 import { useSession } from "../../lib/session";
+import { useBackHandler } from "../../lib/useBack";
 import { addCampaign, deleteCampaign, endCampaign, getCampaigns, todayInIndia, type Campaign } from "../../lib/tools";
 import { TextLink, Tile, Tiles, ToolHeader } from "./common";
 
@@ -15,6 +16,10 @@ export function CampaignsScreen() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  useBackHandler(() => {
+    setAdding(false);
+    return true;
+  }, adding);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {

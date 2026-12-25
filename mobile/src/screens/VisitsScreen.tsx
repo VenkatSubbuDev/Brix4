@@ -5,6 +5,7 @@ import { RowSkeleton } from "../components/Skeleton";
 import { Button, ErrorText, Icon, colors, styles } from "../components/ui";
 import { FEEDBACK, VISIT_TABS, formatDateTime, formatPhone } from "../lib/shared";
 import { useSession } from "../lib/session";
+import { useBackHandler } from "../lib/useBack";
 import { listVisits, updateVisit, type Visit, type VisitTab } from "../lib/work";
 
 const STATUS_LABEL: Record<Visit["status"], string> = { scheduled: "Scheduled", completed: "Done", cancelled: "Cancelled", no_show: "No-show" };
@@ -17,6 +18,10 @@ export function VisitsScreen({ openLead, openProperty }: { openLead: (id: string
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  useBackHandler(() => {
+    setOpen(null);
+    return true;
+  }, open !== null);
   const { onFocusChange: _reveal, ...keyboardList } = useKeyboardAwareList<Visit>();
 
   const load = useCallback(async () => {

@@ -1,6 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { BackHandler, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { CallPrompt } from "./components/CallPrompt";
 import { Button, Centered, ErrorText, Icon, colors, styles, type IconName } from "./components/ui";
@@ -8,6 +8,8 @@ import { CallProvider } from "./lib/calls";
 import { ModeProvider, useMode } from "./lib/mode";
 import { SessionProvider, useSession } from "./lib/session";
 import { supabase } from "./lib/supabase";
+import { useBackHandler, useNavigation } from "./lib/useBack";
+import { AgentNotificationsScreen, MyPerformanceScreen } from "./screens/AccountPages";
 import { AddLeadScreen } from "./screens/AddLeadScreen";
 import { AddPropertyScreen } from "./screens/AddPropertyScreen";
 import { DealsScreen } from "./screens/DealsScreen";
@@ -39,6 +41,8 @@ type Route =
   | { name: "addLead" }
   | { name: "addProperty" }
   | { name: "profile" }
+  | { name: "performance" }
+  | { name: "notifications" }
   | { name: "visits" }
   | { name: "deals" }
   | { name: ToolName };
@@ -76,6 +80,12 @@ export default function App() {
 function Root() {
   const { ready, mode, setMode } = useMode();
   const { loading, session, org, error, reload } = useSession();
+  // Before the CRM opens, back returns to the welcome screen instead of closing the app.
+  const outside = mode === "agent" && !loading && (!session || !org);
+  useBackHandler(() => {
+    setMode(null);
+    return true;
+  }, outside);
   if (!ready) return null;
   if (!mode) return <WelcomeScreen onChoose={setMode} />;
   if (mode === "buyer") return <BuyerApp />;
@@ -100,29 +110,16 @@ function Root() {
   return <Main />;
 }
 
-/** Bottom tabs plus a small stack for lead and listing pages. Android's back button pops the stack. */
+/** Bottom tabs plus a small stack for lead and listing pages. lib/useBack.ts decides what Android's back button does. */
 function Main() {
-  const [tab, setTab] = useState<Tab>("home");
-  const [stack, setStack] = useState<Route[]>([]);
+  const { tab, setTab, setStack, top, push, back } = useNavigation<Tab, Route>("home");
   const [refreshKey, setRefreshKey] = useState(0);
   const [bucket, setBucket] = useState<Bucket | null>(null);
-  const top = stack[stack.length - 1];
   const [visited, setVisited] = useState<Record<Tab, boolean>>({ home: true, followups: false, leads: false, properties: false, more: false });
   useEffect(() => setVisited((v) => (v[tab] ? v : { ...v, [tab]: true })), [tab]);
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (stack.length === 0) return false;
-      setStack((s) => s.slice(0, -1));
-      return true;
-    });
-    return () => sub.remove();
-  }, [stack.length]);
-
-  const push = (r: Route) => setStack((s) => [...s, r]);
   const openLead = (id: string) => push({ name: "lead", id });
   const openProperty = (id: string) => push({ name: "property", id });
-  const back = () => setStack((s) => s.slice(0, -1));
   const refresh = () => setRefreshKey((k) => k + 1);
 
   const stackView = top ? (
@@ -147,6 +144,10 @@ function Main() {
             }}
             onPhotoChanged={refresh}
           />
+        ) : top.name === "performance" ? (
+          <MyPerformanceScreen />
+        ) : top.name === "notifications" ? (
+          <AgentNotificationsScreen />
         ) : top.name === "visits" ? (
           <VisitsScreen openLead={openLead} openProperty={openProperty} />
         ) : top.name === "deals" ? (
@@ -210,7 +211,7 @@ function Main() {
             <PropertiesScreen openProperty={openProperty} addProperty={() => push({ name: "addProperty" })} refreshKey={refreshKey} />
           </TabPane>
           <TabPane show={tab === "more"} visited={visited.more}>
-            <MoreScreen openProfile={() => push({ name: "profile" })} refreshKey={refreshKey} />
+            <MoreScreen open={(name) => push({ name })} refreshKey={refreshKey} />
           </TabPane>
         </View>
         <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>

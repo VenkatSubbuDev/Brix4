@@ -123,7 +123,7 @@ export async function sendEnquiry(propertyId: string, name: string, phone: strin
   return "Couldn't send. Please call or WhatsApp instead.";
 }
 
-// Shortlist kept on the phone, so it works without an account.
+// Shortlist kept on the phone, so it works without an account. lib/buyer.ts copies it to the account after sign-in.
 const SAVED_KEY = "brix4-saved";
 
 export async function getSaved(): Promise<string[]> {
@@ -135,10 +135,12 @@ export async function getSaved(): Promise<string[]> {
   }
 }
 
+export const setSaved = (ids: string[]) => AsyncStorage.setItem(SAVED_KEY, JSON.stringify(ids));
+
 export async function toggleSaved(id: string): Promise<boolean> {
   const list = await getSaved();
   const saved = !list.includes(id);
   const next = saved ? [id, ...list].slice(0, 100) : list.filter((x) => x !== id);
-  await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next));
+  await setSaved(next);
   return saved;
 }

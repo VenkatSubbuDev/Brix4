@@ -126,3 +126,13 @@ export function parseIndianAmount(raw: string | null | undefined) {
   const value = Math.round(n * mult);
   return value > 0 ? value : null;
 }
+
+/** Monthly EMI for a loan: amount, yearly rate in %, years. */
+export function emi(principal: number, ratePct: number, years: number) {
+  const n = Math.round(years * 12);
+  if (principal <= 0 || n <= 0) return 0;
+  const r = ratePct / 1200;
+  if (r === 0) return principal / n;
+  const f = Math.pow(1 + r, n);
+  return (principal * r * f) / (f - 1);
+}

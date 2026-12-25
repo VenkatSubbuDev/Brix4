@@ -1,6 +1,6 @@
 // Data for the "More tools" screens (rentals, campaigns, messages, reports, team, settings).
 // Same tables and database functions as the web pages in src/app/dashboard/*; RLS decides who sees what.
-import { OPEN_STATUSES, parseIndianAmount, type MessageTemplate } from "./shared";
+import { OPEN_STATUSES, parseIndianAmount, startOfIstDay, type MessageTemplate } from "./shared";
 import { supabase } from "./supabase";
 
 const istToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -189,33 +189,51 @@ export type Conversation = {
   lead_id: string | null;
   title: string;
   buyer_name: string;
+  property_id: string | null;
   last_message_at: string;
+  buyer_read_at: string;
   agency_read_at: string | null;
+  organizations: { name: string } | null;
 };
+const CHAT_COLUMNS = "id, lead_id, title, buyer_name, property_id, last_message_at, buyer_read_at, agency_read_at, organizations(name)";
 export type ChatMessage = { id: string; from_buyer: boolean; body: string; created_at: string };
 
 export const unreadForAgency = (c: Conversation) => !c.agency_read_at || c.last_message_at > c.agency_read_at;
 
+export const unreadForBuyer = (c: Conversation) => c.last_message_at > c.buyer_read_at;
+
+/** The home seeker's own chats (web: /account). */
+export async function buyerConversations(userId: string) {
+  const { data, error } = await supabase
+    .from("conversations")
+    .select(CHAT_COLUMNS)
+    .eq("buyer_id", userId)
+    .order("last_message_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return (data ?? []) as unknown as Conversation[];
+}
+
 export async function orgConversations(orgId: string) {
   const { data, error } = await supabase
     .from("conversations")
-    .select("id, lead_id, title, buyer_name, last_message_at, agency_read_at")
+    .select(CHAT_COLUMNS)
     .eq("org_id", orgId)
     .order("last_message_at", { ascending: false })
     .limit(200);
   if (error) throw error;
-  return (data ?? []) as Conversation[];
+  return (data ?? []) as unknown as Conversation[];
 }
 
 export async function getChat(id: string) {
   const [{ data: conv, error }, { data: messages }] = await Promise.all([
-    supabase.from("conversations").select("id, lead_id, title, buyer_name, last_message_at, agency_read_at").eq("id", id).maybeSingle(),
+    supabase.from("conversations").select(CHAT_COLUMNS).eq("id", id).maybeSingle(),
     supabase.from("messages").select("id, from_buyer, body, created_at").eq("conversation_id", id).order("created_at").limit(500)
   ]);
   if (error) throw error;
   if (!conv) return null;
   supabase.rpc("mark_conversation_read", { p_conversation: id }).then(() => {});
-  return { conversation: conv as Conversation, messages: (messages ?? []) as ChatMessage[] };
+  return { conversation: conv as unknown as Conversation, messages: (messages ?? []) as ChatMessage[] };
 }
 
 export async function sendChatMessage(conversationId: string, body: string) {
@@ -276,6 +294,58 @@ export async function getReport(orgId: string, days: number): Promise<Report> {
       ? Math.round(won.reduce((n, l) => n + (new Date(l.updated_at).getTime() - new Date(l.created_at).getTime()) / 86400000, 0) / won.length)
       : null
   };
+}
+
+export type MyPerformance = {
+  openLeads: number;
+  overdue: number;
+  leadsAdded: number;
+  calls: number;
+  connected: number;
+  whatsapps: number;
+  visitsDone: number;
+  visitsAhead: number;
+  won: number;
+  deals: number;
+};
+
+/** One person's own numbers, counted like team_performance (which only owners and managers can call). */
+export async function getMyPerformance(orgId: string, userId: string, days: number): Promise<MyPerformance> {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const now = new Date().toISOString();
+  const head = { count: "exact", head: true } as const;
+  const leads = () => supabase.from("leads").select("id", head).eq("org_id", orgId);
+  const logs = () => supabase.from("lead_interactions").select("id", head).eq("org_id", orgId).eq("created_by", userId).gte("created_at", since);
+  const visits = () =>
+    supabase.from("visits").select("id", head).eq("org_id", orgId).or(`assigned_to.eq.${userId},and(assigned_to.is.null,created_by.eq.${userId})`);
+  const results = await Promise.all([
+    leads().eq("assigned_to", userId).in("status", OPEN_STATUSES),
+    leads().eq("assigned_to", userId).in("status", OPEN_STATUSES).lt("next_follow_up_at", startOfIstDay().toISOString()),
+    leads().eq("created_by", userId).gte("created_at", since),
+    logs().eq("kind", "call"),
+    logs().eq("kind", "call").eq("outcome", "connected"),
+    logs().eq("kind", "whatsapp"),
+    visits().eq("status", "completed").gte("scheduled_for", since),
+    visits().eq("status", "scheduled").gte("scheduled_for", now),
+    logs().eq("kind", "status_change").like("note", "%→ won%"),
+    supabase.from("deals").select("id, leads!inner(assigned_to)", head).eq("org_id", orgId).eq("leads.assigned_to", userId).neq("status", "cancelled").gte("created_at", since)
+  ]);
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message || "Couldn't load your numbers.");
+  const [openLeads, overdue, leadsAdded, calls, connected, whatsapps, visitsDone, visitsAhead, won, deals] = results.map((r) => r.count ?? 0);
+  return { openLeads, overdue, leadsAdded, calls, connected, whatsapps, visitsDone, visitsAhead, won, deals };
+}
+
+/** profiles.email_new_enquiries: the email owners and managers get for each new enquiry. */
+export async function getEnquiryEmails(userId: string) {
+  const { data, error } = await supabase.from("profiles").select("email_new_enquiries").eq("id", userId).maybeSingle();
+  if (error) throw error;
+  return (data?.email_new_enquiries as boolean | undefined) ?? true;
+}
+
+export async function setEnquiryEmails(userId: string, on: boolean) {
+  const { error } = await supabase.from("profiles").update({ email_new_enquiries: on }).eq("id", userId);
+  if (error) throw error;
 }
 
 // ---------------------------------------------------------------------------

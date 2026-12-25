@@ -5,6 +5,7 @@ import { RowSkeleton } from "../components/Skeleton";
 import { Button, ErrorText, Icon, colors, styles } from "../components/ui";
 import { DEAL_STATUSES, commission, dealStatusLabel, formatDate, formatINR, parseIndianAmount } from "../lib/shared";
 import { useSession } from "../lib/session";
+import { useBackHandler } from "../lib/useBack";
 import { openCrm } from "../lib/web";
 import { listDeals, summarizeDeals, updateDeal, type Deal } from "../lib/work";
 
@@ -22,6 +23,10 @@ export function DealsScreen({ openLead }: { openLead: (id: string) => void }) {
   const [stage, setStage] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  useBackHandler(() => {
+    setOpen(null);
+    return true;
+  }, open !== null);
   const { onFocusChange: _reveal, ...keyboardList } = useKeyboardAwareList<Deal>();
 
   const load = useCallback(async () => {

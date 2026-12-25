@@ -64,8 +64,9 @@ export function MessagesScreen({ openChat }: { openChat: (id: string) => void })
   );
 }
 
-/** One chat with a buyer. Replies go out as the agency; the buyer is emailed and notified. */
-export function ChatScreen({ id, openLead }: { id: string; openLead: (id: string) => void }) {
+/** One chat, for the agency (with openLead) or for the home seeker (with openListing). The database decides who the sender is. */
+export function ChatScreen({ id, openLead, openListing }: { id: string; openLead?: (id: string) => void; openListing?: (id: string) => void }) {
+  const asBuyer = !openLead;
   const [chat, setChat] = useState<{ conversation: Conversation; messages: ChatMessage[] } | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -105,9 +106,14 @@ export function ChatScreen({ id, openLead }: { id: string; openLead: (id: string
   return (
     <View style={[styles.screen, { paddingBottom: keyboard }]}>
       <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 2 }}>
-        <Text style={styles.h1}>{c.buyer_name}</Text>
+        <Text style={styles.h1}>{asBuyer ? (c.organizations?.name ?? "Agent") : c.buyer_name}</Text>
         <Text style={styles.muted}>{c.title}</Text>
-        {c.lead_id ? (
+        {asBuyer && c.property_id && openListing ? (
+          <Pressable onPress={() => openListing(c.property_id!)} accessibilityRole="link">
+            <Text style={{ color: colors.brand, fontWeight: "600" }}>Open the listing</Text>
+          </Pressable>
+        ) : null}
+        {openLead && c.lead_id ? (
           <Pressable onPress={() => openLead(c.lead_id!)} accessibilityRole="link">
             <Text style={{ color: colors.brand, fontWeight: "600" }}>Open the lead</Text>
           </Pressable>
@@ -120,13 +126,15 @@ export function ChatScreen({ id, openLead }: { id: string; openLead: (id: string
         data={chat.messages}
         keyExtractor={(m) => m.id}
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
-        renderItem={({ item: m }) => (
+        renderItem={({ item: m }) => {
+          const theirs = m.from_buyer !== asBuyer;
+          return (
           <View
             style={{
-              alignSelf: m.from_buyer ? "flex-start" : "flex-end",
+              alignSelf: theirs ? "flex-start" : "flex-end",
               maxWidth: "82%",
-              backgroundColor: m.from_buyer ? colors.surface : colors.brand,
-              borderWidth: m.from_buyer ? 1 : 0,
+              backgroundColor: theirs ? colors.surface : colors.brand,
+              borderWidth: theirs ? 1 : 0,
               borderColor: colors.border,
               borderRadius: 14,
               paddingHorizontal: 12,
@@ -134,20 +142,21 @@ export function ChatScreen({ id, openLead }: { id: string; openLead: (id: string
               gap: 2
             }}
           >
-            <Text style={{ color: m.from_buyer ? colors.foreground : "#fff", fontSize: 15 }}>{m.body}</Text>
-            <Text style={{ color: m.from_buyer ? colors.muted : "rgba(255,255,255,0.75)", fontSize: 11 }}>{formatDateTime(m.created_at)}</Text>
+            <Text style={{ color: theirs ? colors.foreground : "#fff", fontSize: 15 }}>{m.body}</Text>
+            <Text style={{ color: theirs ? colors.muted : "rgba(255,255,255,0.75)", fontSize: 11 }}>{formatDateTime(m.created_at)}</Text>
           </View>
-        )}
+          );
+        }}
       />
       <ErrorText message={error} />
       <View style={{ flexDirection: "row", gap: 8, padding: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Write a reply"
+          placeholder={asBuyer ? "Write a message" : "Write a reply"}
           placeholderTextColor={colors.muted}
           multiline
-          accessibilityLabel="Reply"
+          accessibilityLabel="Message"
           style={[styles.input, { flex: 1, maxHeight: 120 }]}
         />
         <View style={{ justifyContent: "flex-end" }}>
