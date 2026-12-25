@@ -20,6 +20,14 @@ export const supabase = createClient(url || "http://localhost:54321", anonKey ||
   }
 });
 
+/**
+ * For password reset emails only. The main client's email links work only inside this app; these open on the website.
+ */
+export const createResetClient = () =>
+  createClient(url || "http://localhost:54321", anonKey || "not-configured", {
+    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "brix4-reset" }
+  });
+
 // Only refresh the token while the app is in the foreground.
 AppState.addEventListener("change", (state) => {
   if (state === "active") supabase.auth.startAutoRefresh();
