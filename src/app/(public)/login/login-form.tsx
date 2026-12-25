@@ -80,6 +80,12 @@ export function LoginForm({ next, notice, disabled }: { next: string; notice?: s
             />
           </label>
 
+          <p className="text-right text-sm">
+            <Link href="/login/forgot" className="font-medium text-[color:var(--brand)]">
+              Forgot password?
+            </Link>
+          </p>
+
           {error ? <p className="text-sm text-rose-600 dark:text-rose-300">{error}</p> : null}
 
           <button type="submit" className="btn-primary w-full justify-center" disabled={loading || disabled}>
