@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { distanceLabel, nearest, readAddress, type Feature } from "./place-format";
+import { findArea, distanceLabel, nearest, readAddress, type Feature } from "./place-format";
 
 const at = (name: string | undefined, lat: number, lng: number): Feature => ({ properties: { name }, geometry: { coordinates: [lng, lat] } });
 
@@ -35,4 +35,14 @@ test("a map address becomes our state, district, city and locality", () => {
   );
   assert.equal(readAddress({ country_code: "np", state: "Bagmati" }), null);
   assert.equal(readAddress(undefined), null);
+});
+
+test("an area is only used when it is the right one, never the middle of the city", () => {
+  const hyd = { lat: 17.385, lng: 78.487 };
+  const find = (rows: ReturnType<typeof at>[], area: string) => findArea(rows, area, "Hyderabad", hyd);
+  assert.deepEqual(find([at("Hyderabad", 17.385, 78.487), at("Kokapet", 17.395, 78.337)], "Kokapet"), { lat: 17.395, lng: 78.337 });
+  assert.equal(find([at("Hyderabad", 17.385, 78.487)], "Kokapet"), null);
+  assert.equal(find([at("Kokapet", 12.97, 77.59)], "Kokapet"), null); // same name, another city
+  assert.deepEqual(find([at("Gachibowli", 17.44, 78.349)], "Gachibowli Phase 2"), { lat: 17.44, lng: 78.349 });
+  assert.deepEqual(find([at("Old Kokapet", 17.39, 78.4), at("Kokapet", 17.395, 78.337)], "kokapet"), { lat: 17.395, lng: 78.337 });
 });

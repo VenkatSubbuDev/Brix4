@@ -62,3 +62,25 @@ export function readAddress(a: Record<string, string | undefined> | null | undef
   const locality = [a.suburb, a.neighbourhood, a.residential, a.quarter, a.village, a.road].find((v) => v && canonicalCity(v) !== city) ?? null;
   return { state: state.name, district, city, locality: locality?.slice(0, 80) ?? null };
 }
+
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * The locality among the map's answers: the same name (or one inside the other, as in "Electronic City Phase 1") and
+ * within 60 km of its city. Null rather than a guess, because buyers trust the distances shown from it.
+ */
+export function findArea(features: Feature[], locality: string, city: string, centre: { lat: number; lng: number }): { lat: number; lng: number } | null {
+  const want = plain(locality);
+  const town = plain(city);
+  if (want.length < 3) return null;
+  const hits = features.flatMap((f) => {
+    const at = f.geometry?.coordinates;
+    const name = plain(f.properties?.name ?? "");
+    if (!at || name.length < 3 || (name === town && want !== town)) return [];
+    if (!name.includes(want) && !want.includes(name)) return [];
+    const km = kmBetween(centre.lat, centre.lng, at[1], at[0]);
+    return km <= 60 ? [{ lat: at[1], lng: at[0], exact: name === want, km }] : [];
+  });
+  hits.sort((a, b) => Number(b.exact) - Number(a.exact) || a.km - b.km);
+  return hits.length ? { lat: hits[0].lat, lng: hits[0].lng } : null;
+}
