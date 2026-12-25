@@ -269,21 +269,22 @@ export type NewProperty = {
 
 /** Saves a listing (and the private owner details, if given). Same rules as the web's createProperty. */
 /** The database's listing-limit error without its code word. */
-function listingError(message: string) {
-  return message.startsWith("PLAN_LIMIT: ") ? `${message.slice(12)} Change your plan at agent.brix4.com (Plan & billing).` : message;
+function listingError(message: string, hint = "Change your plan at agent.brix4.com (Plan & billing).") {
+  return message.startsWith("PLAN_LIMIT: ") ? `${message.slice(12)} ${hint}` : message;
 }
 
 export async function createProperty(
   orgId: string,
   p: NewProperty,
-  owner: { owner_name: string | null; owner_phone: string | null }
+  owner: { owner_name: string | null; owner_phone: string | null },
+  limitHint?: string
 ): Promise<{ id?: string; error?: string }> {
   const { data, error } = await supabase
     .from("properties")
     .insert({ ...p, org_id: orgId, status: "available" })
     .select("id")
     .single();
-  if (error) return { error: listingError(error.message) };
+  if (error) return { error: listingError(error.message, limitHint) };
   if (owner.owner_name || owner.owner_phone) {
     const { error: ownerError } = await supabase.from("property_private").upsert({ property_id: data.id, org_id: orgId, ...owner });
     if (ownerError) return { id: data.id, error: `Listing saved, but the owner details weren't: ${ownerError.message}` };

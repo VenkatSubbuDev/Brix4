@@ -13,7 +13,7 @@ const TIMES = [
   { h: 18.5, label: "6:30 pm" }
 ];
 
-function dayLabel(offset: number, now: Date) {
+export function dayLabel(offset: number, now: Date) {
   if (offset === 0) return "Today";
   if (offset === 1) return "Tomorrow";
   const d = new Date(startOfIstDay(now, offset).getTime() + IST_OFFSET_MS);

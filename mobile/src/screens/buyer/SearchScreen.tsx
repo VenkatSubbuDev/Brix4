@@ -17,12 +17,14 @@ export function SearchScreen({
   openListing,
   saved,
   toggleSave,
-  signIn
+  signIn,
+  openArea
 }: {
   openListing: (id: string) => void;
   saved: string[];
   toggleSave: (id: string) => void;
   signIn: () => void;
+  openArea: (city: string, locality: string | null) => void;
 }) {
   const { session } = useSession();
   const [filters, setFilters] = useState<Search>({ kind: "rent", city: null, q: null, bhk: null });
@@ -167,6 +169,12 @@ export function SearchScreen({
       <View style={{ paddingHorizontal: 16, gap: 4 }}>
         {note ? <Text style={styles.muted}>{note}</Text> : null}
         <ErrorText message={error} />
+        {filters.city ? (
+          <Pressable onPress={() => openArea(filters.city!, null)} hitSlop={6} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4 }}>
+            <Icon name="trending-up-outline" size={15} color={colors.brand} />
+            <Text style={{ color: colors.brand, fontWeight: "600", fontSize: 13 }}>Prices and localities in {filters.city}</Text>
+          </Pressable>
+        ) : null}
         {listings ? (
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <Text style={[styles.muted, { flexShrink: 1 }]}>

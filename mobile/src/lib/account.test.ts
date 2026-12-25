@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { backStep, visitTab } from "./back";
-import { addRecent, mergeSaved, searchArgs, searchLabel, searchQuery, splitVisits } from "./buyer-logic";
+import { addRecent, compareRows, hourLabel, mergeSaved, searchArgs, searchLabel, searchQuery, splitVisits, toggleCompare, trendSeries, visitTime, visitTimeOk } from "./buyer-logic";
 import { contactPhone, emi } from "./shared";
 
 /** Presses back until the app closes, with `gap` ms between presses. */
@@ -87,4 +87,32 @@ test("contactPhone refuses numbers an agent couldn't call", () => {
   assert.equal(contactPhone(""), null);
   assert.equal(contactPhone(null), null);
   assert.equal(contactPhone("97400 77701"), "+919740077701");
+});
+
+test("compare holds four homes and leaves out rows nobody has", () => {
+  assert.deepEqual(toggleCompare(["a", "b"], "a"), ["b"]);
+  assert.deepEqual(toggleCompare(["a"], "b"), ["a", "b"]);
+  assert.equal(toggleCompare(["a", "b", "c", "d"], "e"), null);
+  const home = { price: 32000, listing_kind: "rent" as const, property_type: "apartment", bedrooms: 2, bathrooms: null, area_sqft: 950, furnishing: null, locality: "Baner", city: "Pune", verified: false, agency_name: "Sample", posted_by: "agent" as const };
+  const rows = compareRows([{ ...home, amenities: ["gym"] }, home]);
+  assert.deepEqual(rows.find((r) => r.label === "Gym")?.values, ["Yes", "—"]);
+  assert.equal(rows.some((r) => r.label === "Bathrooms" || r.label === "Price per sq ft"), false);
+});
+
+test("a price trend needs two months and measures first to last", () => {
+  const month = (m: string, rent: number | null) => ({ month: m, median_rent: rent, sale_price_per_sqft: null });
+  assert.equal(trendSeries([month("2026-10-01", 20000), month("2026-11-01", null)], "rent"), null);
+  const s = trendSeries([month("2026-09-01", 20000), month("2026-10-01", null), month("2026-11-01", 25000)], "rent");
+  assert.equal(s?.change, 25);
+  assert.deepEqual(s?.bars.map((b) => b.share), [0.8, 1]);
+  assert.equal(trendSeries([month("2026-09-01", 1), month("2026-11-01", 2)], "sale"), null);
+});
+
+test("visit times are India time and at least an hour ahead", () => {
+  const now = new Date("2026-12-25T05:00:00Z"); // 10:30 am in India
+  assert.equal(visitTime(now, 0, 11).toISOString(), "2026-12-25T05:30:00.000Z");
+  assert.equal(visitTimeOk(now, visitTime(now, 0, 11)), false);
+  assert.equal(visitTimeOk(now, visitTime(now, 0, 12)), true);
+  assert.equal(visitTime(now, 1, 9).toISOString(), "2026-12-26T03:30:00.000Z");
+  assert.deepEqual([9, 12, 19].map(hourLabel), ["9 am", "12 pm", "7 pm"]);
 });

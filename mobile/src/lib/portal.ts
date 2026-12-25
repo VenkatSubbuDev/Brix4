@@ -22,6 +22,8 @@ export type Listing = {
   agency_whatsapp: string | null;
   posted_by: "owner" | "agent";
   featured: boolean;
+  possession?: string | null;
+  amenities?: string[] | null;
 };
 
 export type ListingDetail = Listing & {

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Dimensions, Image, Linking, ScrollView, Share, Text, View } from "react-native";
+import { BookVisit } from "../../components/BookVisit";
 import { FormScroll } from "../../components/FormScroll";
+import { LinkGroup, LinkRow } from "../../components/LinkRows";
 import { listingFacts, listingPrice } from "../../components/ListingCard";
 import { Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles } from "../../components/ui";
 import { getContactDetails, recordContact, recordView, type ContactDetails } from "../../lib/buyer";
@@ -17,7 +19,11 @@ export function ListingScreen({
   saved,
   toggleSave,
   signIn,
-  askDetails
+  askDetails,
+  compare,
+  toggleCompare,
+  openCompare,
+  openArea
 }: {
   id: string;
   saved: boolean;
@@ -25,6 +31,11 @@ export function ListingScreen({
   signIn: () => void;
   /** Opens the name and number page, then comes back here. */
   askDetails: () => void;
+  /** Homes picked to compare. */
+  compare: string[];
+  toggleCompare: () => void;
+  openCompare: () => void;
+  openArea: (city: string, locality: string | null) => void;
 }) {
   const { session } = useSession();
   const userId = session?.user.id;
@@ -64,6 +75,7 @@ export function ListingScreen({
   const phoneNo = l.agency_whatsapp || l.agency_phone;
   const who = l.posted_by === "owner" ? "owner" : "agent";
   const url = webUrl(`https://brix4.com/property/${l.id}`);
+  const comparing = compare.includes(l.id);
   const facts: [string, string | null][] = [
     ["Type", propertyLabel("type", l.property_type)],
     ["Bedrooms", l.bedrooms ? `${l.bedrooms} BHK` : null],
@@ -126,6 +138,22 @@ export function ListingScreen({
         </View>
       </View>
 
+      <View style={{ paddingHorizontal: 16 }}>
+        <LinkGroup>
+          <LinkRow icon="trending-up-outline" label={`Prices and reviews in ${l.locality || l.city}`} onPress={() => openArea(l.city, l.locality)} last={!session} />
+          {session ? (
+            <LinkRow
+              icon={comparing ? "checkmark-circle" : "git-compare-outline"}
+              label={comparing ? "Added to compare" : "Add to compare"}
+              sub={comparing ? "Tap to remove" : "See up to four homes side by side"}
+              onPress={toggleCompare}
+              last={compare.length < 2}
+            />
+          ) : null}
+          {session && compare.length >= 2 ? <LinkRow icon="albums-outline" label={`Compare ${compare.length} homes now`} onPress={openCompare} last /> : null}
+        </LinkGroup>
+      </View>
+
       {session ? (
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
         <Card>
@@ -172,6 +200,8 @@ export function ListingScreen({
             <Text style={styles.muted}>{l.amenities.map((a) => propertyLabel("amenity", a)).join(" · ")}</Text>
           </Card>
         ) : null}
+
+        <BookVisit propertyId={l.id} who={who} details={details} askDetails={askDetails} />
 
         <Card>
           <Text style={styles.label}>Ask the {who} to call you back</Text>

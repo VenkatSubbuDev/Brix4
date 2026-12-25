@@ -1,5 +1,5 @@
 // Rules behind the home seeker's account screens. No React Native imports, so they run in tests.
-import { LISTING_PROPERTY_TYPES, formatINR } from "./shared";
+import { LISTING_PROPERTY_TYPES, formatINR, propertyLabel, startOfIstDay } from "./shared";
 
 /** What a saved search stores in buyer_searches.filters (same shape as the website's PortalFilters, no page or sort). */
 export type SearchFilters = {
@@ -87,3 +87,89 @@ export function splitVisits<T extends { visit_at: string | null }>(rows: T[], no
     past: visits.filter((v) => at(v) < now.getTime()).sort((a, b) => at(b) - at(a))
   };
 }
+
+// ---------------------------------------------------------------------------
+// Compare
+// ---------------------------------------------------------------------------
+
+export const MAX_COMPARE = 4;
+
+/** Adds or removes a home; null when four are already picked. */
+export function toggleCompare(list: string[], id: string): string[] | null {
+  if (list.includes(id)) return list.filter((x) => x !== id);
+  return list.length >= MAX_COMPARE ? null : [...list, id];
+}
+
+type Comparable = {
+  price: number;
+  listing_kind: "sale" | "rent";
+  property_type: string;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  area_sqft: number | null;
+  furnishing: string | null;
+  possession?: string | null;
+  locality: string | null;
+  city: string;
+  verified: boolean;
+  agency_name: string;
+  posted_by: "owner" | "agent";
+  amenities?: string[] | null;
+};
+
+/** Rows of the compare table. Rows where no home has a value are left out; a missing value shows as a dash. */
+export function compareRows(homes: Comparable[]): { label: string; values: string[] }[] {
+  const rows: [string, (l: Comparable) => string | null][] = [
+    ["Price", (l) => `${formatINR(l.price)}${l.listing_kind === "rent" ? "/month" : ""}`],
+    ["Price per sq ft", (l) => (l.listing_kind === "sale" && l.area_sqft ? formatINR(Math.round(l.price / l.area_sqft)) : null)],
+    ["Type", (l) => [l.bedrooms ? `${l.bedrooms} BHK` : null, propertyLabel("type", l.property_type)].filter(Boolean).join(" ")],
+    ["Area", (l) => (l.area_sqft ? `${l.area_sqft} sq ft` : null)],
+    ["Bathrooms", (l) => (l.bathrooms ? String(l.bathrooms) : null)],
+    ["Furnishing", (l) => (l.furnishing ? propertyLabel("furnishing", l.furnishing) : null)],
+    ["Possession", (l) => (l.possession === "ready" ? "Ready to move" : l.possession === "under_construction" ? "Under construction" : null)],
+    ["Location", (l) => [l.locality, l.city].filter(Boolean).join(", ")],
+    ["Verified", (l) => (l.verified ? "Yes" : "No")],
+    ["Posted by", (l) => (l.posted_by === "owner" ? "Owner" : l.agency_name)]
+  ];
+  for (const a of new Set(homes.flatMap((l) => l.amenities ?? []))) rows.push([propertyLabel("amenity", a), (l) => (l.amenities?.includes(a) ? "Yes" : null)]);
+  return rows
+    .map(([label, get]) => ({ label, values: homes.map(get) }))
+    .filter((r) => r.values.some(Boolean))
+    .map((r) => ({ label: r.label, values: r.values.map((v) => v || "—") }));
+}
+
+// ---------------------------------------------------------------------------
+// Price trend
+// ---------------------------------------------------------------------------
+
+export type TrendSeries = {
+  bars: { month: string; value: number; share: number }[];
+  first: { month: string; value: number };
+  last: { month: string; value: number };
+  /** Percent change from the first month to the last. */
+  change: number;
+};
+
+/** Bars for one price line, or null with fewer than two months to compare. */
+export function trendSeries(points: { month: string; sale_price_per_sqft: number | null; median_rent: number | null }[], kind: "rent" | "sale"): TrendSeries | null {
+  const shown = points
+    .map((p) => ({ month: p.month, value: kind === "rent" ? p.median_rent : p.sale_price_per_sqft }))
+    .filter((p): p is { month: string; value: number } => !!p.value);
+  if (shown.length < 2) return null;
+  const max = Math.max(...shown.map((p) => p.value));
+  const first = shown[0];
+  const last = shown[shown.length - 1];
+  return { bars: shown.map((p) => ({ ...p, share: p.value / max })), first, last, change: Math.round(((last.value - first.value) / first.value) * 100) };
+}
+
+/** "2026-11-01" -> "Nov 26" */
+export const monthLabel = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
+
+// ---------------------------------------------------------------------------
+// Site visits: the hours and limits book_portal_visit accepts (India time)
+// ---------------------------------------------------------------------------
+
+export const VISIT_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+export const hourLabel = (h: number) => `${h > 12 ? h - 12 : h} ${h >= 12 ? "pm" : "am"}`;
+export const visitTime = (now: Date, day: number, hour: number) => new Date(startOfIstDay(now, day).getTime() + hour * 3_600_000);
+export const visitTimeOk = (now: Date, when: Date) => when.getTime() >= now.getTime() + 3_600_000;
