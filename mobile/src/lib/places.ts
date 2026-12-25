@@ -1,4 +1,5 @@
 // Prices and reviews of a city or locality: the same public database functions as brix4.com/in/[city]/[locality].
+import { estimateArgs, toEstimate, type EstimateInput } from "./shared";
 import { supabase } from "./supabase";
 
 const num = (v: unknown) => (v == null ? null : Number(v));
@@ -65,4 +66,11 @@ export async function sendAreaReview(city: string, locality: string, r: ReviewIn
     p_comment: r.comment.trim().slice(0, 1000) || null
   });
   return error ? "Couldn't save your review. Please try again." : null;
+}
+
+/** Null when Brix4 has fewer than five similar homes in the city. */
+export async function getEstimate(input: EstimateInput) {
+  const { data, error } = await supabase.rpc("portal_price_estimate", estimateArgs(input));
+  if (error) throw error;
+  return toEstimate(data);
 }

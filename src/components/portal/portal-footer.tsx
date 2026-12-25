@@ -13,6 +13,9 @@ export function PortalFooter() {
         <Link href="/explore?kind=sale" className="hover:text-[color:var(--foreground)]">
           Buy
         </Link>
+        <Link href="/estimate" className="hover:text-[color:var(--foreground)]">
+          What is my home worth?
+        </Link>
         <a href={appUrl("/")} className="hover:text-[color:var(--foreground)]">
           For agents
         </a>

@@ -26,6 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: portalUrl("/explore?kind=rent"), changeFrequency: "hourly", priority: 0.8 },
     { url: portalUrl("/explore?by=owner"), changeFrequency: "daily", priority: 0.7 },
     { url: portalUrl("/post-property"), changeFrequency: "monthly", priority: 0.6 },
+    { url: portalUrl("/estimate"), changeFrequency: "monthly", priority: 0.6 },
     // Cities typed with different capitals map to one page.
     ...rows.filter((r) => !seen.has(path(r)) && !!seen.add(path(r))).map((r) => ({
       url: portalUrl(path(r)),

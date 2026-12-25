@@ -30,6 +30,7 @@ import {
 } from "./AccountScreens";
 import { AreaScreen } from "./AreaScreen";
 import { CompareScreen } from "./CompareScreen";
+import { EstimateScreen } from "./EstimateScreen";
 import { ListingScreen } from "./ListingScreen";
 import { PostPropertyScreen } from "./PostPropertyScreen";
 import { SearchScreen } from "./SearchScreen";
@@ -43,7 +44,7 @@ type Route =
   | { name: "results"; search: Pick<SavedSearch, "label" | "filters"> }
   | { name: "area"; city: string; locality: string | null }
   | { name: "login"; then?: PrivatePage }
-  | { name: "recent" | "emi" | "details" | PrivatePage };
+  | { name: "recent" | "emi" | "estimate" | "details" | PrivatePage };
 
 const TABS: { key: Tab; label: string; icon: IconName; activeIcon: IconName }[] = [
   { key: "search", label: "Search", icon: "search-outline", activeIcon: "search" },
@@ -143,6 +144,8 @@ export function BuyerApp() {
     <RecentScreen {...list} />
   ) : top.name === "emi" ? (
     <EmiScreen />
+  ) : top.name === "estimate" ? (
+    <EstimateScreen post={() => openPrivate("post")} />
   ) : top.name === "chat" ? (
     <ChatScreen key={top.id} id={top.id} openListing={openListing} />
   ) : top.name === "enquiries" ? (
@@ -186,7 +189,7 @@ export function BuyerApp() {
           </View>
           {tab === "saved" ? <SavedScreen ids={saved} openListing={openListing} toggleSave={toggle} /> : null}
           {tab === "account" ? (
-            <BuyerAccount signIn={signIn} openPrivate={openPrivate} openRecent={() => push({ name: "recent" })} openEmi={() => push({ name: "emi" })} goToSaved={() => setTab("saved")} profileKey={profileKey} />
+            <BuyerAccount signIn={signIn} openPrivate={openPrivate} openRecent={() => push({ name: "recent" })} openEmi={() => push({ name: "emi" })} openEstimate={() => push({ name: "estimate" })} goToSaved={() => setTab("saved")} profileKey={profileKey} />
           ) : null}
         </View>
         <View style={{ flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
@@ -243,6 +246,7 @@ function BuyerAccount({
   openPrivate,
   openRecent,
   openEmi,
+  openEstimate,
   goToSaved,
   profileKey
 }: {
@@ -250,6 +254,7 @@ function BuyerAccount({
   openPrivate: (page: PrivatePage) => void;
   openRecent: () => void;
   openEmi: () => void;
+  openEstimate: () => void;
   goToSaved: () => void;
   profileKey: number;
 }) {
@@ -300,6 +305,7 @@ function BuyerAccount({
 
       <LinkGroup title="My property">
         <LinkRow icon="home-outline" label="My posted properties" onPress={() => openPrivate("posts")} />
+        <LinkRow icon="pricetag-outline" label="What is my home worth?" sub="A range from similar homes on Brix4" onPress={openEstimate} />
         <LinkRow icon="add-circle-outline" label="Post property free" sub="Get calls from buyers and tenants directly" onPress={() => openPrivate("post")} last />
       </LinkGroup>
 

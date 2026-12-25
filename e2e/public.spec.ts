@@ -12,6 +12,14 @@ test("portal home page has a property search", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("in Bengaluru");
 });
 
+test("home value page asks for the area before giving a range", async ({ page }) => {
+  await page.goto("/estimate");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("What is my home worth");
+  await page.getByLabel("City").fill("Pune");
+  await page.getByRole("button", { name: "See the range" }).click();
+  await expect(page.getByText("Enter the area in sq ft")).toBeVisible();
+});
+
 test("broker landing page explains the product and links to sign-up", async ({ page }) => {
   await page.goto("/agents");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("CRM for property brokers");
