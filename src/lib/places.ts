@@ -1,4 +1,4 @@
-import { NEARBY_KINDS, nearest, readAddress, type Feature, type FoundAddress, type NearbyGroup } from "@/lib/place-format";
+import { NEARBY_KINDS, findArea, nearest, readAddress, type Feature, type FoundAddress, type NearbyGroup } from "@/lib/place-format";
 
 // Nearby places and addresses, from OpenStreetMap's free public services: Photon (komoot) for places, Nominatim for
 // addresses. Both ask for few requests and a name, so answers are kept for 30 days and coordinates are rounded (which
@@ -24,6 +24,8 @@ async function getJson<T>(url: string, retries = 2): Promise<T | null> {
     }
     console.error("Map service answered", res.status, new URL(url).host);
   } catch (e) {
+    const slow = (e as Error).name === "TimeoutError"; // waited long enough already
+    if (retries && !slow) return getJson<T>(url, retries - 1);
     console.error("Map service failed", new URL(url).host, (e as Error).name);
   }
   return null;
@@ -32,13 +34,22 @@ async function getJson<T>(url: string, retries = 2): Promise<T | null> {
 /** Rough borders, so the routes can't be used to look up the rest of the world. */
 export const inIndia = (lat: number, lng: number) => lat >= 6 && lat <= 37.6 && lng >= 68 && lng <= 97.5;
 
-/** The middle of a locality or town, for listings without a pin. */
-async function centreOf(locality: string | null, city: string) {
-  const q = new URLSearchParams({ q: [locality, city, "India"].filter(Boolean).join(", "), limit: "3", lang: "en" });
+async function searchPlaces(params: Record<string, string>) {
+  const q = new URLSearchParams({ lang: "en", ...params });
   q.append("osm_tag", "place");
   const found = await getJson<{ features?: Feature[] }>(`${PLACES_URL}/api?${q}`);
-  const at = found?.features?.find((f) => f.properties?.countrycode === "IN")?.geometry?.coordinates;
-  return at ? { lat: at[1], lng: at[0] } : null;
+  return (found?.features ?? []).filter((f) => f.properties?.countrycode === "IN");
+}
+
+/**
+ * The middle of a locality, for listings without a pin. The city is found first and the locality near it: asked for
+ * both at once, the map answers with the middle of the city when it doesn't know the pair.
+ */
+async function centreOf(locality: string, city: string) {
+  const at = (await searchPlaces({ q: `${city}, India`, limit: "3" }))[0]?.geometry?.coordinates;
+  if (!at) return null;
+  const near = await searchPlaces({ q: locality, limit: "10", lat: at[1].toFixed(2), lon: at[0].toFixed(2) });
+  return findArea(near, locality, city, { lat: at[1], lng: at[0] });
 }
 
 /**
