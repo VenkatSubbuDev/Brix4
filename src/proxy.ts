@@ -7,7 +7,7 @@ import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "@/lib/supaba
 // Paths that work the same on every host, including agent subdomains (ravi.brix4.com/dashboard).
 const APP_PATHS = ["/dashboard", "/login", "/register", "/auth", "/join"];
 // Portal pages. On agent.brix4.com they move to brix4.com, so search engines see each page on one address only.
-const PORTAL_PATHS = ["/explore", "/in", "/property", "/project", "/projects", "/agency", "/post-property", "/my-listings", "/account", "/saved", "/compare", "/privacy", "/terms", "/app"];
+const PORTAL_PATHS = ["/explore", "/in", "/property", "/project", "/projects", "/agency", "/post-property", "/estimate", "/my-listings", "/account", "/saved", "/compare", "/privacy", "/terms", "/app"];
 
 /**
  * 1. brix4.com is the property portal. The broker app lives on agent.brix4.com, so app pages opened on

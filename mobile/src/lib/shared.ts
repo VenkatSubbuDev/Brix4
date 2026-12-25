@@ -8,3 +8,4 @@ export * from "../../../src/lib/templates";
 export * from "../../../src/lib/visits/constants";
 export * from "../../../src/lib/deals/constants";
 export * from "../../../src/lib/campaign-sources";
+export * from "../../../src/lib/estimate";
