@@ -24,7 +24,7 @@ export function SiteHeader({ onAgentHost }: { onAgentHost: boolean }) {
 
   return (
     <header className="border-b border-[color:var(--border)] bg-[color:var(--background)]">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 py-3 sm:px-6 lg:px-8">
         <a href={agentSide ? app("/") : "/"} className="flex items-center gap-2.5">
           <BrandMark />
           <span className="font-heading text-lg font-semibold">
@@ -74,14 +74,17 @@ export function SiteHeader({ onAgentHost }: { onAgentHost: boolean }) {
                 New projects
               </Link>
             </nav>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
               <SavedLink />
               <AccountLink />
               <a href={app("/")} className="hidden text-sm font-medium lg:inline-flex">
                 For agents
               </a>
-              <a href={portal("/post-property")} className="btn-primary">
-                Post property <span className="rounded bg-white/20 px-1 text-[10px] font-semibold uppercase">Free</span>
+              <a href={portal("/post-property")} aria-label="Post property, free" className="btn-primary whitespace-nowrap max-sm:px-3">
+                <span>
+                  Post<span className="max-sm:hidden"> property</span>
+                </span>{" "}
+                <span className="rounded bg-white/20 px-1 text-[10px] font-semibold uppercase">Free</span>
               </a>
               <ThemeToggle />
             </div>

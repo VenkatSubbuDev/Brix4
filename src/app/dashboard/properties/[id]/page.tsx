@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BadgeCheck, MessageCircle } from "lucide-react";
 import { FeaturePanel } from "@/components/billing/feature-panel";
 import { ContactButtons } from "@/components/leads/contact-buttons";
+import { DeleteListingButton } from "@/components/properties/delete-listing-button";
 import { AvailabilityButtons } from "@/components/properties/availability-buttons";
 import { FloorPlan, ListingPhotos } from "@/components/properties/listing-photos";
 import { PropertyForm } from "@/components/properties/property-form";
@@ -160,11 +161,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
           </section>
 
           {session.canSeeAllLeads ? (
-            <form action={deleteProperty.bind(null, p.id)}>
-              <button type="submit" className="text-sm text-rose-600 hover:underline dark:text-rose-300">
-                Delete this listing
-              </button>
-            </form>
+            <DeleteListingButton title={p.title} action={deleteProperty.bind(null, p.id)} />
           ) : null}
         </aside>
       </div>

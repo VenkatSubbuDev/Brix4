@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { FeaturePanel } from "@/components/billing/feature-panel";
 import { PortalFooter } from "@/components/portal/portal-footer";
+import { DeleteListingButton } from "@/components/properties/delete-listing-button";
 import { AvailabilityButtons } from "@/components/properties/availability-buttons";
 import { ListingPhotos } from "@/components/properties/listing-photos";
 import { PropertyForm } from "@/components/properties/property-form";
@@ -58,11 +59,7 @@ export default async function OwnerListingPage({ params, searchParams }: { param
               paymentsOn={paymentsConfigured()}
               ownerOrgId={account.org.id}
             />
-            <form action={deleteOwnerListing.bind(null, p.id)}>
-              <button type="submit" className="text-sm text-rose-600 hover:underline dark:text-rose-300">
-                Delete this listing
-              </button>
-            </form>
+            <DeleteListingButton title={p.title} action={deleteOwnerListing.bind(null, p.id)} />
           </aside>
         </div>
       </div>
