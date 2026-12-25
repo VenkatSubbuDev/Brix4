@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { LinkGroup, LinkRow } from "../../components/LinkRows";
 import { ListingCard } from "../../components/ListingCard";
+import { NotificationBell } from "../../components/NotificationBell";
 import { Avatar, Button, Card, Icon, colors, styles, type IconName } from "../../components/ui";
 import { askToDeleteAccount, emailHelp, rateApp, shareApp } from "../../lib/app-links";
 import { getCompare, getSearches, pushSavedChange, recordViewed, setCompare, shouldAskDetails, syncShortlist, type SavedSearch } from "../../lib/buyer";
@@ -10,12 +11,16 @@ import { getProfileCard } from "../../lib/data";
 import { useMode } from "../../lib/mode";
 import { getSaved, listingsByIds, toggleSaved, type Listing } from "../../lib/portal";
 import { useSession } from "../../lib/session";
+import { InboxProvider } from "../../lib/inbox";
 import { signOut, usePushTarget } from "../../lib/push";
+import type { PushTarget } from "../../lib/push-target";
+import { findListingChat, startChat } from "../../lib/tools";
 import { useNavigation } from "../../lib/useBack";
 import { openWeb } from "../../lib/web";
 import { LoginScreen } from "../LoginScreen";
 import { ProfileScreen } from "../ProfileScreen";
-import { ChatScreen } from "../tools/MessagesScreen";
+import { InboxScreen } from "../InboxScreen";
+import { ChatScreen, NewChatScreen } from "../tools/MessagesScreen";
 import {
   BuyerMessagesScreen,
   BuyerNotificationsScreen,
@@ -37,10 +42,11 @@ import { SearchScreen } from "./SearchScreen";
 
 type Tab = "search" | "saved" | "account";
 /** Account pages that show the signed-in user's own data. */
-type PrivatePage = "profile" | "enquiries" | "visits" | "searches" | "messages" | "posts" | "post" | "compare" | "notifications";
+type PrivatePage = "profile" | "enquiries" | "visits" | "searches" | "messages" | "posts" | "post" | "compare" | "notifications" | "inbox";
 type Route =
   | { name: "listing"; id: string }
   | { name: "chat"; id: string }
+  | { name: "newChat"; id: string; title: string; details: { name: string; phone: string } }
   | { name: "results"; search: Pick<SavedSearch, "label" | "filters"> }
   | { name: "area"; city: string; locality: string | null }
   | { name: "login"; then?: PrivatePage }
@@ -115,7 +121,7 @@ export function BuyerApp() {
   const openArea = (city: string, locality: string | null) => push({ name: "area", city, locality });
   const openPrivate = (name: PrivatePage) => push(session ? { name } : { name: "login", then: name });
 
-  usePushTarget(!loading, (t) => {
+  const openTarget = (t: PushTarget) => {
     if (t.mode !== "buyer") return false;
     if (t.name === "web") openWeb(t.link);
     else if (t.name === "posts") openPrivate("posts");
@@ -129,13 +135,15 @@ export function BuyerApp() {
         .then((search) => push(search ? { name: "results", search } : { name: "searches" }));
     }
     return true;
-  });
+  };
+  usePushTarget(!loading, openTarget);
+  const openInbox = useCallback(() => setStack((s) => [...s, { name: "inbox" }]), [setStack]);
 
   if (top?.name === "login") return <LoginScreen audience="buyer" onBack={back} />;
 
   const list = { openListing, saved, toggleSave: toggle };
   const page = !top ? null : top.name === "listing" ? (
-    <ListingScreen key={top.id} id={top.id} saved={saved.includes(top.id)} toggleSave={() => toggle(top.id)} signIn={signIn} askDetails={() => push({ name: "details" })} compare={compare} toggleCompare={() => flipCompare(top.id)} openCompare={() => push({ name: "compare" })} openArea={openArea} />
+    <ListingScreen key={top.id} id={top.id} saved={saved.includes(top.id)} toggleSave={() => toggle(top.id)} signIn={signIn} askDetails={() => push({ name: "details" })} compare={compare} toggleCompare={() => flipCompare(top.id)} openCompare={() => push({ name: "compare" })} openArea={openArea} openChat={(l, details) => push({ name: "newChat", ...l, details })} />
   ) : top.name === "details" ? (
     <DetailsScreen done={back} />
   ) : top.name === "results" ? (
@@ -164,6 +172,17 @@ export function BuyerApp() {
     <EstimateScreen post={() => openPrivate("post")} />
   ) : top.name === "chat" ? (
     <ChatScreen key={top.id} id={top.id} openListing={openListing} />
+  ) : top.name === "newChat" ? (
+    <NewChatScreen
+      key={top.id}
+      title={top.title}
+      hint="Ask about this property. The reply comes here, and you get a notification."
+      find={() => findListingChat(userId ?? "", top.id)}
+      send={(body) => startChat(top.id, top.details, body)}
+      onStarted={(id) => setStack((s) => [...s.filter((r) => r.name !== "newChat"), { name: "chat", id }])}
+    />
+  ) : top.name === "inbox" ? (
+    <InboxScreen side="buyer" open={openTarget} openSettings={() => push({ name: "notifications" })} />
   ) : top.name === "enquiries" ? (
     <EnquiriesScreen openListing={openListing} />
   ) : top.name === "visits" ? (
@@ -188,7 +207,7 @@ export function BuyerApp() {
   );
 
   return (
-    <>
+    <InboxProvider side="buyer" openInbox={openInbox}>
       {page ? (
         <View style={{ flex: 1 }}>
           <Pressable onPress={back} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: 12 }}>
@@ -226,7 +245,7 @@ export function BuyerApp() {
           })}
         </View>
       </View>
-    </>
+    </InboxProvider>
   );
 }
 
@@ -241,7 +260,12 @@ function SavedScreen({ ids, openListing, toggleSave }: { ids: string[]; openList
       data={listings ?? []}
       keyExtractor={(l) => l.id}
       contentContainerStyle={{ padding: 16, gap: 12 }}
-      ListHeaderComponent={<Text style={styles.h1}>Saved homes</Text>}
+      ListHeaderComponent={
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text style={styles.h1}>Saved homes</Text>
+          <NotificationBell />
+        </View>
+      }
       renderItem={({ item }) => <ListingCard listing={item} onPress={() => openListing(item.id)} saved onToggleSave={() => toggleSave(item.id)} />}
       ListEmptyComponent={
         listings ? (
@@ -285,7 +309,10 @@ function BuyerAccount({
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.h1}>Account</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={styles.h1}>Account</Text>
+        <NotificationBell />
+      </View>
       {session ? (
         <Pressable
           onPress={() => openPrivate("profile")}

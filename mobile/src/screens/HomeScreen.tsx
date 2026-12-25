@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { openCrm, openWeb } from "../lib/web";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { PushOffer } from "../components/PushSettings";
+import { NotificationBell } from "../components/NotificationBell";
 import { Avatar, ErrorText, Icon, LeadRow, colors, styles, type IconName } from "../components/ui";
 import { RowSkeleton, StatsSkeleton } from "../components/Skeleton";
 import { getDashboardStats, getFollowUps, getOrgProfile, getProfileCard, siteUrl as agencySiteUrl } from "../lib/data";
@@ -94,11 +94,14 @@ export function HomeScreen({
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
       <View style={{ backgroundColor: colors.brand, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 48, gap: 2 }}>
-        <Pressable onPress={openAccount} accessibilityRole="button" accessibilityLabel="Your account" style={{ position: "absolute", right: 16, top: 18 }}>
-          <Avatar name={name} url={avatarUrl} size={40} tone="dark" />
-        </Pressable>
+        <View style={{ position: "absolute", right: 16, top: 18, flexDirection: "row", gap: 12, zIndex: 1 }}>
+          <NotificationBell light />
+          <Pressable onPress={openAccount} accessibilityRole="button" accessibilityLabel="Your account">
+            <Avatar name={name} url={avatarUrl} size={40} tone="dark" />
+          </Pressable>
+        </View>
         <Text style={{ color: "rgba(255,255,255,0.75)", fontSize: 13 }}>{formatDate(new Date())}</Text>
-        <Text style={{ color: "#fff", fontSize: 24, fontWeight: "700", marginRight: 52 }}>
+        <Text style={{ color: "#fff", fontSize: 24, fontWeight: "700", marginRight: 104 }}>
           {greeting()}
           {first ? `, ${first}` : ""}
         </Text>
@@ -125,10 +128,11 @@ export function HomeScreen({
         <MiniStat label="Won this month" value={stats?.wonThisMonth ?? 0} icon="trophy-outline" />
       </ScrollView>
 
-      <View style={{ paddingHorizontal: 16 }}>
-        <ErrorText message={error} />
-        <PushOffer text="Get a notification on this phone when a new lead comes in?" />
-      </View>
+      {error ? (
+        <View style={{ paddingHorizontal: 16 }}>
+          <ErrorText message={error} />
+        </View>
+      ) : null}
 
       {data ? (
         <View style={{ paddingHorizontal: 16 }}>

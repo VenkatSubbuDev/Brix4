@@ -236,6 +236,34 @@ export async function getChat(id: string) {
   return { conversation: conv as unknown as Conversation, messages: (messages ?? []) as ChatMessage[] };
 }
 
+/** An agent's chat with a lead: its id if there is one, and whether a message can reach the lead at all. */
+export async function findLeadChat(leadId: string): Promise<{ id: string | null; canMessage: boolean }> {
+  const { data, error } = await supabase.rpc("lead_chat", { p_lead: leadId });
+  if (error) throw error;
+  const r = (data as { conversation_id: string | null; can_message: boolean }[] | null)?.[0];
+  return { id: r?.conversation_id ?? null, canMessage: r?.can_message ?? false };
+}
+
+/** Returns the chat's id. The first message opens the chat. */
+export async function messageLead(leadId: string, body: string): Promise<string> {
+  const { data, error } = await supabase.rpc("message_lead", { p_lead: leadId, p_body: body });
+  if (error) throw error;
+  return data as string;
+}
+
+/** A home seeker's chat about a listing. */
+export async function findListingChat(userId: string, propertyId: string): Promise<{ id: string | null; canMessage: boolean }> {
+  const { data, error } = await supabase.from("conversations").select("id").eq("buyer_id", userId).eq("property_id", propertyId).maybeSingle();
+  if (error) throw error;
+  return { id: (data?.id as string | undefined) ?? null, canMessage: true };
+}
+
+export async function startChat(propertyId: string, d: { name: string; phone: string }, body: string): Promise<string> {
+  const { data, error } = await supabase.rpc("start_chat", { p_property_id: propertyId, p_name: d.name, p_phone: d.phone, p_body: body });
+  if (error) throw error;
+  return data as string;
+}
+
 export async function sendChatMessage(conversationId: string, body: string) {
   const { error } = await supabase.rpc("send_chat_message", { p_conversation: conversationId, p_body: body.trim().slice(0, 2000) });
   if (error) throw error;

@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { Alert, Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { AvailabilityButtons } from "../components/Availability";
 import { ShareSheet } from "../components/ShareSheet";
-import { Button, Card, Centered, ContactIcons, ErrorText, SectionTitle, StatusPill, colors, openWhatsApp, styles } from "../components/ui";
+import { Button, Card, Centered, ContactIcons, ErrorText, LeadRow, SectionTitle, StatusPill, colors, openWhatsApp, styles } from "../components/ui";
 import { DetailSkeleton } from "../components/Skeleton";
-import { getMatchingLeads, getOrgProfile, getProperty, siteUrl } from "../lib/data";
+import { getListingLeads, getMatchingLeads, getOrgProfile, getProperty, siteUrl } from "../lib/data";
 import { MAX_PHOTOS, addListingPhotos, choosePhotos, currentLocation, removeListingPhoto, saveListingLocation } from "../lib/device";
 import { mapsUrl } from "../lib/logic";
 import { availabilityState, availableFromLabel, formatINR, labelFor, priceUnit, propertyLabel, roomLine } from "../lib/shared";
 import { useSession } from "../lib/session";
-import type { Property } from "../lib/types";
+import type { LeadListItem, Property } from "../lib/types";
 
 type Match = Awaited<ReturnType<typeof getMatchingLeads>>[number];
 
@@ -17,6 +17,7 @@ export function PropertyScreen({ id, openLead, onChanged }: { id: string; openLe
   const { org, session } = useSession();
   const [p, setP] = useState<Property | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
+  const [leads, setLeads] = useState<LeadListItem[] | null>(null);
   const [site, setSite] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"photos" | "location" | null>(null);
@@ -31,7 +32,10 @@ export function PropertyScreen({ id, openLead, onChanged }: { id: string; openLe
         const [property, profile] = await Promise.all([getProperty(org.orgId, id), getOrgProfile(org.orgId)]);
         setP(property);
         if (profile?.slug) setSite(siteUrl(profile.slug));
-        if (property) setMatches(await getMatchingLeads(org.orgId, property));
+        if (!property) return;
+        const [asked, fits] = await Promise.all([getListingLeads(org.orgId, id), getMatchingLeads(org.orgId, property)]);
+        setLeads(asked);
+        setMatches(fits);
       } catch (e) {
         setError((e as Error).message);
       }
@@ -137,6 +141,17 @@ export function PropertyScreen({ id, openLead, onChanged }: { id: string; openLe
       ) : null}
       {details.length ? <Text style={{ color: colors.foreground }}>{details.join(" · ")}</Text> : null}
       {p.description ? <Text style={{ color: colors.foreground }}>{p.description}</Text> : null}
+
+      <SectionTitle title="Leads for this listing" count={leads?.length} />
+      {!leads ? null : leads.length === 0 ? (
+        <Text style={styles.muted}>Nobody has asked about this listing yet. Enquiries, chats and site visits show up here.</Text>
+      ) : (
+        <Card style={{ padding: 0, gap: 0, overflow: "hidden" }}>
+          {leads.map((l) => (
+            <LeadRow key={l.id} lead={l} onPress={() => openLead(l.id)} />
+          ))}
+        </Card>
+      )}
 
       <SectionTitle title="Photos" count={photos.length} />
       {photos.length ? (

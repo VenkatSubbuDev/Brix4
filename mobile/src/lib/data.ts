@@ -1,6 +1,6 @@
 // Reads and writes go straight to Supabase with the signed-in user's token; row-level security
 // decides what each role can see, exactly as on the web.
-import { groupFollowUps, searchConditions } from "./logic";
+import { SCORE_RANGE, groupFollowUps, searchConditions, type LeadFilter } from "./logic";
 import {
   DEFAULT_TEMPLATES,
   OPEN_STATUSES,
@@ -76,17 +76,23 @@ export async function getFollowUps(orgId: string, onlyUserId?: string) {
   };
 }
 
-export async function listLeads(orgId: string, opts: { status: string; q: string; page: number }) {
+export async function listLeads(orgId: string, opts: LeadFilter & { q: string; page: number }) {
   let query = supabase.from("leads").select(LIST_COLUMNS, { count: "exact" }).eq("org_id", orgId);
   if (opts.status === "open") query = query.in("status", OPEN_STATUSES);
-  // "Ready to share": qualified (score 60+ with budget and locality confirmed), still open, best first.
-  else if (opts.status === "ready") query = query.eq("is_qualified", true).in("status", OPEN_STATUSES).order("lead_score", { ascending: false });
+  // "Ready to share": qualified (score 60+ with budget and locality confirmed) and still open.
+  else if (opts.status === "ready") query = query.eq("is_qualified", true).in("status", OPEN_STATUSES);
   else if (isLeadStatus(opts.status)) query = query.eq("status", opts.status);
+  if (opts.source) query = query.eq("source", opts.source);
+  if (opts.band !== "all") {
+    const [from, below] = SCORE_RANGE[opts.band];
+    query = query.gte("lead_score", from).lt("lead_score", below);
+  }
   const or = searchConditions(opts.q);
   if (or) query = query.or(or);
+  if (opts.sort === "score") query = query.order("lead_score", { ascending: false });
+  if (opts.sort !== "newest") query = query.order("next_follow_up_at", { ascending: true, nullsFirst: false });
 
   const { data, count, error } = await query
-    .order("next_follow_up_at", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: false })
     .range(opts.page * PAGE_SIZE, (opts.page + 1) * PAGE_SIZE - 1);
   if (error) throw error;
@@ -320,6 +326,30 @@ export async function getProperty(orgId: string, id: string) {
   const { data, error } = await supabase.from("properties").select(PROPERTY_COLUMNS).eq("org_id", orgId).eq("id", id).maybeSingle();
   if (error) throw error;
   return (data as unknown as Property | null) ?? null;
+}
+
+/** Everyone who enquired, chatted or booked a visit about a listing, most promising first. */
+export async function getListingLeads(orgId: string, propertyId: string): Promise<LeadListItem[]> {
+  const about = (table: "lead_interactions" | "conversations" | "visits") =>
+    supabase.from(table).select("lead_id").eq("org_id", orgId).eq("property_id", propertyId).not("lead_id", "is", null).limit(300);
+  const found = await Promise.all([
+    about("lead_interactions").is("created_by", null), // the customer's own enquiries, not listings the agent sent them
+    about("conversations"),
+    about("visits")
+  ]);
+  const failed = found.find((r) => r.error);
+  if (failed?.error) throw failed.error;
+  const ids = [...new Set(found.flatMap((r) => (r.data ?? []) as { lead_id: string }[]).map((r) => r.lead_id))].slice(0, 200);
+  const { data, error } = await supabase
+    .from("leads")
+    .select(LIST_COLUMNS)
+    .eq("org_id", orgId)
+    .or(ids.length ? `property_id.eq.${propertyId},id.in.(${ids.join(",")})` : `property_id.eq.${propertyId}`)
+    .order("lead_score", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return (data ?? []) as unknown as LeadListItem[];
 }
 
 /** Open leads whose active requirement fits a listing. */

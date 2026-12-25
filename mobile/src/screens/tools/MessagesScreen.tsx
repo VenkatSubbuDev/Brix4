@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from "react-native";
 import { useKeyboardHeight } from "../../components/FormScroll";
 import { Avatar, Button, Centered, ErrorText, colors, styles } from "../../components/ui";
 import { formatDateTime } from "../../lib/shared";
 import { useSession } from "../../lib/session";
+import { useInbox } from "../../lib/inbox";
 import { getChat, orgConversations, sendChatMessage, unreadForAgency, type ChatMessage, type Conversation } from "../../lib/tools";
 import { ToolHeader } from "./common";
 
@@ -33,10 +34,10 @@ export function MessagesScreen({ openChat }: { openChat: (id: string) => void })
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       ListHeaderComponent={
         <View style={{ padding: 16, gap: 8 }}>
-          <ToolHeader title="Messages" sub="Buyers who message you from brix4.com. Each chat is linked to the buyer's lead." />
+          <ToolHeader title="Messages" sub="Your chats with Brix4 customers. Each chat is linked to the customer's lead." />
           <ErrorText message={error} />
           {chats && chats.length === 0 ? (
-            <Text style={styles.muted}>No messages yet. Signed-in buyers can message you from any of your listings on brix4.com.</Text>
+            <Text style={styles.muted}>No messages yet. Buyers can message you from any of your listings, and you can message a lead who came from Brix4 with the Chat button.</Text>
           ) : null}
         </View>
       }
@@ -68,9 +69,8 @@ export function MessagesScreen({ openChat }: { openChat: (id: string) => void })
 export function ChatScreen({ id, openLead, openListing }: { id: string; openLead?: (id: string) => void; openListing?: (id: string) => void }) {
   const asBuyer = !openLead;
   const [chat, setChat] = useState<{ conversation: Conversation; messages: ChatMessage[] } | null>(null);
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { refresh } = useInbox();
   const list = useRef<FlatList<ChatMessage>>(null);
   const keyboard = useKeyboardHeight();
 
@@ -87,19 +87,13 @@ export function ChatScreen({ id, openLead, openListing }: { id: string; openLead
     return () => clearInterval(t);
   }, [load]);
 
-  async function send() {
-    if (!text.trim()) return;
-    setSending(true);
-    setError(null);
-    try {
-      await sendChatMessage(id, text);
-      setText("");
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setSending(false);
-  }
+  // Reading a chat clears its notifications, so the bell's number changes too.
+  const latest = chat?.messages.at(-1)?.id;
+  useEffect(() => {
+    if (!latest) return;
+    const t = setTimeout(refresh, 1000);
+    return () => clearTimeout(t);
+  }, [latest, refresh]);
 
   if (!chat) return <Centered>{error ? <ErrorText message={error} /> : <Text style={styles.muted}>Loading…</Text>}</Centered>;
   const c = chat.conversation;
@@ -149,11 +143,43 @@ export function ChatScreen({ id, openLead, openListing }: { id: string; openLead
         }}
       />
       <ErrorText message={error} />
-      <View style={{ flexDirection: "row", gap: 8, padding: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
+      <Composer
+        placeholder={asBuyer ? "Write a message" : "Write a reply"}
+        onSend={async (body) => {
+          await sendChatMessage(id, body);
+          await load();
+        }}
+      />
+    </View>
+  );
+}
+
+function Composer({ placeholder, onSend }: { placeholder: string; onSend: (body: string) => Promise<void> }) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send() {
+    if (!text.trim()) return;
+    setSending(true);
+    setError(null);
+    try {
+      await onSend(text.trim().slice(0, 2000));
+      setText("");
+    } catch (e) {
+      setError((e as Error).message || "Couldn't send. Try again.");
+    }
+    setSending(false);
+  }
+
+  return (
+    <View style={{ gap: 6, padding: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
+      <ErrorText message={error} />
+      <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder={asBuyer ? "Write a message" : "Write a reply"}
+          placeholder={placeholder}
           placeholderTextColor={colors.muted}
           multiline
           accessibilityLabel="Message"
@@ -163,6 +189,57 @@ export function ChatScreen({ id, openLead, openListing }: { id: string; openLead
           <Button title="Send" icon="send" onPress={send} loading={sending} disabled={!text.trim()} />
         </View>
       </View>
+    </View>
+  );
+}
+
+/**
+ * The Chat button before there is a chat: goes straight to an existing one, otherwise the first message creates it.
+ * `find` returns the chat's id, or whether a message can be sent at all.
+ */
+export function NewChatScreen({
+  title,
+  hint,
+  unreachable,
+  find,
+  send,
+  onStarted
+}: {
+  title: string;
+  hint: string;
+  /** Shown when a message can't reach this person. */
+  unreachable?: ReactNode;
+  find: () => Promise<{ id: string | null; canMessage: boolean }>;
+  send: (body: string) => Promise<string>;
+  onStarted: (id: string) => void;
+}) {
+  const [canMessage, setCanMessage] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const keyboard = useKeyboardHeight();
+  const latest = useRef({ find, onStarted });
+  useEffect(() => {
+    let left = false;
+    latest.current
+      .find()
+      .then((r) => {
+        if (left) return;
+        if (r.id) latest.current.onStarted(r.id);
+        else setCanMessage(r.canMessage);
+      })
+      .catch(() => !left && setError("Couldn't open the chat. Check your internet and try again."));
+    return () => {
+      left = true;
+    };
+  }, []);
+
+  if (canMessage === null) return <Centered>{error ? <ErrorText message={error} /> : <Text style={styles.muted}>Loading…</Text>}</Centered>;
+  return (
+    <View style={[styles.screen, { paddingBottom: keyboard }]}>
+      <View style={{ flex: 1, paddingHorizontal: 16, gap: 10 }}>
+        <Text style={styles.h1}>{title}</Text>
+        {canMessage ? <Text style={styles.muted}>{hint}</Text> : unreachable}
+      </View>
+      {canMessage ? <Composer placeholder="Write a message" onSend={async (body) => onStarted(await send(body))} /> : null}
     </View>
   );
 }

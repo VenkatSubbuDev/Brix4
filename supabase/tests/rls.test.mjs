@@ -910,5 +910,36 @@ console.log("\nPGs and shared rooms");
   ok(!(await db.query("select public.queue_search_alerts()").then(() => null, (e) => e)), "saved searches with a move-in choice still work");
 }
 
+console.log("\nchat from the lead");
+{
+  const NEWB = "00000000-0000-4000-8000-0000000000c7";
+  await db.exec(`insert into auth.users (id, email) values ('${NEWB}', 'newbuyer@example.com')`);
+  await as(A, "update properties set status = 'available', is_public = true where id = $1", [P4]);
+  await as(NEWB, "select submit_portal_inquiry($1, 'Asha N', '97400 77711', 'Can I see it on Saturday?')", [P4]);
+  const lead = (await one("select id from leads where full_name = 'Asha N'")).id;
+  const chat = async (uid) => (await as(uid, "select * from lead_chat($1)", [lead])).rows[0];
+  ok((await one("select property_id from lead_interactions where lead_id = $1", [lead])).property_id === P4, "an enquiry records its listing");
+  ok((await chat(A)).can_message === true && (await chat(A)).conversation_id === null, "an enquiry from a Brix4 account can be messaged");
+  ok(!(await chat(C)) && !(await chat(NEWB)), "outsiders and the customer learn nothing about the lead");
+  ok(!!(await fails(C, "select message_lead($1, 'hi')", [lead])), "outsiders can't message it");
+  ok(!!(await fails("anon", "select message_lead($1, 'hi')", [lead])), "nor can visitors");
+  ok(!!(await fails(A, "select * from lead_buyers")), "agents can't read which account it is");
+  ok(!!(await fails(A, "select message_lead($1, '  ')", [lead])) && (await as(NEWB, "select * from conversations")).rows.length === 0, "an empty message opens no chat");
+  const id = (await as(A, "select message_lead($1, 'Yes, 11 am works.') as c", [lead])).rows[0].c;
+  const seen = (await as(NEWB, "select *, last_message_at > buyer_read_at as unread from conversations")).rows;
+  ok(seen.length === 1 && seen[0].id === id && seen[0].unread, "the customer gets an unread chat");
+  ok((await as(NEWB, "select * from notifications where kind = 'message'")).rows[0]?.link.endsWith(id), "and a notification");
+  ok((await as(A, "select message_lead($1, 'See you.') as c", [lead])).rows[0].c === id && (await chat(A)).conversation_id === id, "the next message stays in the same chat");
+  ok((await as(NEWB, "select start_chat($1, 'Asha N', '97400 77711', 'Thanks') as c", [P4])).rows[0].c === id, "and so does the customer's own Chat button");
+
+  // Someone else enquiring with the same number doesn't take over the chat.
+  await as(BUY2, "select submit_portal_inquiry($1, 'Asha N', '97400 77711', 'me too')", [P4]);
+  ok((await one("select buyer_id from lead_buyers where lead_id = $1", [lead])).buyer_id === NEWB, "the first account stays linked");
+
+  const manual = (await as(A, "insert into leads (org_id, full_name, phone) values ($1, 'Walk In', '97400 77712') returning id", [orgA])).rows[0].id;
+  ok((await as(A, "select can_message from lead_chat($1)", [manual])).rows[0].can_message === false, "a lead added by hand can't be messaged");
+  ok(/no Brix4 account/.test((await fails(A, "select message_lead($1, 'hi')", [manual])) ?? ""), "and says why");
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

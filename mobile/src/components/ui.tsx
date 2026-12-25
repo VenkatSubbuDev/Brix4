@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps, ReactNode } from "react";
 import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { useCalls } from "../lib/calls";
+import { useInbox } from "../lib/inbox";
 import { useRevealOnFocus } from "./FormScroll";
 import { describeRequirement, primaryRequirement } from "../lib/logic";
 import { formatDateTime, formatPhone, labelFor, scoreBand, whatsappUrl } from "../lib/shared";
@@ -224,12 +225,56 @@ export function openWhatsApp(phone: string | null, text: string) {
   if (url) Linking.openURL(url);
 }
 
-/** Round call / WhatsApp buttons for a lead. Calling arms the "how did it go?" prompt. */
+/** Call, WhatsApp and Chat side by side. Leave one out by not passing it. */
+export function ContactBar({ onCall, onWhatsApp, onChat, unread }: { onCall?: () => void; onWhatsApp?: () => void; onChat?: () => void; unread?: boolean }) {
+  const items: [string, IconName, string, (() => void) | undefined][] = [
+    ["Call", "call", colors.brand, onCall],
+    ["WhatsApp", "logo-whatsapp", colors.whatsapp, onWhatsApp],
+    ["Chat", "chatbubble-ellipses", colors.accentStrong, onChat]
+  ];
+  return (
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      {items.map(([label, icon, bg, onPress]) =>
+        onPress ? (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            accessibilityLabel={label === "Chat" && unread ? "Chat, new message" : label}
+            onPress={onPress}
+            style={({ pressed }) => [styles.button, { flex: 1, paddingHorizontal: 4, paddingVertical: 8, gap: 2, backgroundColor: bg, opacity: pressed ? 0.85 : 1 }]}
+          >
+            <Icon name={icon} color="#fff" size={20} />
+            <Text style={{ color: "#fff", fontWeight: "600", fontSize: 13 }}>{label}</Text>
+            {label === "Chat" && unread ? <UnreadDot /> : null}
+          </Pressable>
+        ) : null
+      )}
+    </View>
+  );
+}
+
+function UnreadDot() {
+  return <View style={{ position: "absolute", top: -3, right: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: colors.surface, backgroundColor: colors.danger }} />;
+}
+
+/** Round call / WhatsApp buttons for a lead, and Chat once they have one. Calling arms the "how did it go?" prompt. */
 export function ContactIcons({ lead }: { lead: Pick<LeadListItem, "id" | "full_name" | "phone"> }) {
   const { startCall } = useCalls();
+  const { chats, openChat } = useInbox();
+  const chat = chats.get(lead.id);
   if (!lead.phone) return null;
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
+      {chat ? (
+        <Pressable
+          accessibilityLabel={`Chat with ${lead.full_name}${chat.unread ? ", new message" : ""}`}
+          onPress={() => openChat(lead)}
+          style={[styles.roundBtn, { backgroundColor: colors.accentSoft }]}
+        >
+          <Icon name="chatbubble-ellipses" size={18} color={colors.accentStrong} />
+          {chat.unread ? <UnreadDot /> : null}
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityLabel={`Call ${lead.full_name}`}
         onPress={() => startCall(lead)}
@@ -263,10 +308,10 @@ export function LeadRow({ lead, onPress, overdue }: { lead: LeadListItem; onPres
         <Text style={{ color: colors.brand, fontWeight: "700", fontSize: 13 }}>{initials}</Text>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {lead.full_name}
-          </Text>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          {lead.full_name}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <StatusPill status={lead.status} />
           {lead.lead_score ? <ScorePill score={lead.lead_score} /> : null}
         </View>

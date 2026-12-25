@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { backStep, visitTab } from "./back";
 import { addRecent, compareRows, hourLabel, mergeSaved, searchArgs, searchLabel, searchQuery, searchTab, splitVisits, toggleCompare, trendSeries, visitTime, visitTimeOk } from "./buyer-logic";
-import { pushTarget } from "./push-target";
+import { linkSide, pushTarget } from "./push-target";
 import { contactPhone, emi } from "./shared";
 
 /** Presses back until the app closes, with `gap` ms between presses. */
@@ -144,4 +144,10 @@ test("a tapped notification opens its own page, and only Brix4 links count", () 
   assert.deepEqual(pushTarget("https://brix4.com/my-listings"), { mode: "buyer", name: "posts" });
   assert.equal(pushTarget(`https://brix4.com/my-listings/messages/${id}`)?.name, "web");
   for (const bad of [undefined, 5, "", "https://evil.example/dashboard/leads/x", "https://brix4.com.evil.example/explore", "javascript:alert(1)", "https://agent.brix4.com/dashboard/leads/x"]) assert.equal(pushTarget(bad), null);
+});
+
+test("each side of the app lists its own notifications", () => {
+  assert.equal(linkSide("https://agent.brix4.com/dashboard/visits"), "agent");
+  assert.equal(linkSide("https://brix4.com/my-listings"), "buyer");
+  assert.equal(linkSide(null), "buyer");
 });

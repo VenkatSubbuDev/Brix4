@@ -1,13 +1,16 @@
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { CallPrompt } from "./components/CallPrompt";
-import { Button, Centered, ErrorText, Icon, colors, styles, type IconName } from "./components/ui";
+import { Button, Centered, ErrorText, Icon, colors, openWhatsApp, styles, type IconName } from "./components/ui";
 import { CallProvider } from "./lib/calls";
+import { InboxProvider } from "./lib/inbox";
 import { ModeProvider, useMode } from "./lib/mode";
 import { SessionProvider, useSession } from "./lib/session";
 import { signOut, usePushRegistration, usePushTarget } from "./lib/push";
+import type { PushTarget } from "./lib/push-target";
+import { findLeadChat, messageLead } from "./lib/tools";
 import { useBackHandler, useNavigation } from "./lib/useBack";
 import { AgentNotificationsScreen, MyPerformanceScreen } from "./screens/AccountPages";
 import { AddLeadScreen } from "./screens/AddLeadScreen";
@@ -15,6 +18,7 @@ import { AddPropertyScreen } from "./screens/AddPropertyScreen";
 import { DealsScreen } from "./screens/DealsScreen";
 import { FollowUpsScreen, type Bucket } from "./screens/FollowUpsScreen";
 import { HomeScreen } from "./screens/HomeScreen";
+import { InboxScreen } from "./screens/InboxScreen";
 import { LeadScreen } from "./screens/LeadScreen";
 import { LeadsScreen } from "./screens/LeadsScreen";
 import { LoginScreen } from "./screens/LoginScreen";
@@ -26,7 +30,7 @@ import { VisitsScreen } from "./screens/VisitsScreen";
 import { WelcomeScreen } from "./screens/WelcomeScreen";
 import { BuyerApp } from "./screens/buyer/BuyerApp";
 import { CampaignsScreen } from "./screens/tools/CampaignsScreen";
-import { ChatScreen, MessagesScreen } from "./screens/tools/MessagesScreen";
+import { ChatScreen, MessagesScreen, NewChatScreen } from "./screens/tools/MessagesScreen";
 import { RentalsScreen } from "./screens/tools/RentalsScreen";
 import { ReportsScreen } from "./screens/tools/ReportsScreen";
 import { SettingsScreen } from "./screens/tools/SettingsScreen";
@@ -38,6 +42,8 @@ type Route =
   | { name: "lead"; id: string }
   | { name: "property"; id: string }
   | { name: "chat"; id: string }
+  | { name: "newChat"; lead: { id: string; full_name: string; phone?: string | null } }
+  | { name: "inbox" }
   | { name: "addLead" }
   | { name: "addProperty" }
   | { name: "profile" }
@@ -127,7 +133,7 @@ function Main() {
   const openLead = (id: string) => push({ name: "lead", id });
   const openProperty = (id: string) => push({ name: "property", id });
   const refresh = () => setRefreshKey((k) => k + 1);
-  usePushTarget(true, (t) => {
+  const openTarget = (t: PushTarget) => {
     if (t.mode !== "agent") return false;
     if (t.name === "properties") {
       setStack([]);
@@ -136,7 +142,13 @@ function Main() {
     }
     push(t.name === "lead" || t.name === "chat" ? { name: t.name, id: t.id } : { name: t.name });
     return true;
-  });
+  };
+  usePushTarget(true, openTarget);
+  const openInbox = useCallback(() => setStack((s) => [...s, { name: "inbox" }]), [setStack]);
+  const openChat = useCallback(
+    (lead: { id: string; full_name: string }, chatId?: string) => setStack((s) => [...s, chatId ? { name: "chat", id: chatId } : { name: "newChat", lead }]),
+    [setStack]
+  );
 
   const stackView = top ? (
       <View style={{ flex: 1 }}>
@@ -176,6 +188,18 @@ function Main() {
           <MessagesScreen openChat={(id) => push({ name: "chat", id })} />
         ) : top.name === "chat" ? (
           <ChatScreen key={top.id} id={top.id} openLead={openLead} />
+        ) : top.name === "newChat" ? (
+          <NewChatScreen
+            key={top.lead.id}
+            title={top.lead.full_name}
+            hint="They get your message in the Brix4 app, on brix4.com and by email."
+            unreachable={<NotOnBrix4 lead={top.lead} />}
+            find={() => findLeadChat(top.lead.id)}
+            send={(body) => messageLead(top.lead.id, body)}
+            onStarted={(id) => setStack((s) => [...s.filter((r) => r.name !== "newChat"), { name: "chat", id }])}
+          />
+        ) : top.name === "inbox" ? (
+          <InboxScreen side="agent" open={openTarget} openSettings={() => push({ name: "notifications" })} />
         ) : top.name === "reports" ? (
           <ReportsScreen />
         ) : top.name === "team" ? (
@@ -251,10 +275,21 @@ function Main() {
   );
 
   return (
-    <>
+    <InboxProvider side="agent" openInbox={openInbox} openChat={openChat}>
       {stackView}
       {tabsView}
       <CallPrompt onSaved={refresh} />
+    </InboxProvider>
+  );
+}
+
+/** Leads added by hand or from other sites have no Brix4 account, so a chat would reach nobody. */
+function NotOnBrix4({ lead }: { lead: { full_name: string; phone?: string | null } }) {
+  const first = lead.full_name.split(" ")[0];
+  return (
+    <>
+      <Text style={styles.muted}>{first} didn&apos;t contact you through a Brix4 account, so a chat message can&apos;t reach them here. Call or WhatsApp instead.</Text>
+      {lead.phone ? <Button title={`WhatsApp ${first}`} icon="logo-whatsapp" variant="whatsapp" onPress={() => openWhatsApp(lead.phone!, `Hi ${first}, `)} /> : null}
     </>
   );
 }

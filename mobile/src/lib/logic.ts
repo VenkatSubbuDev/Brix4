@@ -142,3 +142,13 @@ export function pickContactPhone(phones: { number?: string | null; label?: strin
   const labelled = numbers.find((p) => /mobile|cell/i.test(p.label ?? ""));
   return (indianMobile ?? labelled ?? numbers[0])?.number?.trim() ?? null;
 }
+
+export type ScoreBand = "all" | "hot" | "warm" | "cold";
+export type LeadFilter = { status: string; source: string | null; sort: "follow_up" | "score" | "newest"; band: ScoreBand };
+export const DEFAULT_LEAD_FILTER: LeadFilter = { status: "open", source: null, sort: "follow_up", band: "all" };
+
+/** How many choices in the filter sheet differ from the usual list. Hot / Warm / Cold sits outside the sheet. */
+export const filterCount = (f: LeadFilter) => Number(f.status !== "open") + Number(!!f.source) + Number(f.sort !== "follow_up");
+
+/** Lowest score in a band and the first one above it; the same limits as scoreBand(). */
+export const SCORE_RANGE: Record<Exclude<ScoreBand, "all">, [number, number]> = { hot: [70, 101], warm: [40, 70], cold: [0, 40] };

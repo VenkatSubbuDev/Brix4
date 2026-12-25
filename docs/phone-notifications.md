@@ -1,11 +1,11 @@
 # Phone notifications setup (Firebase)
 
-The code is in place but stays off until every step here is done. The app hides its notification switch until then.
+The code is in place but stays off until every step here is done. The app asks nothing and hides its notification switch until then.
 Never paste these keys into chat, code or GitHub files. Add them yourself in the places named below.
 
 What people get: agents hear about new enquiries, site visits, messages, leads given to them and rentals ending. Home
-seekers hear about replies and new homes for their saved searches. Each person turns it on, and can turn it off in
-Account, Notification settings.
+seekers hear about replies and new homes for their saved searches. Android asks each person once, right after they sign in;
+they can change it any time in Account, Notification settings.
 
 ## 1. Firebase project
 
@@ -50,7 +50,7 @@ For production, later: the same two lines with `https://brix4.com/api/push` and 
 ## 5. Build and test
 
 1. GitHub, Actions, CI, **Run workflow** on `qa`. Install the new app on a phone.
-2. Sign in as an agent, tap **Turn on** on the Home screen, and allow notifications.
+2. Sign in as an agent and tap **Allow** when Android asks.
 3. From another account, send an enquiry on one of that agent's homes. The phone should show it within a few seconds.
    Tap it: the lead opens. Try it with the app open, in the background, and swiped away.
 4. Turn the switch off in Account, Notification settings, and send another enquiry: nothing should arrive.
