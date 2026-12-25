@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { backStep, visitTab } from "./back";
-import { addRecent, compareRows, hourLabel, mergeSaved, searchArgs, searchLabel, searchQuery, splitVisits, toggleCompare, trendSeries, visitTime, visitTimeOk } from "./buyer-logic";
+import { addRecent, compareRows, hourLabel, mergeSaved, searchArgs, searchLabel, searchQuery, searchTab, splitVisits, toggleCompare, trendSeries, visitTime, visitTimeOk } from "./buyer-logic";
 import { contactPhone, emi } from "./shared";
 
 /** Presses back until the app closes, with `gap` ms between presses. */
@@ -47,10 +47,20 @@ test("mergeSaved adds the phone's homes the first time only", () => {
 });
 
 test("a saved search uses the website's query and wording", () => {
-  const f = { kind: "rent" as const, city: "Pune", q: "Baner", bhk: 2 };
+  const f = { ...searchTab("rent", { city: "Pune", q: "Baner" }), bhk: 2 };
   assert.equal(searchQuery(f), "?kind=rent&city=Pune&q=Baner&bhk=2");
   assert.equal(searchLabel(f), "2 BHK homes for rent in Baner, Pune");
   assert.equal(searchLabel({ kind: "sale", type: "villa", max: 10000000 }), "Villas for sale across India under ₹1 Cr");
+});
+
+test("PG searches read well, reach the database, and clear when switching tabs", () => {
+  const f = { ...searchTab("pg", { city: "Pune", q: null }), pgFor: "women" as const, sharing: 2, meals: true, max: 10000 };
+  assert.equal(searchQuery(f), "?kind=rent&city=Pune&type=shared_living&max=10000&for=women&sharing=2&meals=1");
+  assert.equal(searchLabel(f), "PGs and shared rooms for women, 2 sharing, meals included in Pune under ₹10K");
+  const a = searchArgs(f, 20);
+  assert.deepEqual([a.p_type, a.p_pg_for, a.p_sharing, a.p_meals], ["shared_living", "women", 2, true]);
+  const rent = searchArgs(searchTab("rent", f), 20);
+  assert.deepEqual([rent.p_city, rent.p_type, rent.p_pg_for, rent.p_sharing, rent.p_meals, rent.p_max], ["Pune", null, null, null, null, null]);
 });
 
 test("searchArgs passes off switches as null, like the alert job", () => {

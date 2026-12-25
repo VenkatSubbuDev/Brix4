@@ -19,8 +19,60 @@ export const LISTING_PROPERTY_TYPES = [
   { value: "commercial_shop", label: "Shop" },
   { value: "warehouse", label: "Warehouse" },
   { value: "agricultural_land", label: "Agricultural land" },
-  { value: "pg_hostel", label: "PG / hostel" }
+  { value: "pg_hostel", label: "PG / hostel" },
+  { value: "shared_room", label: "Room in shared flat" }
 ] as const;
+
+/** Search choice covering both: portal_search reads it as PGs and shared rooms together. */
+export const SHARED_LIVING = "shared_living";
+export const SEARCH_PROPERTY_TYPES = [...LISTING_PROPERTY_TYPES, { value: SHARED_LIVING, label: "PG and shared rooms" }] as const;
+export const isSharedLiving = (type: string | null | undefined) => type === "pg_hostel" || type === "shared_room" || type === SHARED_LIVING;
+
+export const PG_FOR = [
+  { value: "women", label: "Women only" },
+  { value: "men", label: "Men only" },
+  { value: "any", label: "Anyone" }
+] as const;
+
+/** People to a room, as saved in properties.room_sharing. */
+export const ROOM_SHARING = [
+  { value: 1, label: "Private room" },
+  { value: 2, label: "2 sharing" },
+  { value: 3, label: "3 sharing" },
+  { value: 4, label: "4+ sharing" }
+] as const;
+
+type RoomFields = { pg_for?: string | null; room_sharing?: number[] | null; meals_included?: boolean | null };
+
+/** A PG's or shared room's own facts as [label, value] rows; empty for other homes. */
+export function roomFacts(l: RoomFields): [string, string][] {
+  const rooms = ROOM_SHARING.filter((s) => l.room_sharing?.includes(s.value)).map((s) => s.label);
+  return [
+    ["For", PG_FOR.find((x) => x.value === l.pg_for)?.label ?? ""],
+    ["Rooms", rooms.join(", ")],
+    ["Meals", l.meals_included == null ? "" : l.meals_included ? "Included" : "Not included"]
+  ].filter((f): f is [string, string] => !!f[1]);
+}
+
+/** The same facts in one line for cards: "Women only · 2 sharing · Meals included". */
+export const roomLine = (l: RoomFields) =>
+  roomFacts(l).filter(([k, v]) => k !== "Meals" || v === "Included").map(([k, v]) => (k === "Meals" ? "Meals included" : v)).join(" · ");
+
+/** PG rent is for one bed. */
+export const priceUnit = (l: { listing_kind: string; property_type?: string }) =>
+  l.listing_kind === "rent" ? (l.property_type === "pg_hostel" ? "/month per bed" : "/month") : "";
+
+/** "apartments", "PGs and shared rooms": what a search is for, in headings and saved searches. */
+export function typePlural(type: string) {
+  if (type === SHARED_LIVING) return "PGs and shared rooms";
+  if (type === "pg_hostel") return "PGs and hostels";
+  if (type === "shared_room") return "Rooms in shared flats";
+  return `${(LISTING_PROPERTY_TYPES.find((t) => t.value === type)?.label ?? "property").toLowerCase()}s`;
+}
+
+/** " for women with meals", for the same headings. */
+export const roomSearchWords = (f: { pgFor?: string | null; sharing?: number | null; meals?: boolean }) =>
+  [f.pgFor ? ` for ${f.pgFor}` : "", f.sharing ? `, ${ROOM_SHARING.find((s) => s.value === f.sharing)?.label.toLowerCase()}` : "", f.meals ? ", meals included" : ""].join("");
 
 export const FACINGS = [
   { value: "n", label: "North" },

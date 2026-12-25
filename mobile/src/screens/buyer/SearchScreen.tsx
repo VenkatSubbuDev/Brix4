@@ -5,14 +5,16 @@ import { ListingCard } from "../../components/ListingCard";
 import { MicButton } from "../../components/MicButton";
 import { ErrorText, Icon, SearchBox, colors, styles } from "../../components/ui";
 import { saveSearch } from "../../lib/buyer";
-import { searchLabel } from "../../lib/buyer-logic";
-import { getCities, searchListings, type Listing, type Search } from "../../lib/portal";
+import { MAX_BUDGETS, searchLabel, searchTab, type AppSearch } from "../../lib/buyer-logic";
+import { getCities, searchListings, type Listing } from "../../lib/portal";
 import { useSession } from "../../lib/session";
-import { canonicalCity } from "../../lib/shared";
+import { ROOM_SHARING, canonicalCity, formatINR, propertyLabel, typePlural } from "../../lib/shared";
 
 const BHK = [1, 2, 3, 4];
+const TYPES = { rent: ["apartment", "independent_house", "villa", "commercial_office", "commercial_shop"], sale: ["apartment", "independent_house", "villa", "plot"] };
+const TABS = [["rent", "Rent"], ["sale", "Buy"], ["pg", "PG / rooms"]] as const;
 
-/** Home seekers' main screen: Rent / Buy, city, "Near me", BHK, and the results. */
+/** Home seekers' main screen: Rent / Buy / PG, city, "Near me", type, budget, and the results. */
 export function SearchScreen({
   openListing,
   saved,
@@ -27,7 +29,9 @@ export function SearchScreen({
   openArea: (city: string, locality: string | null) => void;
 }) {
   const { session } = useSession();
-  const [filters, setFilters] = useState<Search>({ kind: "rent", city: null, q: null, bhk: null });
+  const [filters, setFilters] = useState<AppSearch>(searchTab("rent", { city: null, q: null }));
+  const tab = filters.type === "shared_living" ? "pg" : filters.kind === "sale" ? "sale" : "rent";
+  const flip = <K extends keyof AppSearch>(key: K, value: AppSearch[K], off: AppSearch[K]) => setFilters((f) => ({ ...f, [key]: f[key] === value ? off : value }));
   const [query, setQuery] = useState("");
   const [cities, setCities] = useState<{ city: string; listings: number }[]>([]);
   const [listings, setListings] = useState<Listing[] | null>(null);
@@ -110,15 +114,15 @@ export function SearchScreen({
       <View style={{ backgroundColor: colors.brand, padding: 16, paddingTop: 18, gap: 12, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 }}>
         <Text style={{ color: "#fff", fontSize: 22, fontWeight: "700" }}>Find your next home</Text>
         <View style={{ flexDirection: "row", backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 12, padding: 4 }}>
-          {(["rent", "sale"] as const).map((k) => (
+          {TABS.map(([k, label]) => (
             <Pressable
               key={k}
               accessibilityRole="tab"
-              accessibilityState={{ selected: filters.kind === k }}
-              onPress={() => setFilters((f) => ({ ...f, kind: k }))}
-              style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: "center", backgroundColor: filters.kind === k ? "#fff" : "transparent" }}
+              accessibilityState={{ selected: tab === k }}
+              onPress={() => tab !== k && setFilters((f) => searchTab(k, f))}
+              style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: "center", backgroundColor: tab === k ? "#fff" : "transparent" }}
             >
-              <Text style={{ fontWeight: "700", color: filters.kind === k ? colors.brand : "#fff" }}>{k === "sale" ? "Buy" : "Rent"}</Text>
+              <Text style={{ fontWeight: "700", color: tab === k ? colors.brand : "#fff" }}>{label}</Text>
             </Pressable>
           ))}
         </View>
@@ -156,13 +160,29 @@ export function SearchScreen({
         ))}
       </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
-        {BHK.map((b) => (
-          <FilterChip
-            key={b}
-            label={b === 4 ? "4+ BHK" : `${b} BHK`}
-            selected={filters.bhk === b}
-            onPress={() => setFilters((f) => ({ ...f, bhk: f.bhk === b ? null : b }))}
-          />
+        {tab === "pg" ? (
+          <>
+            <FilterChip label="For women" selected={filters.pgFor === "women"} onPress={() => flip("pgFor", "women", null)} />
+            <FilterChip label="For men" selected={filters.pgFor === "men"} onPress={() => flip("pgFor", "men", null)} />
+            {ROOM_SHARING.map((s) => (
+              <FilterChip key={s.value} label={s.label} selected={filters.sharing === s.value} onPress={() => flip("sharing", s.value, null)} />
+            ))}
+            <FilterChip label="Meals included" selected={filters.meals} onPress={() => flip("meals", true, false)} />
+          </>
+        ) : (
+          <>
+            {BHK.map((b) => (
+              <FilterChip key={b} label={b === 4 ? "4+ BHK" : `${b} BHK`} selected={filters.bhk === b} onPress={() => flip("bhk", b, null)} />
+            ))}
+            {TYPES[tab].map((t) => (
+              <FilterChip key={t} label={propertyLabel("type", t)} selected={filters.type === t} onPress={() => flip("type", t, null)} />
+            ))}
+          </>
+        )}
+      </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+        {MAX_BUDGETS[tab].map((n) => (
+          <FilterChip key={n} label={`Up to ${formatINR(n)}`} selected={filters.max === n} onPress={() => flip("max", n, null)} />
         ))}
       </ScrollView>
 
@@ -178,7 +198,7 @@ export function SearchScreen({
         {listings ? (
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <Text style={[styles.muted, { flexShrink: 1 }]}>
-            {total} {total === 1 ? "home" : "homes"} {filters.kind === "rent" ? "for rent" : "for sale"}
+            {tab === "pg" ? `${total} ${total === 1 ? "PG or shared room" : typePlural("shared_living")}` : `${total} ${total === 1 ? "home" : "homes"} ${tab === "rent" ? "for rent" : "for sale"}`}
             {filters.city ? ` in ${filters.city}` : ""}
           </Text>
             <Pressable onPress={saveThisSearch} hitSlop={8} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>

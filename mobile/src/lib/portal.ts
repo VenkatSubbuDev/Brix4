@@ -1,6 +1,7 @@
 // The brix4.com property search, for home seekers in the app. Same public database functions as the website
 // (portal_search, portal_listing, portal_cities, submit_portal_inquiry): only live, public listings come back.
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { searchArgs, type AppSearch } from "./buyer-logic";
 import { supabase } from "./supabase";
 
 export type Listing = {
@@ -24,6 +25,9 @@ export type Listing = {
   featured: boolean;
   possession?: string | null;
   amenities?: string[] | null;
+  pg_for?: string | null;
+  room_sharing?: number[] | null;
+  meals_included?: boolean | null;
 };
 
 export type ListingDetail = Listing & {
@@ -41,35 +45,10 @@ export type ListingDetail = Listing & {
   rera_number: string | null;
 };
 
-export type Search = { kind: "sale" | "rent" | null; city: string | null; q: string | null; bhk: number | null };
-
 export const PAGE = 20;
 
-export async function searchListings(f: Search, page = 0): Promise<{ listings: Listing[]; total: number }> {
-  const { data, error } = await supabase.rpc("portal_search", {
-    p_kind: f.kind,
-    p_state: null,
-    p_city: f.city,
-    p_q: f.q?.trim() || null,
-    p_type: null,
-    p_bhk: f.bhk,
-    p_min: null,
-    p_max: null,
-    p_sort: "newest",
-    p_limit: PAGE,
-    p_offset: page * PAGE,
-    p_furnishing: null,
-    p_possession: null,
-    p_amenities: null,
-    p_verified: null,
-    p_photos: null,
-    p_pets: null,
-    p_ids: null,
-    p_since: null,
-    p_agency: null,
-    p_locality: null,
-    p_posted_by: null
-  });
+export async function searchListings(f: AppSearch, page = 0): Promise<{ listings: Listing[]; total: number }> {
+  const { data, error } = await supabase.rpc("portal_search", searchArgs(f, PAGE, page * PAGE));
   if (error) throw error;
   const rows = (data ?? []) as (Listing & { total_count: number })[];
   return { listings: rows.map((r) => ({ ...r, price: Number(r.price) })), total: Number(rows[0]?.total_count ?? 0) };

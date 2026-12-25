@@ -37,7 +37,10 @@ export async function searchListings(f: PortalFilters, opts: SearchOptions = {})
     p_since: opts.since ?? null,
     p_agency: opts.agency ?? null,
     p_locality: f.locality,
-    p_posted_by: f.postedBy
+    p_posted_by: f.postedBy,
+    p_pg_for: f.pgFor,
+    p_sharing: f.sharing,
+    p_meals: f.meals || null
   });
   if (error) throw error;
   const rows = (data ?? []) as (PortalListing & { total_count: number })[];

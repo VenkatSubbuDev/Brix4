@@ -1,6 +1,6 @@
 import { parseIndianAmount } from "@/lib/format";
 import { canonicalCity, stateByName, stateForCity } from "@/lib/india-locations";
-import { AMENITIES, FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PARKING, isPropertyStatus } from "./constants";
+import { AMENITIES, FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PARKING, PG_FOR, ROOM_SHARING, isPropertyStatus, isSharedLiving } from "./constants";
 
 // Listing form parsing, shared by the agent app and owners' listings on brix4.com.
 
@@ -39,6 +39,10 @@ export function fieldsFromForm(fd: FormData) {
   if (video && !/^https:\/\/\S+$/.test(video)) return { error: "The video link must start with https:// (YouTube or Google Drive)." };
   const pets = str(fd, "pets_allowed");
   const available = str(fd, "available_from");
+  // Cleared when the type changes to something else.
+  const shared = isSharedLiving(type);
+  const sharing = ROOM_SHARING.map((s) => s.value).filter((n) => fd.getAll("room_sharing").includes(String(n)));
+  const meals = str(fd, "meals_included");
 
   return {
     fields: {
@@ -72,6 +76,9 @@ export function fieldsFromForm(fd: FormData) {
       available_from: /^\d{4}-\d{2}-\d{2}$/.test(available) ? available : null,
       parking: oneOf(PARKING, str(fd, "parking")),
       pets_allowed: pets === "yes" ? true : pets === "no" ? false : null,
+      pg_for: shared ? oneOf(PG_FOR, str(fd, "pg_for")) : null,
+      room_sharing: shared && sharing.length ? sharing : null,
+      meals_included: shared && meals ? meals === "yes" : null,
       is_public: fd.get("is_public") === "on"
     },
     owner: {

@@ -68,6 +68,9 @@ export type Property = {
   area_sqft: number | null;
   furnishing: string | null;
   possession: string | null;
+  pg_for: string | null;
+  room_sharing: number[] | null;
+  meals_included: boolean | null;
   description: string | null;
   is_public: boolean;
   media_urls: string[] | null;

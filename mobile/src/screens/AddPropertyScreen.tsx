@@ -7,9 +7,12 @@ import { MAX_PHOTOS, addListingPhotos, choosePhotos, currentLocation } from "../
 import {
   INDIA_STATES,
   LISTING_PROPERTY_TYPES,
+  PG_FOR,
+  ROOM_SHARING,
   canonicalCity,
   citySuggestions,
   formatINR,
+  isSharedLiving,
   parseIndianAmount,
   stateByName,
   stateForCity
@@ -17,7 +20,7 @@ import {
 import { useSession } from "../lib/session";
 
 const BHK = ["1", "2", "3", "4", "5+"];
-const NO_BHK = new Set(["plot", "commercial_office", "commercial_shop", "warehouse", "agricultural_land"]);
+const NO_BHK = new Set(["plot", "commercial_office", "commercial_shop", "warehouse", "agricultural_land", "pg_hostel"]);
 
 /**
  * Add a listing from the phone, standing at the property: location from GPS, photos from the camera.
@@ -29,6 +32,9 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
   const [kind, setKind] = useState<"sale" | "rent">("rent");
   const [type, setType] = useState<string>("apartment");
   const [bhk, setBhk] = useState<string | null>(null);
+  const [pgFor, setPgFor] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<number[]>([]);
+  const [meals, setMeals] = useState<boolean | null>(null);
   const [price, setPrice] = useState("");
   const [area, setArea] = useState("");
   const [title, setTitle] = useState("");
@@ -56,6 +62,7 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
   }, [orgId]);
 
   const parsedPrice = parseIndianAmount(price);
+  const shared = isSharedLiving(type);
   const needsBhk = !NO_BHK.has(type);
   const typeLabel = LISTING_PROPERTY_TYPES.find((t) => t.value === type)?.label ?? "Property";
   const autoTitle = [needsBhk && bhk ? `${bhk} BHK` : "", typeLabel, locality.trim() ? `in ${locality.trim()}` : ""]
@@ -113,7 +120,7 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
   async function save() {
     if (!orgId) return;
     setError(null);
-    if (!parsedPrice) return setError(kind === "rent" ? "Enter the rent per month, like 25000." : "Enter the price, like 85 L or 1.2 Cr.");
+    if (!parsedPrice) return setError(kind === "rent" ? `Enter the rent per month, like ${shared ? "8000" : "25000"}.` : "Enter the price, like 85 L or 1.2 Cr.");
     const cleanCity = canonicalCity(city);
     if (!cleanCity) return setError("Enter the city.");
     const areaNum = area.trim() ? Number.parseInt(area, 10) : null;
@@ -131,6 +138,9 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
         locality: locality.trim() || null,
         bedrooms: needsBhk && bhk ? Number.parseInt(bhk, 10) : null,
         area_sqft: areaNum,
+        pg_for: shared ? pgFor : null,
+        room_sharing: shared && sharing.length ? [...sharing].sort() : null,
+        meals_included: shared ? meals : null,
         is_public: isPublic,
         latitude: pin?.latitude ?? null,
         longitude: pin?.longitude ?? null
@@ -168,13 +178,16 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
         <Text style={styles.label}>Type</Text>
         <ChipRow>
           {LISTING_PROPERTY_TYPES.map((t) => (
-            <Chip key={t.value} label={t.label} selected={type === t.value} onPress={() => setType(t.value)} />
+            <Chip key={t.value} label={t.label} selected={type === t.value} onPress={() => {
+              setType(t.value);
+              if (isSharedLiving(t.value)) setKind("rent");
+            }} />
           ))}
         </ChipRow>
 
         {needsBhk ? (
           <>
-            <Text style={styles.label}>BHK</Text>
+            <Text style={styles.label}>{shared ? "BHK of the flat" : "BHK"}</Text>
             <ChipRow>
               {BHK.map((b) => (
                 <Chip key={b} label={b} selected={bhk === b} onPress={() => setBhk(bhk === b ? null : b)} />
@@ -183,9 +196,36 @@ export function AddPropertyScreen({ onCreated, ownerOrgId }: { onCreated: (id: s
           </>
         ) : null}
 
+        {shared ? (
+          <>
+            <Text style={styles.label}>Who it's for</Text>
+            <ChipRow>
+              {PG_FOR.map((o) => (
+                <Chip key={o.value} label={o.label} selected={pgFor === o.value} onPress={() => setPgFor(pgFor === o.value ? null : o.value)} />
+              ))}
+            </ChipRow>
+            <Text style={styles.label}>Rooms you offer</Text>
+            <ChipRow>
+              {ROOM_SHARING.map((o) => (
+                <Chip
+                  key={o.value}
+                  label={o.label}
+                  selected={sharing.includes(o.value)}
+                  onPress={() => setSharing((s) => (s.includes(o.value) ? s.filter((x) => x !== o.value) : [...s, o.value]))}
+                />
+              ))}
+            </ChipRow>
+            <Text style={styles.label}>Meals</Text>
+            <ChipRow>
+              <Chip label="Included" selected={meals === true} onPress={() => setMeals(meals === true ? null : true)} />
+              <Chip label="Not included" selected={meals === false} onPress={() => setMeals(meals === false ? null : false)} />
+            </ChipRow>
+          </>
+        ) : null}
+
         <Field
-          label={kind === "rent" ? "Rent per month" : "Price"}
-          placeholder={kind === "rent" ? "25000" : "85 L or 1.2 Cr"}
+          label={kind === "sale" ? "Price" : type === "pg_hostel" ? "Rent per bed, per month (lowest)" : shared ? "Rent per person, per month" : "Rent per month"}
+          placeholder={kind === "rent" ? (shared ? "8000" : "25000") : "85 L or 1.2 Cr"}
           value={price}
           onChangeText={setPrice}
           keyboardType="default"

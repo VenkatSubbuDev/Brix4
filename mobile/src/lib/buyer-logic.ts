@@ -1,5 +1,5 @@
 // Rules behind the home seeker's account screens. No React Native imports, so they run in tests.
-import { LISTING_PROPERTY_TYPES, formatINR, propertyLabel, startOfIstDay } from "./shared";
+import { SHARED_LIVING, formatINR, isSharedLiving, priceUnit, propertyLabel, roomFacts, roomSearchWords, startOfIstDay, typePlural } from "./shared";
 
 /** What a saved search stores in buyer_searches.filters (same shape as the website's PortalFilters, no page or sort). */
 export type SearchFilters = {
@@ -19,20 +19,46 @@ export type SearchFilters = {
   photos: boolean;
   pets: boolean;
   postedBy: "owner" | "agent" | null;
+  /** PGs and shared rooms only. */
+  pgFor: "men" | "women" | null;
+  sharing: number | null;
+  meals: boolean;
 };
 
 export const fullFilters = (f: Partial<SearchFilters>): SearchFilters => ({
   kind: null, state: null, city: null, locality: null, q: null, type: null, bhk: null, min: null, max: null, furnishing: null,
-  possession: null, amenities: [], verified: false, photos: false, pets: false, postedBy: null, ...f
+  possession: null, amenities: [], verified: false, photos: false, pets: false, postedBy: null,
+  pgFor: null, sharing: null, meals: false, ...f
 });
 
-/** The app's four filters as the website's query string, so the same search is saved only once per account. */
-export function searchQuery(f: Pick<SearchFilters, "kind" | "city" | "q" | "bhk">) {
+/** The filters the app's search screen sets. */
+export type AppSearch = Pick<SearchFilters, "kind" | "city" | "q" | "type" | "bhk" | "max" | "pgFor" | "sharing" | "meals">;
+
+/** Rent, Buy or PG: switching clears the choices that only fit the other tabs, and keeps the place. */
+export const searchTab = (tab: "rent" | "sale" | "pg", place: { city: string | null; q: string | null }): AppSearch => ({
+  kind: tab === "sale" ? "sale" : "rent", type: tab === "pg" ? SHARED_LIVING : null, city: place.city, q: place.q,
+  bhk: null, max: null, pgFor: null, sharing: null, meals: false
+});
+
+/** "Up to" budget choices for each tab. */
+export const MAX_BUDGETS = {
+  rent: [10000, 15000, 25000, 40000, 60000],
+  sale: [2500000, 5000000, 10000000, 20000000, 50000000],
+  pg: [7000, 10000, 15000, 20000]
+};
+
+/** The app's filters as the website's query string, so the same search is saved only once per account. */
+export function searchQuery(f: AppSearch) {
   const p = new URLSearchParams();
   if (f.kind) p.set("kind", f.kind);
   if (f.city) p.set("city", f.city);
   if (f.q) p.set("q", f.q);
+  if (f.type) p.set("type", f.type);
   if (f.bhk) p.set("bhk", String(f.bhk));
+  if (f.max) p.set("max", String(f.max));
+  if (f.pgFor) p.set("for", f.pgFor);
+  if (f.sharing) p.set("sharing", String(f.sharing));
+  if (f.meals) p.set("meals", "1");
   const s = p.toString();
   return s ? `?${s}` : "";
 }
@@ -40,9 +66,8 @@ export function searchQuery(f: Pick<SearchFilters, "kind" | "city" | "q" | "bhk"
 /** "2 BHK homes for rent in Pune", worded like describeSearch on the website. */
 export function searchLabel(input: Partial<SearchFilters>) {
   const f = fullFilters(input);
-  const type = f.type ? (LISTING_PROPERTY_TYPES.find((t) => t.value === f.type)?.label ?? "property") : null;
-  const what = [f.bhk ? `${f.bhk}${f.bhk === 4 ? "+" : ""} BHK` : null, type ? `${type.toLowerCase()}s` : f.bhk ? "homes" : "Properties"].filter(Boolean).join(" ");
-  const kind = f.kind === "rent" ? " for rent" : f.kind === "sale" ? " for sale" : "";
+  const what = [f.bhk ? `${f.bhk}${f.bhk === 4 ? "+" : ""} BHK` : null, f.type ? typePlural(f.type) : f.bhk ? "homes" : "Properties"].filter(Boolean).join(" ");
+  const kind = isSharedLiving(f.type) ? roomSearchWords(f) : f.kind === "rent" ? " for rent" : f.kind === "sale" ? " for sale" : "";
   const place = f.locality ?? f.q;
   const where = place ? ` in ${place}${f.city ? `, ${f.city}` : ""}` : f.city ? ` in ${f.city}` : f.state ? ` in ${f.state}` : " across India";
   const budget = f.max ? ` under ${formatINR(f.max)}` : f.min ? ` from ${formatINR(f.min)}` : "";
@@ -57,7 +82,8 @@ export function searchArgs(input: Partial<SearchFilters>, limit: number, offset 
     p_kind: f.kind, p_state: f.state, p_city: f.city, p_q: f.q?.trim() || null, p_type: f.type, p_bhk: f.bhk, p_min: f.min, p_max: f.max,
     p_sort: "newest", p_limit: limit, p_offset: offset, p_furnishing: f.furnishing, p_possession: f.possession,
     p_amenities: f.amenities.length ? f.amenities : null, p_verified: f.verified || null, p_photos: f.photos || null, p_pets: f.pets || null,
-    p_ids: null, p_since: null, p_agency: null, p_locality: f.locality, p_posted_by: f.postedBy
+    p_ids: null, p_since: null, p_agency: null, p_locality: f.locality, p_posted_by: f.postedBy,
+    p_pg_for: f.pgFor, p_sharing: f.sharing, p_meals: f.meals || null
   };
 }
 
@@ -115,18 +141,22 @@ type Comparable = {
   agency_name: string;
   posted_by: "owner" | "agent";
   amenities?: string[] | null;
+  pg_for?: string | null;
+  room_sharing?: number[] | null;
+  meals_included?: boolean | null;
 };
 
 /** Rows of the compare table. Rows where no home has a value are left out; a missing value shows as a dash. */
 export function compareRows(homes: Comparable[]): { label: string; values: string[] }[] {
   const rows: [string, (l: Comparable) => string | null][] = [
-    ["Price", (l) => `${formatINR(l.price)}${l.listing_kind === "rent" ? "/month" : ""}`],
+    ["Price", (l) => `${formatINR(l.price)}${priceUnit(l)}`],
     ["Price per sq ft", (l) => (l.listing_kind === "sale" && l.area_sqft ? formatINR(Math.round(l.price / l.area_sqft)) : null)],
     ["Type", (l) => [l.bedrooms ? `${l.bedrooms} BHK` : null, propertyLabel("type", l.property_type)].filter(Boolean).join(" ")],
     ["Area", (l) => (l.area_sqft ? `${l.area_sqft} sq ft` : null)],
     ["Bathrooms", (l) => (l.bathrooms ? String(l.bathrooms) : null)],
     ["Furnishing", (l) => (l.furnishing ? propertyLabel("furnishing", l.furnishing) : null)],
     ["Possession", (l) => (l.possession === "ready" ? "Ready to move" : l.possession === "under_construction" ? "Under construction" : null)],
+    ...["For", "Rooms", "Meals"].map((k): [string, (l: Comparable) => string | null] => [k, (l) => roomFacts(l).find((f) => f[0] === k)?.[1] ?? null]),
     ["Location", (l) => [l.locality, l.city].filter(Boolean).join(", ")],
     ["Verified", (l) => (l.verified ? "Yes" : "No")],
     ["Posted by", (l) => (l.posted_by === "owner" ? "Owner" : l.agency_name)]

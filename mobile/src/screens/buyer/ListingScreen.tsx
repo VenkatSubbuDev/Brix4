@@ -7,7 +7,7 @@ import { listingFacts, listingPrice } from "../../components/ListingCard";
 import { Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles } from "../../components/ui";
 import { getContactDetails, recordContact, recordView, type ContactDetails } from "../../lib/buyer";
 import { getListing, sendEnquiry, type ListingDetail } from "../../lib/portal";
-import { formatINR, propertyLabel } from "../../lib/shared";
+import { formatINR, propertyLabel, roomFacts } from "../../lib/shared";
 import { useSession } from "../../lib/session";
 import { webUrl } from "../../lib/web";
 
@@ -78,6 +78,7 @@ export function ListingScreen({
   const comparing = compare.includes(l.id);
   const facts: [string, string | null][] = [
     ["Type", propertyLabel("type", l.property_type)],
+    ...roomFacts(l),
     ["Bedrooms", l.bedrooms ? `${l.bedrooms} BHK` : null],
     ["Bathrooms", l.bathrooms ? String(l.bathrooms) : null],
     ["Area", l.area_sqft ? `${l.area_sqft} sq ft` : null],

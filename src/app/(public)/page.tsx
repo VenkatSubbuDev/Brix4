@@ -3,7 +3,7 @@ import { ArrowRight, BadgeCheck, Building2, MessageCircle, PhoneCall, ShieldChec
 import { ListingCard } from "@/components/portal/listing-card";
 import { PortalFooter } from "@/components/portal/portal-footer";
 import { SearchBar } from "@/components/portal/search-bar";
-import { LISTING_PROPERTY_TYPES } from "@/lib/properties/constants";
+import { SEARCH_PROPERTY_TYPES } from "@/lib/properties/constants";
 import { JsonLd } from "@/components/json-ld";
 import { getPortalCities, parseFilters, placeSlug, searchListings } from "@/lib/portal";
 import { appUrl, portalUrl } from "@/lib/site";
@@ -58,7 +58,7 @@ export default async function PortalHomePage() {
   const [{ listings, total }, cities] = await Promise.all([searchListings(parseFilters({})), getPortalCities()]);
   const liveCities = cities.map((c) => c.city);
   const cityChips = [...liveCities.slice(0, 8), ...POPULAR.filter((c) => !liveCities.includes(c))].slice(0, 10);
-  const types = LISTING_PROPERTY_TYPES.filter((t) => ["apartment", "villa", "independent_house", "plot", "commercial_office", "pg_hostel"].includes(t.value));
+  const types = SEARCH_PROPERTY_TYPES.filter((t) => ["apartment", "villa", "independent_house", "plot", "commercial_office", "shared_living"].includes(t.value));
 
   return (
     <main>

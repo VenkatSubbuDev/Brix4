@@ -8,7 +8,7 @@ import { SaveSearchButton } from "@/components/portal/save-buttons";
 import { SearchBar } from "@/components/portal/search-bar";
 import { formatINR } from "@/lib/format";
 import { INDIA_STATES } from "@/lib/india-locations";
-import { AMENITIES, FURNISHING, LISTING_PROPERTY_TYPES, propertyLabel } from "@/lib/properties/constants";
+import { AMENITIES, FURNISHING, PG_FOR, ROOM_SHARING, SEARCH_PROPERTY_TYPES, isSharedLiving, propertyLabel } from "@/lib/properties/constants";
 import {
   BUDGETS,
   PAGE_SIZE,
@@ -33,7 +33,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const title = describeSearch(f);
   // Only searches people type into Google (place, buy/rent, type, BHK, owner) are indexed. Price ranges, free text,
   // ticked extras, sort orders and the map view would make endless near-copies, so they stay out of the index.
-  const narrow = !!(f.q || f.min || f.max || f.furnishing || f.possession || f.amenities.length || f.verified || f.photos || f.pets);
+  const narrow = !!(f.q || f.min || f.max || f.furnishing || f.possession || f.amenities.length || f.verified || f.photos || f.pets || f.pgFor || f.sharing || f.meals);
   const index = !narrow && f.sort === "newest" && params.view !== "map";
   return {
     title: `${title} | Brix4`,
@@ -74,7 +74,7 @@ export default async function ExplorePage({ searchParams }: Props) {
   if (f.city) chips.push({ label: f.city, without: { city: null } });
   if (f.locality) chips.push({ label: f.locality, without: { locality: null } });
   if (f.q) chips.push({ label: `“${f.q}”`, without: { q: null } });
-  if (f.type) chips.push({ label: LISTING_PROPERTY_TYPES.find((t) => t.value === f.type)?.label ?? f.type, without: { type: null } });
+  if (f.type) chips.push({ label: SEARCH_PROPERTY_TYPES.find((t) => t.value === f.type)?.label ?? f.type, without: { type: null, pgFor: null, sharing: null, meals: false } });
   if (f.bhk) chips.push({ label: `${f.bhk}${f.bhk === 4 ? "+" : ""} BHK`, without: { bhk: null } });
   if (f.min) chips.push({ label: `From ${formatINR(f.min)}`, without: { min: null } });
   if (f.max) chips.push({ label: `Up to ${formatINR(f.max)}`, without: { max: null } });
@@ -85,6 +85,9 @@ export default async function ExplorePage({ searchParams }: Props) {
   if (f.photos) chips.push({ label: "With photos", without: { photos: false } });
   if (f.pets) chips.push({ label: "Pets allowed", without: { pets: false } });
   if (f.postedBy) chips.push({ label: f.postedBy === "owner" ? "By owners" : "By agents", without: { postedBy: null } });
+  if (f.pgFor) chips.push({ label: `For ${f.pgFor}`, without: { pgFor: null } });
+  if (f.sharing) chips.push({ label: ROOM_SHARING.find((s) => s.value === f.sharing)!.label, without: { sharing: null } });
+  if (f.meals) chips.push({ label: "Meals included", without: { meals: false } });
   const viewQuery = (v: string) => {
     const q = filtersToQuery({ ...f, page: 1 });
     return v === "map" ? `${q ? `${q}&` : "?"}view=map` : q;
@@ -116,13 +119,42 @@ export default async function ExplorePage({ searchParams }: Props) {
                 <span className="font-medium">Property type</span>
                 <select name="type" defaultValue={f.type ?? ""} className="input-field">
                   <option value="">Any type</option>
-                  {LISTING_PROPERTY_TYPES.map((t) => (
+                  {SEARCH_PROPERTY_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
                     </option>
                   ))}
                 </select>
               </label>
+              {isSharedLiving(f.type) ? (
+                <>
+                  <label className="block space-y-1.5">
+                    <span className="font-medium">Who it&apos;s for</span>
+                    <select name="for" defaultValue={f.pgFor ?? ""} className="input-field">
+                      <option value="">Any</option>
+                      {PG_FOR.filter((o) => o.value !== "any").map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.value === "men" ? "Men" : "Women"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="font-medium">Room</span>
+                    <select name="sharing" defaultValue={f.sharing ?? ""} className="input-field">
+                      <option value="">Any</option>
+                      {ROOM_SHARING.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" name="meals" value="1" defaultChecked={f.meals} /> Meals included
+                  </label>
+                </>
+              ) : null}
               <label className="block space-y-1.5">
                 <span className="font-medium">State</span>
                 <select name="state" defaultValue={f.state ?? ""} className="input-field">

@@ -732,5 +732,46 @@ ok(!!(await one("select avatar_url from profiles where id = $1", [A])).avatar_ur
 ok((await as(A, "update profiles set avatar_url = 'https://evil' where id = $1 returning id", [C])).rows.length === 0, "can't set someone else's photo");
 ok(!!(await fails(A, "update profiles set avatar_url = 'javascript:alert(1)' where id = $1", [A])), "photo must be an https link");
 
+console.log("\nPGs and shared rooms");
+{
+  // Added with triggers off, so plan limits don't get in the way.
+  await db.exec("alter table properties disable trigger user");
+  const add = (title, type, price, extra = {}) =>
+    db.query(
+      `insert into properties (org_id, title, property_type, listing_kind, city, locality, price, status, is_public, created_by, pg_for, room_sharing, meals_included)
+       values ($1, $2, $3, 'rent', 'Hubballi', 'Vidyanagar', $4, 'available', true, $5, $6, $7, $8)`,
+      [orgA, title, type, price, A, extra.for ?? null, extra.rooms ?? null, extra.meals ?? null]
+    );
+  await add("Women PG", "pg_hostel", 8000, { for: "women", rooms: [2, 3], meals: true });
+  await add("Men PG", "pg_hostel", 7000, { for: "men", rooms: [3], meals: false });
+  await add("Room for anyone", "shared_room", 12000, { for: "any", rooms: [1] });
+  for (const p of [20000, 22000, 24000]) await add("Flat " + p, "apartment", p);
+  await db.exec("alter table properties enable trigger user");
+  const find = async (args) => (await as("anon", `select * from portal_search(p_city => 'Hubballi', ${args})`)).rows.map((r) => r.title).sort().join();
+  ok((await find("p_type => 'shared_living'")) === "Men PG,Room for anyone,Women PG", "PGs and shared rooms are found together");
+  ok((await find("p_type => 'pg_hostel'")) === "Men PG,Women PG", "or PGs alone");
+  ok((await find("p_pg_for => 'women'")) === "Room for anyone,Women PG", "a women's search leaves out men-only places");
+  ok((await find("p_sharing => 3")) === "Men PG,Women PG", "sharing filter");
+  ok((await find("p_meals => true")) === "Women PG", "meals filter");
+  ok((await find("p_meals => null")).split(",").length === 6, "no filter, everything");
+  ok(Number((await as("anon", "select * from portal_localities('Hubballi')")).rows[0].median_rent) === 22000, "one-bed rents stay out of the typical rent");
+  ok(Number((await as("anon", "select * from portal_locality_trend('Hubballi')")).rows[0].median_rent) === 22000, "and out of the price trend");
+  const id = (await one("select id from properties where title = 'Women PG'")).id;
+  const [open, full] = [(await as("anon", "select * from portal_listing($1)", [id])).rows[0], (await as(BUY, "select * from portal_listing($1)", [id])).rows[0]];
+  ok(open.pg_for === null && open.room_sharing === null && open.meals_included === null, "signed out, the property page leaves them out");
+  ok(full.pg_for === "women" && full.room_sharing.join() === "2,3" && full.meals_included === true, "signed in, they are there");
+  ok(/pg_for_check/.test((await fails(A, "update properties set pg_for = 'pets' where id = $1", [id])) ?? ""), "unknown group rejected");
+  ok(/room_sharing_check/.test((await fails(A, "update properties set room_sharing = '{9}' where id = $1", [id])) ?? ""), "unknown sharing rejected");
+  await db.query("delete from email_outbox where kind = 'search_alert'");
+  await db.query("delete from buyer_searches where user_id = $1", [BUY2]);
+  await db.query(
+    `insert into buyer_searches (user_id, query, label, filters, last_alerted_at) values ($1, '?pg', 'PG for men', '{"city":"Hubballi","type":"shared_living","pgFor":"men","sharing":3,"meals":false,"amenities":[]}', now() - interval '3 days')`,
+    [BUY2]
+  );
+  await db.query("select public.queue_search_alerts()");
+  const mail = (await one("select html from email_outbox where kind = 'search_alert' and to_email = 'buyer2@example.com'"))?.html ?? "";
+  ok(mail.includes("Men PG") && !mail.includes("Women PG") && !mail.includes("Room for anyone"), "email alerts follow the PG filters", mail.slice(0, 200));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
