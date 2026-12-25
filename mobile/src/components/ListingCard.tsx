@@ -1,6 +1,6 @@
 import { Image, Pressable, Text, View } from "react-native";
 import type { Listing } from "../lib/portal";
-import { formatINR, priceUnit, propertyLabel, roomLine } from "../lib/shared";
+import { availableFromLabel, formatINR, priceUnit, propertyLabel, roomLine } from "../lib/shared";
 import { Icon, colors, styles } from "./ui";
 
 export function listingPrice(l: Pick<Listing, "price" | "listing_kind"> & { property_type?: string }) {
@@ -15,6 +15,7 @@ export function listingFacts(l: Pick<Listing, "bedrooms" | "area_sqft" | "proper
 
 /** One listing in the home search: photo, price, BHK, place, who posted it. */
 export function ListingCard({ listing: l, onPress, saved, onToggleSave }: { listing: Listing; onPress: () => void; saved?: boolean; onToggleSave?: () => void }) {
+  const from = availableFromLabel(l.available_from);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { padding: 0, overflow: "hidden", gap: 0 }, pressed && { opacity: 0.9 }]}>
       <View style={{ height: 170, backgroundColor: colors.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
@@ -53,6 +54,7 @@ export function ListingCard({ listing: l, onPress, saved, onToggleSave }: { list
             {[l.locality, l.city].filter(Boolean).join(", ")}
           </Text>
         </View>
+        {from ? <Text style={{ color: "#92400e", fontWeight: "600", fontSize: 13 }}>{from}</Text> : null}
       </View>
     </Pressable>
   );

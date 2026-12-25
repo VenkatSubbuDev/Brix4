@@ -2,7 +2,7 @@
 
 import { useActionState, useState, type ReactNode } from "react";
 import { submitKeepingValues } from "@/components/leads/submit";
-import { LocationFields } from "@/components/location-fields";
+import { AddressFields } from "@/components/address-fields";
 import { formatINR } from "@/lib/format";
 import type { PropertyActionState } from "@/lib/properties/actions";
 import { AMENITIES, FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PARKING, PG_FOR, PROPERTY_STATUSES, ROOM_SHARING, isSharedLiving } from "@/lib/properties/constants";
@@ -114,7 +114,10 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
             </fieldset>
           </>
         ) : null}
-        <LocationFields city={p?.city ?? defaultCity} state={p?.state ?? defaultState} locality={p?.locality} cityRequired />
+        <Field label="Available from" hint="Leave empty if it's free now. If a tenant is leaving in two months, put that day: buyers see it, and can plan.">
+          <input name="available_from" type="date" defaultValue={p?.available_from ?? ""} className="input-field" />
+        </Field>
+        <AddressFields state={p?.state ?? defaultState} district={p?.district} city={p?.city ?? defaultCity} locality={p?.locality} pinned={p?.latitude != null} />
         <Field label="BHK">
           <input name="bedrooms" type="number" min={0} max={20} defaultValue={p?.bedrooms ?? ""} className="input-field" />
         </Field>
@@ -243,9 +246,6 @@ export function PropertyForm({ action, property: p, owner, submitLabel, defaultC
         </Field>
         <Field label="Security deposit" hint="For rentals, e.g. 2 L or 150000">
           <input name="deposit" defaultValue={priceInput(p?.deposit ?? undefined)} className="input-field" inputMode="decimal" />
-        </Field>
-        <Field label="Available from">
-          <input name="available_from" type="date" defaultValue={p?.available_from ?? ""} className="input-field" />
         </Field>
         <Field label="Pets allowed">
           <select name="pets_allowed" defaultValue={p?.pets_allowed == null ? "" : p.pets_allowed ? "yes" : "no"} className="input-field">

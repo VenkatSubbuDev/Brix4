@@ -58,6 +58,10 @@ test("PG searches read well, reach the database, and clear when switching tabs",
   const f = { ...searchTab("pg", { city: "Pune", q: null }), pgFor: "women" as const, sharing: 2, meals: true, max: 10000 };
   assert.equal(searchQuery(f), "?kind=rent&city=Pune&type=shared_living&max=10000&for=women&sharing=2&meals=1");
   assert.equal(searchLabel(f), "PGs and shared rooms for women, 2 sharing, meals included in Pune under ₹10K");
+  const soon = { ...f, moveIn: "1m" as const };
+  assert.ok(searchQuery(soon).endsWith("&movein=1m"));
+  assert.match(searchArgs(soon, 20).p_available_by ?? "", /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(searchArgs(f, 20).p_available_by, null);
   const a = searchArgs(f, 20);
   assert.deepEqual([a.p_type, a.p_pg_for, a.p_sharing, a.p_meals], ["shared_living", "women", 2, true]);
   const rent = searchArgs(searchTab("rent", f), 20);
@@ -133,6 +137,7 @@ test("a tapped notification opens its own page, and only Brix4 links count", () 
   assert.deepEqual(pushTarget(`https://agent.brix4.com/dashboard/leads/${id}`), { mode: "agent", name: "lead", id });
   assert.deepEqual(pushTarget(`https://agent.brix4.com/dashboard/messages/${id}`), { mode: "agent", name: "chat", id });
   assert.deepEqual(pushTarget("https://agent.brix4.com/dashboard/visits"), { mode: "agent", name: "visits" });
+  assert.deepEqual(pushTarget("https://agent.brix4.com/dashboard/properties"), { mode: "agent", name: "properties" });
   assert.deepEqual(pushTarget(`https://agent.brix4.com/dashboard/rentals/${id}`), { mode: "agent", name: "rentals" });
   assert.deepEqual(pushTarget(`https://brix4.com/account/messages/${id}`), { mode: "buyer", name: "chat", id });
   assert.deepEqual(pushTarget("https://brix4.com/explore?kind=rent&city=Pune"), { mode: "buyer", name: "search", query: "?kind=rent&city=Pune" });

@@ -165,7 +165,7 @@ export function ListingPhotos({
         </a>
       ) : (
         <p className="flex items-center gap-1.5 text-xs text-[color:var(--muted-foreground)]">
-          <MapPin className="h-3.5 w-3.5" /> Pin the location from the Brix4 app when you&apos;re at the property.
+          <MapPin className="h-3.5 w-3.5" /> Not on the map yet. When you&apos;re at the property, tap &quot;Use my current location&quot; here or in the app.
         </p>
       )}
       {error ? <p className="text-sm text-rose-600 dark:text-rose-300">{error}</p> : null}

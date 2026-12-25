@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { distanceLabel, nearest, readAddress, type Feature } from "./place-format";
+
+const at = (name: string | undefined, lat: number, lng: number): Feature => ({ properties: { name }, geometry: { coordinates: [lng, lat] } });
+
+test("nearest places: in order, once each, named, and not too far", () => {
+  const got = nearest([at("Far", 13.5, 77.7), at("B", 13.0, 77.7), at("A", 12.99, 77.7), at("a", 12.991, 77.7), at(undefined, 12.99, 77.7)], 12.98, 77.7, "metro", 5);
+  assert.deepEqual(got, [{ name: "A", distance: "1.1 km" }, { name: "B", distance: "2.2 km" }]);
+});
+
+test("air bases aren't airports", () => {
+  const got = nearest([at("Yelahanka Air Force Station", 13.13, 77.6), at("Jakkur Aerodrome", 13.07, 77.6), at("Kempegowda International Airport", 13.2, 77.7)], 12.98, 77.7, "airport", 60);
+  assert.deepEqual(got.map((p) => p.name), ["Kempegowda International Airport"]);
+});
+
+test("clinics marked as hospitals are left out", () => {
+  const got = nearest([at("Reborn Skin and Hair Clinic", 12.98, 77.7), at("Dr. S Deo", 12.98, 77.7), at("Jupiter Hospital", 12.99, 77.7)], 12.98, 77.7, "hospital", 4);
+  assert.deepEqual(got.map((p) => p.name), ["Jupiter Hospital"]);
+});
+
+test("distances read naturally", () => {
+  assert.deepEqual([distanceLabel(0), distanceLabel(0.2), distanceLabel(1.4)], ["100 m", "200 m", "1.4 km"]);
+});
+
+test("a map address becomes our state, district, city and locality", () => {
+  assert.deepEqual(
+    readAddress({ country_code: "in", "ISO3166-2-lvl4": "IN-KA", state: "Karnataka", state_district: "Bengaluru Urban", city: "Bangalore", suburb: "Whitefield", road: "ITPL Road" }),
+    { state: "Karnataka", district: "Bengaluru Urban", city: "Bengaluru", locality: "Whitefield" }
+  );
+  // A village: no city, no suburb.
+  assert.deepEqual(
+    readAddress({ country_code: "in", "ISO3166-2-lvl4": "IN-TS", state: "Telangana", state_district: "Medak District", village: "Toopran" }),
+    { state: "Telangana", district: "Medak", city: "Toopran", locality: null }
+  );
+  assert.equal(readAddress({ country_code: "np", state: "Bagmati" }), null);
+  assert.equal(readAddress(undefined), null);
+});

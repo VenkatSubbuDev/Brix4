@@ -77,6 +77,8 @@ export async function currentLocation(): Promise<{
   locality: string | null;
   city: string | null;
   region: string | null;
+  /** The district, as the phone's map names it. */
+  district: string | null;
 } | null> {
   const ok = await ensure("Location", Location.getForegroundPermissionsAsync, Location.requestForegroundPermissionsAsync, {
     title: "Save where this property is",
@@ -93,15 +95,17 @@ export async function currentLocation(): Promise<{
   let locality: string | null = null;
   let city: string | null = null;
   let region: string | null = null;
+  let district: string | null = null;
   try {
     const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
     locality = place?.district || place?.subregion || place?.city || null;
     city = place?.city || place?.subregion || null;
     region = place?.region || null;
+    district = place?.subregion || null;
   } catch {
     // Address lookup is a bonus; the pin is what matters.
   }
-  return { latitude, longitude, locality, city, region };
+  return { latitude, longitude, locality, city, region, district };
 }
 
 export async function saveListingLocation(orgId: string, propertyId: string, latitude: number, longitude: number) {

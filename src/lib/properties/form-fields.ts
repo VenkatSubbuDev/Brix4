@@ -1,5 +1,6 @@
 import { parseIndianAmount } from "@/lib/format";
 import { canonicalCity, stateByName, stateForCity } from "@/lib/india-locations";
+import { districtsOf } from "@/lib/india-districts";
 import { AMENITIES, FACINGS, FURNISHING, LISTING_PROPERTY_TYPES, PARKING, PG_FOR, ROOM_SHARING, isPropertyStatus, isSharedLiving } from "./constants";
 
 // Listing form parsing, shared by the agent app and owners' listings on brix4.com.
@@ -19,12 +20,20 @@ const int = (fd: FormData, key: string) => {
   const n = Number.parseInt(str(fd, key), 10);
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
+const coordinate = (fd: FormData, key: string, max: number) => {
+  const n = Number(str(fd, key));
+  return str(fd, key) && Number.isFinite(n) && Math.abs(n) <= max ? n : null;
+};
 const oneOf = <T extends readonly { value: string }[]>(list: T, v: string) => (list.some((x) => x.value === v) ? v : null);
 
 export function fieldsFromForm(fd: FormData) {
   const title = str(fd, "title");
   const city = canonicalCity(str(fd, "city"));
   const state = stateByName(str(fd, "state"))?.name ?? stateForCity(city)?.name ?? null;
+  const district = districtsOf(stateByName(state)?.code).find((d) => d === str(fd, "district")) ?? null;
+  // Only sent when it was just set in the form; a pin from the app stays as it is.
+  const latitude = coordinate(fd, "latitude", 90);
+  const longitude = coordinate(fd, "longitude", 180);
   const price = parseIndianAmount(str(fd, "price"));
   const type = oneOf(LISTING_PROPERTY_TYPES, str(fd, "property_type"));
   const status = str(fd, "status");
@@ -52,6 +61,8 @@ export function fieldsFromForm(fd: FormData) {
       market: market === "resale" || market === "new_project" ? market : null,
       city,
       state,
+      district,
+      ...(latitude != null && longitude != null ? { latitude, longitude } : {}),
       locality: optional(fd, "locality"),
       price,
       status: isPropertyStatus(status) ? status : "available",

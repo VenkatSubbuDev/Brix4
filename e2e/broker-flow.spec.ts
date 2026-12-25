@@ -34,7 +34,9 @@ test("add a listing, add a matching lead, log a call", async ({ page }, testInfo
   await page.getByLabel(/^Title/).fill(`E2E 3 BHK Whitefield ${tag}`);
   await page.getByLabel(/^Price/).fill("1.5 Cr");
   await page.getByLabel(/^Locality/).fill("Whitefield");
-  await page.getByLabel(/^City/).fill("Bengaluru");
+  await page.getByLabel(/^State/).selectOption("Karnataka");
+  await page.getByLabel(/^District/).selectOption("Bengaluru Urban");
+  await page.getByLabel(/^City/).selectOption("Bengaluru");
   await page.getByLabel(/^BHK/).fill("3");
   // Test listings stay off the public portal.
   await page.getByLabel("Show on my public site").uncheck();

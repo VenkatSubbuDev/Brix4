@@ -2,7 +2,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { addRecent, mergeSaved, searchArgs, searchLabel, searchQuery, fullFilters, type AppSearch, type SearchFilters } from "./buyer-logic";
 import { getSaved, setSaved, type Listing } from "./portal";
-import { contactPhone } from "./shared";
+import { contactPhone, AVAILABILITY_COLUMNS, type AvailabilityFields } from "./shared";
 import { supabase } from "./supabase";
 
 // ---------------------------------------------------------------------------
@@ -202,15 +202,13 @@ export async function runSearch(filters: Partial<SearchFilters>, limit = 60): Pr
 // Properties the user posted as a private owner
 // ---------------------------------------------------------------------------
 
-export type OwnerListing = {
+export type OwnerListing = AvailabilityFields & {
   id: string;
   title: string;
   price: number;
   listing_kind: "sale" | "rent";
   locality: string | null;
   city: string;
-  status: string;
-  is_public: boolean;
 };
 export type OwnerEnquiry = { id: string; full_name: string; phone: string | null; created_at: string; property_id: string | null };
 
@@ -236,13 +234,13 @@ export async function setUpOwner(name: string, phone: string): Promise<{ orgId?:
   return error ? { error: "Couldn't set up your account. Please try again." } : { orgId: data as string };
 }
 
-export async function getOwnerPosts(userId: string): Promise<{ listings: OwnerListing[]; enquiries: OwnerEnquiry[] } | null> {
+export async function getOwnerPosts(userId: string): Promise<{ orgId: string; listings: OwnerListing[]; enquiries: OwnerEnquiry[] } | null> {
   const orgId = await getOwnerOrg(userId);
   if (!orgId) return null;
   const [listings, enquiries] = await Promise.all([
     supabase
       .from("properties")
-      .select("id, title, price, listing_kind, locality, city, status, is_public")
+      .select("id, title, price, listing_kind, locality, city, status, is_public, " + AVAILABILITY_COLUMNS)
       .eq("org_id", orgId)
       .order("created_at", { ascending: false }),
     supabase.from("leads").select("id, full_name, phone, created_at, property_id").eq("org_id", orgId).order("created_at", { ascending: false }).limit(100)
@@ -250,7 +248,8 @@ export async function getOwnerPosts(userId: string): Promise<{ listings: OwnerLi
   if (listings.error) throw listings.error;
   if (enquiries.error) throw enquiries.error;
   return {
-    listings: ((listings.data ?? []) as OwnerListing[]).map((l) => ({ ...l, price: Number(l.price) })),
+    orgId,
+    listings: ((listings.data ?? []) as unknown as OwnerListing[]).map((l) => ({ ...l, price: Number(l.price) })),
     enquiries: (enquiries.data ?? []) as OwnerEnquiry[]
   };
 }

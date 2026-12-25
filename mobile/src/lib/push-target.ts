@@ -2,7 +2,7 @@
 
 export type PushTarget =
   | { mode: "agent"; name: "lead" | "chat"; id: string }
-  | { mode: "agent"; name: "visits" | "rentals" }
+  | { mode: "agent"; name: "visits" | "rentals" | "properties" }
   | { mode: "buyer"; name: "chat"; id: string }
   | { mode: "buyer"; name: "posts" }
   | { mode: "buyer"; name: "search"; query: string }
@@ -24,6 +24,7 @@ export function pushTarget(link: unknown): PushTarget | null {
     if (chat) return { mode: "agent", name: "chat", id: chat };
     if (path.startsWith("/dashboard/visits")) return { mode: "agent", name: "visits" };
     if (path.startsWith("/dashboard/rentals")) return { mode: "agent", name: "rentals" };
+    if (path.startsWith("/dashboard/properties")) return { mode: "agent", name: "properties" };
     return null;
   }
   const chat = id("/account/messages");

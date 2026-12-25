@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { BadgeCheck, Camera, Home, MapPin, ShieldCheck, UserRound } from "lucide-react";
+import { availableFromLabel } from "@/lib/properties/availability";
 import { propertyLabel, roomLine } from "@/lib/properties/constants";
 import { listingHeadline, listingPrice, pricePerSqft, type PortalListing } from "@/lib/portal-format";
 import { CompareButton, ShortlistButton } from "./save-buttons";
 
 export function ListingCard({ listing: l, priority = false }: { listing: PortalListing; priority?: boolean }) {
   const place = [l.locality, l.city].filter(Boolean).join(", ");
+  const from = availableFromLabel(l.available_from);
   const facts = [
     roomLine(l) || null,
     l.area_sqft ? `${l.area_sqft.toLocaleString("en-IN")} sq ft` : null,
@@ -57,6 +59,7 @@ export function ListingCard({ listing: l, priority = false }: { listing: PortalL
           </p>
         ) : null}
         {facts.length ? <p className="text-sm text-[color:var(--muted-foreground)]">{facts.join(" · ")}</p> : null}
+        {from ? <p className="text-sm font-medium text-amber-800 dark:text-amber-200">{from}</p> : null}
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           {l.posted_by === "owner" ? (
             <p className="flex min-w-0 items-center gap-1 text-xs text-[color:var(--muted-foreground)]">

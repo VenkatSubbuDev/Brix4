@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getOwnerAccount } from "@/lib/owner";
 import type { PropertyActionState } from "@/lib/properties/actions";
+import { availabilityUpdate, type AvailabilityChoice } from "@/lib/properties/availability";
 import { fieldsFromForm, listingError, UUID } from "@/lib/properties/form-fields";
 import { createClient } from "@/lib/supabase/server";
 
@@ -56,6 +57,20 @@ export async function updateOwnerListing(id: string, _prev: PropertyActionState,
   revalidatePath(`/my-listings/${id}`);
   revalidatePath(`/property/${id}`);
   return { ok: true, message: "Saved." };
+}
+
+/** Still available, sold, rented (with the day it is free again) or show again. */
+export async function setOwnerAvailability(id: string, choice: AvailabilityChoice, freeFrom?: string): Promise<{ error?: string }> {
+  if (!UUID.test(id) || !["still", "sold", "rented", "show"].includes(choice)) return { error: "Listing not found." };
+  const orgId = await ownerOrg();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("properties").update(availabilityUpdate(choice, freeFrom)).eq("id", id).eq("org_id", orgId).select("id");
+  if (error) return { error: listingError(error.message, LIMIT_HINT) };
+  if (!data?.length) return { error: "You can't edit this listing." };
+  revalidatePath("/my-listings");
+  revalidatePath(`/my-listings/${id}`);
+  revalidatePath(`/property/${id}`);
+  return {};
 }
 
 export async function deleteOwnerListing(id: string) {

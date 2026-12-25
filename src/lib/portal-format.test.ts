@@ -46,3 +46,24 @@ test("the listing form saves PG details only for PGs and shared rooms", () => {
   const flat = fd("apartment");
   assert.deepEqual([flat.pg_for, flat.room_sharing, flat.meals_included], [null, null, null]);
 });
+
+test("move-in survives a round trip, and the date shows before signing in", () => {
+  const f = parseFilters({ kind: "rent", movein: "1m" });
+  assert.equal(f.moveIn, "1m");
+  assert.equal(filtersToQuery(f), "?kind=rent&movein=1m");
+  assert.equal(parseFilters({ movein: "never" }).moveIn, null);
+  assert.equal(previewOnly({ available_from: "2027-02-25", media_urls: [] } as unknown as PortalListingDetail).available_from, "2027-02-25");
+});
+
+test("the listing form keeps a known district, and touches the map pin only when it was just set", () => {
+  const fd = (extra: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ title: "T", city: "Bengaluru", state: "Karnataka", price: "8000", property_type: "apartment", ...extra })) f.set(k, v);
+    return fieldsFromForm(f).fields!;
+  };
+  assert.equal(fd({ district: "Bengaluru Urban" }).district, "Bengaluru Urban");
+  assert.equal(fd({ district: "Pune" }).district, null);
+  assert.ok(!("latitude" in fd({})));
+  assert.deepEqual([fd({ latitude: "12.9", longitude: "77.7" }).latitude, fd({ latitude: "12.9", longitude: "77.7" }).longitude], [12.9, 77.7]);
+  assert.ok(!("latitude" in fd({ latitude: "12.9", longitude: "x" })));
+});

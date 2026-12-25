@@ -3,7 +3,7 @@ import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { Button, Chip, ErrorText, Icon, SearchBox, StatusPill, colors, styles } from "../components/ui";
 import { CardSkeleton } from "../components/Skeleton";
 import { listProperties } from "../lib/data";
-import { formatINR, propertyLabel } from "../lib/shared";
+import { availabilityState, formatINR, propertyLabel } from "../lib/shared";
 import { useSession } from "../lib/session";
 import type { Property } from "../lib/types";
 
@@ -94,7 +94,9 @@ export function PropertiesScreen({
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
               <StatusPill status={p.status} label={propertyLabel("status", p.status)} />
               <Text style={[styles.rowSub, { fontSize: 12 }]}>{p.listing_kind === "rent" ? "For rent" : "For sale"}</Text>
-              {p.is_public ? <Text style={[styles.rowSub, { fontSize: 12 }]}>· On your site</Text> : null}
+              {p.status === "available" ? (
+                <Text style={[styles.rowSub, { fontSize: 12 }, availabilityState(p).ask && { color: colors.danger, fontWeight: "600" }]}>· {availabilityState(p).ask && p.is_public ? "Still available?" : availabilityState(p).label}</Text>
+              ) : null}
             </View>
           </Pressable>
         )}

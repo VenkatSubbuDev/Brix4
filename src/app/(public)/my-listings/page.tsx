@@ -4,9 +4,12 @@ import { redirect } from "next/navigation";
 import { MessageCircle, Phone, Plus } from "lucide-react";
 import { ConversationList } from "@/components/chat/conversation-list";
 import { PortalFooter } from "@/components/portal/portal-footer";
+import { AvailabilityButtons } from "@/components/properties/availability-buttons";
 import { orgConversations } from "@/lib/chat";
 import { formatDate, formatINR, phoneDigits, whatsappUrl } from "@/lib/format";
 import { getOwnerAccount, getOwnerListings } from "@/lib/owner";
+import { setOwnerAvailability } from "@/lib/owner-actions";
+import { availabilityState } from "@/lib/properties/availability";
 import { OwnerSetup } from "./owner-setup";
 
 export const metadata: Metadata = { title: "My listings | Brix4", robots: { index: false } };
@@ -71,7 +74,7 @@ export default async function MyListingsPage() {
                         <div className="flex h-full items-center justify-center text-xs text-[color:var(--muted-foreground)]">Add photos</div>
                       )}
                     </div>
-                    <div className="space-y-1 px-4 pb-4 pt-2">
+                    <div className="space-y-1 px-4 pt-2">
                       <p className="font-medium">{l.title}</p>
                       <p className="text-sm text-[color:var(--muted-foreground)]">
                         {formatINR(l.price)}
@@ -79,7 +82,7 @@ export default async function MyListingsPage() {
                       </p>
                       <p className="flex flex-wrap gap-1.5 text-xs">
                         <span className={`rounded-full px-2 py-0.5 ${shown ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>
-                          {shown ? "On brix4.com" : "Hidden"}
+                          {availabilityState(l).label}
                         </span>
                         {featured ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-950 dark:text-amber-100">Featured</span>
@@ -87,6 +90,9 @@ export default async function MyListingsPage() {
                       </p>
                     </div>
                   </Link>
+                  <div className="px-4 pb-4">
+                    <AvailabilityButtons id={l.id} listing={l} action={setOwnerAvailability} />
+                  </div>
                 </li>
               );
             })}

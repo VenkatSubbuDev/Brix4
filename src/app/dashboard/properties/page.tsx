@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { ExternalLink, Globe, Plus } from "lucide-react";
 import { formatINR } from "@/lib/format";
+import { AvailabilityButtons } from "@/components/properties/availability-buttons";
 import { getOrgProfile } from "@/lib/org";
+import { setAvailability } from "@/lib/properties/actions";
+import { availabilityState } from "@/lib/properties/availability";
 import { propertyLabel } from "@/lib/properties/constants";
 import { listProperties } from "@/lib/properties/queries";
 import { getSession } from "@/lib/session";
@@ -103,8 +106,8 @@ export default async function PropertiesPage({
           {/* Phones: cards */}
           <ul className="space-y-2 md:hidden">
             {properties.map((p) => (
-              <li key={p.id}>
-                <Link href={`/dashboard/properties/${p.id}`} className="surface-panel block space-y-1 p-3">
+              <li key={p.id} className="surface-panel space-y-2 p-3">
+                <Link href={`/dashboard/properties/${p.id}`} className="block space-y-1">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold">{p.title}</p>
                     <p className="whitespace-nowrap font-semibold">
@@ -118,16 +121,17 @@ export default async function PropertiesPage({
                   </p>
                   <p className="text-xs">
                     <span className="status-pill">{propertyLabel("status", p.status)}</span>
-                    {p.is_public ? <span className="ml-2 text-[color:var(--muted-foreground)]">On public site</span> : null}
+                    {p.status === "available" ? <span className="ml-2 text-[color:var(--muted-foreground)]">{availabilityState(p).label}</span> : null}
                   </p>
                 </Link>
+                <AvailabilityButtons id={p.id} listing={p} action={setAvailability} />
               </li>
             ))}
           </ul>
 
           {/* Desktop: table */}
           <div className="surface-panel hidden overflow-x-auto p-0 md:block">
-            <table className="data-table min-w-[760px]">
+            <table className="data-table min-w-[900px]">
               <thead>
                 <tr>
                   <th>Property</th>
@@ -136,7 +140,8 @@ export default async function PropertiesPage({
                   <th>Type</th>
                   <th className="text-right">Price</th>
                   <th>Status</th>
-                  <th>Public</th>
+                  <th>On Brix4</th>
+                  <th>Update</th>
                 </tr>
               </thead>
               <tbody>
@@ -160,7 +165,10 @@ export default async function PropertiesPage({
                     <td>
                       <span className="status-pill">{propertyLabel("status", p.status)}</span>
                     </td>
-                    <td className="text-[color:var(--muted-foreground)]">{p.is_public ? "Yes" : "No"}</td>
+                    <td className="text-[color:var(--muted-foreground)]">{p.is_public && p.status === "available" ? "Yes" : "No"}</td>
+                    <td>
+                      <AvailabilityButtons id={p.id} listing={p} action={setAvailability} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

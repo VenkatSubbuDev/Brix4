@@ -1,6 +1,7 @@
 // Portal types and helpers that are safe in the browser too (no server imports).
 import { formatINR, parseIndianAmount } from "@/lib/format";
 import { canonicalCity, stateByName } from "@/lib/india-locations";
+import { MOVE_IN, type MoveIn } from "@/lib/properties/availability";
 import { AMENITIES, FURNISHING, LISTING_PROPERTY_TYPES, ROOM_SHARING, SEARCH_PROPERTY_TYPES, SHARED_LIVING, isSharedLiving, priceUnit, roomSearchWords, typePlural } from "@/lib/properties/constants";
 
 export type PortalListing = {
@@ -37,6 +38,8 @@ export type PortalListing = {
   pg_for: string | null;
   room_sharing: number[] | null;
   meals_included: boolean | null;
+  /** The day it becomes free; null means now, or not said. */
+  available_from: string | null;
 };
 
 export type PortalListingDetail = Omit<PortalListing, "photo_count"> & {
@@ -49,7 +52,6 @@ export type PortalListingDetail = Omit<PortalListing, "photo_count"> & {
   floor_plan_url: string | null;
   maintenance_monthly: number | null;
   deposit: number | null;
-  available_from: string | null;
   parking: string | null;
   pets_allowed: boolean | null;
   updated_at: string;
@@ -85,7 +87,6 @@ export function previewOnly(l: PortalListingDetail): PortalListingDetail {
     floor_plan_url: null,
     maintenance_monthly: null,
     deposit: null,
-    available_from: null,
     parking: null,
     pets_allowed: null,
     agency_rera: null,
@@ -116,6 +117,7 @@ export type PortalFilters = {
   pgFor: "men" | "women" | null;
   sharing: number | null;
   meals: boolean;
+  moveIn: MoveIn | null;
   sort: "newest" | "price_low" | "price_high" | "verified";
   page: number;
 };
@@ -161,7 +163,7 @@ export const BUDGETS = {
 export const EMPTY_FILTERS: PortalFilters = {
   kind: null, state: null, city: null, locality: null, q: null, type: null, bhk: null, min: null, max: null,
   furnishing: null, possession: null, amenities: [], verified: false, photos: false, pets: false, postedBy: null,
-  pgFor: null, sharing: null, meals: false, sort: "newest", page: 1
+  pgFor: null, sharing: null, meals: false, moveIn: null, sort: "newest", page: 1
 };
 
 type Params = Record<string, string | string[] | undefined>;
@@ -206,6 +208,7 @@ export function parseFilters(params: Params): PortalFilters {
     pgFor: shared && (pgFor === "men" || pgFor === "women") ? pgFor : null,
     sharing: shared && ROOM_SHARING.some((s) => s.value === sharing) ? sharing : null,
     meals: shared && flag(params.meals),
+    moveIn: MOVE_IN.find((m) => m.value === one(params.movein))?.value ?? null,
     sort: sort === "price_low" || sort === "price_high" || sort === "verified" ? sort : "newest",
     page: Number.isInteger(page) && page > 1 && page < 500 ? page : 1
   };
@@ -233,6 +236,7 @@ export function filtersToQuery(f: Partial<PortalFilters>) {
   if (f.pgFor) q.set("for", f.pgFor);
   if (f.sharing) q.set("sharing", String(f.sharing));
   if (f.meals) q.set("meals", "1");
+  if (f.moveIn) q.set("movein", f.moveIn);
   if (f.sort && f.sort !== "newest") q.set("sort", f.sort);
   if (f.page && f.page > 1) q.set("page", String(f.page));
   const s = q.toString();

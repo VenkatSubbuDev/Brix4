@@ -13,7 +13,8 @@ import {
   type LeadStatus,
   type MatchableRequirement,
   type Qualification,
-  type MessageTemplate
+  type MessageTemplate,
+  AVAILABILITY_COLUMNS, availabilityUpdate, type AvailabilityChoice
 } from "./shared";
 import { supabase } from "./supabase";
 import type { DashboardStats, Interaction, Lead, LeadListItem, Membership, OrgProfile, Property } from "./types";
@@ -195,7 +196,7 @@ export async function createLead(
 // ---------------------------------------------------------------------------
 
 const PROPERTY_COLUMNS =
-  "id, title, property_type, listing_kind, city, state, locality, price, status, bedrooms, area_sqft, furnishing, possession, pg_for, room_sharing, meals_included, description, is_public, media_urls, latitude, longitude";
+  "id, title, property_type, listing_kind, city, state, locality, price, status, bedrooms, area_sqft, furnishing, possession, pg_for, room_sharing, meals_included, description, is_public, media_urls, latitude, longitude, district, " + AVAILABILITY_COLUMNS;
 const ACTIVE_PROPERTY_STATUSES = ["available", "token_received", "under_negotiation"];
 
 export async function getDashboardStats(orgId: string, onlyUserId?: string): Promise<DashboardStats> {
@@ -268,6 +269,8 @@ export type NewProperty = {
   is_public: boolean;
   latitude: number | null;
   longitude: number | null;
+  district: string | null;
+  available_from: string | null;
 };
 
 /** Saves a listing (and the private owner details, if given). Same rules as the web's createProperty. */
@@ -295,6 +298,13 @@ export async function createProperty(
   return { id: data.id };
 }
 
+/** Still available, sold, rented (with the day it is free again) or show again. Returns what went wrong, or null. */
+export async function setAvailability(orgId: string, id: string, choice: AvailabilityChoice, freeFrom: string | null, limitHint?: string): Promise<string | null> {
+  const { data, error } = await supabase.from("properties").update(availabilityUpdate(choice, freeFrom)).eq("id", id).eq("org_id", orgId).select("id");
+  if (error) return listingError(error.message, limitHint);
+  return data?.length ? null : "You can't edit this listing.";
+}
+
 export async function listProperties(orgId: string, opts: { status: string; q: string }) {
   let query = supabase.from("properties").select(PROPERTY_COLUMNS).eq("org_id", orgId);
   if (opts.status === "active") query = query.in("status", ACTIVE_PROPERTY_STATUSES);
@@ -303,13 +313,13 @@ export async function listProperties(orgId: string, opts: { status: string; q: s
   if (q) query = query.or(`title.ilike.%${q}%,locality.ilike.%${q}%,project_name.ilike.%${q}%`);
   const { data, error } = await query.order("updated_at", { ascending: false }).limit(200);
   if (error) throw error;
-  return (data ?? []) as Property[];
+  return (data ?? []) as unknown as Property[];
 }
 
 export async function getProperty(orgId: string, id: string) {
   const { data, error } = await supabase.from("properties").select(PROPERTY_COLUMNS).eq("org_id", orgId).eq("id", id).maybeSingle();
   if (error) throw error;
-  return (data as Property | null) ?? null;
+  return (data as unknown as Property | null) ?? null;
 }
 
 /** Open leads whose active requirement fits a listing. */
@@ -337,7 +347,7 @@ export async function getMatchingProperties(orgId: string, r: MatchableRequireme
     .eq("status", "available")
     .eq("listing_kind", r.intent === "buy" ? "sale" : "rent")
     .limit(500);
-  return ((data ?? []) as Property[]).filter((p) => matchesRequirement(p, r));
+  return ((data ?? []) as unknown as Property[]).filter((p) => matchesRequirement(p, r));
 }
 
 export async function getTemplates(orgId: string): Promise<MessageTemplate[]> {

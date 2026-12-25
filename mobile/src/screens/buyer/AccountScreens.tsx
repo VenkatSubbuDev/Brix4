@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, FlatList, Linking, Pressable, RefreshControl, ScrollView, Switch, Text, View } from "react-native";
 import { FormScroll } from "../../components/FormScroll";
+import { AvailabilityButtons } from "../../components/Availability";
 import { PushOffer, PushSwitch } from "../../components/PushSettings";
 import { ListingCard, listingPrice } from "../../components/ListingCard";
 import { Avatar, Button, Card, ErrorText, Field, Icon, colors, openWhatsApp, styles, type IconName } from "../../components/ui";
@@ -20,7 +21,7 @@ import {
 } from "../../lib/buyer";
 import { splitVisits, type SearchFilters } from "../../lib/buyer-logic";
 import { listingsByIds, type Listing } from "../../lib/portal";
-import { emi, formatDate, formatDateTime, formatINR, formatPhone, parseIndianAmount, phoneDigits, propertyLabel } from "../../lib/shared";
+import { availabilityState, emi, formatDate, formatDateTime, formatINR, formatPhone, parseIndianAmount, phoneDigits, propertyLabel } from "../../lib/shared";
 import { useSession } from "../../lib/session";
 import { buyerConversations, getEnquiryEmails, setEnquiryEmails, unreadForBuyer } from "../../lib/tools";
 import { openWeb } from "../../lib/web";
@@ -285,7 +286,7 @@ export function MyPostsScreen({ openListing, post }: { openListing: OpenListing;
   const { session } = useSession();
   const userId = session?.user.id;
   const load = useCallback(async () => ({ posts: userId ? await getOwnerPosts(userId) : null }), [userId]);
-  const { data, error, control } = useLoad(load);
+  const { data, error, reload, control } = useLoad(load);
   const posts = data?.posts;
   return (
     <Page title="My posted properties" sub="Properties you posted on Brix4 as the owner, and who asked about them." error={error} loading={!data} control={control}>
@@ -299,9 +300,10 @@ export function MyPostsScreen({ openListing, post }: { openListing: OpenListing;
                 <Text style={[styles.rowTitle, live ? { color: colors.brand } : null]}>{l.title}</Text>
                 <Text style={styles.rowSub}>{listingPrice(l)} · {[l.locality, l.city].filter(Boolean).join(", ")}</Text>
                 <Text style={styles.rowSub}>
-                  {live ? "Showing on brix4.com" : l.status === "available" ? "Not shown on brix4.com" : propertyLabel("status", l.status)} · {asked} {asked === 1 ? "enquiry" : "enquiries"}
+                  {availabilityState(l).label} · {asked} {asked === 1 ? "enquiry" : "enquiries"}
                 </Text>
               </Pressable>
+              <AvailabilityButtons orgId={posts.orgId} id={l.id} listing={l} onChanged={reload} limitHint="Take another listing off brix4.com first." />
             </Card>
           );
         })
@@ -325,7 +327,7 @@ export function MyPostsScreen({ openListing, post }: { openListing: OpenListing;
         );
       })}
       <Button title="Post property free" icon="add" onPress={post} />
-      {posts?.listings.length ? <Button title="Edit or hide on brix4.com" icon="open-outline" variant="secondary" onPress={() => openWeb("https://brix4.com/my-listings")} /> : null}
+      {posts?.listings.length ? <Button title="Edit on brix4.com" icon="open-outline" variant="secondary" onPress={() => openWeb("https://brix4.com/my-listings")} /> : null}
     </Page>
   );
 }

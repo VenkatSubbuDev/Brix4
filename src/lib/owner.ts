@@ -1,3 +1,4 @@
+import type { AvailabilityFields } from "@/lib/properties/availability";
 import { createClient } from "@/lib/supabase/server";
 
 // Private owners posting on brix4.com. Their listings live in an "owner" organization (kind = 'owner')
@@ -25,15 +26,12 @@ export async function getOwnerAccount(): Promise<OwnerAccount | null> {
   return { userId, email: (data.claims.email as string | undefined) ?? null, org: org ? { id: org.id, name: org.name, phone: org.phone } : null };
 }
 
-export type OwnerListing = {
+export type OwnerListing = AvailabilityFields & {
   id: string;
   title: string;
   price: number;
-  listing_kind: string;
   locality: string | null;
   city: string;
-  status: string;
-  is_public: boolean;
   featured_until: string | null;
   media_urls: string[] | null;
   created_at: string;
@@ -53,7 +51,7 @@ export async function getOwnerListings(orgId: string) {
   const [{ data: listings }, { data: leads }] = await Promise.all([
     supabase
       .from("properties")
-      .select("id, title, price, listing_kind, locality, city, status, is_public, featured_until, media_urls, created_at")
+      .select("id, title, price, listing_kind, locality, city, status, is_public, available_from, confirmed_at, freshness_asks, stale_hidden_at, featured_until, media_urls, created_at")
       .eq("org_id", orgId)
       .order("created_at", { ascending: false }),
     supabase

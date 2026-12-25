@@ -8,6 +8,7 @@ import { SaveSearchButton } from "@/components/portal/save-buttons";
 import { SearchBar } from "@/components/portal/search-bar";
 import { formatINR } from "@/lib/format";
 import { INDIA_STATES } from "@/lib/india-locations";
+import { MOVE_IN } from "@/lib/properties/availability";
 import { AMENITIES, FURNISHING, PG_FOR, ROOM_SHARING, SEARCH_PROPERTY_TYPES, isSharedLiving, propertyLabel } from "@/lib/properties/constants";
 import {
   BUDGETS,
@@ -33,7 +34,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const title = describeSearch(f);
   // Only searches people type into Google (place, buy/rent, type, BHK, owner) are indexed. Price ranges, free text,
   // ticked extras, sort orders and the map view would make endless near-copies, so they stay out of the index.
-  const narrow = !!(f.q || f.min || f.max || f.furnishing || f.possession || f.amenities.length || f.verified || f.photos || f.pets || f.pgFor || f.sharing || f.meals);
+  const narrow = !!(f.q || f.min || f.max || f.furnishing || f.possession || f.amenities.length || f.verified || f.photos || f.pets || f.pgFor || f.sharing || f.meals || f.moveIn);
   const index = !narrow && f.sort === "newest" && params.view !== "map";
   return {
     title: `${title} | Brix4`,
@@ -88,6 +89,7 @@ export default async function ExplorePage({ searchParams }: Props) {
   if (f.pgFor) chips.push({ label: `For ${f.pgFor}`, without: { pgFor: null } });
   if (f.sharing) chips.push({ label: ROOM_SHARING.find((s) => s.value === f.sharing)!.label, without: { sharing: null } });
   if (f.meals) chips.push({ label: "Meals included", without: { meals: false } });
+  if (f.moveIn) chips.push({ label: MOVE_IN.find((m) => m.value === f.moveIn)!.label, without: { moveIn: null } });
   const viewQuery = (v: string) => {
     const q = filtersToQuery({ ...f, page: 1 });
     return v === "map" ? `${q ? `${q}&` : "?"}view=map` : q;
@@ -195,6 +197,17 @@ export default async function ExplorePage({ searchParams }: Props) {
                 <select name="furnishing" defaultValue={f.furnishing ?? ""} className="input-field">
                   <option value="">Any</option>
                   {FURNISHING.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="font-medium">Move in</span>
+                <select name="movein" defaultValue={f.moveIn ?? ""} className="input-field">
+                  <option value="">Any time</option>
+                  {MOVE_IN.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>
