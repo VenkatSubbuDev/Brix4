@@ -32,8 +32,8 @@ export function nearest(features: Feature[], lat: number, lng: number, kind: str
     .filter((f): f is { name: string; at: [number, number] } => !!f.name && f.name.length <= 80 && !!f.at)
     // Air bases and flying clubs are "airports" on the map too; people mean one with flights.
     .filter((f) => kind !== "airport" || (/airport/i.test(f.name) && !/air ?force|phase|aeroclub/i.test(f.name)))
-    // Small clinics are often marked as hospitals.
-    .filter((f) => kind !== "hospital" || !/clinic|^dr\b|dental|skin|hair|physio|veterinary|\bpet\b/i.test(f.name))
+    // Small clinics and medicine shops are often marked as hospitals.
+    .filter((f) => kind !== "hospital" || !/clinic|^dr\b|dental|skin|hair|physio|veterinary|\bpet\b|pharmac|chemist|medicals?$|medical (store|shop|hall)|wellness (ever|forever)|medplus|1mg/i.test(f.name))
     .map((f) => ({ name: f.name, km: kmBetween(lat, lng, f.at[1], f.at[0]) }))
     .sort((a, b) => a.km - b.km);
   for (const p of all) {

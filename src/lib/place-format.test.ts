@@ -14,9 +14,9 @@ test("air bases aren't airports", () => {
   assert.deepEqual(got.map((p) => p.name), ["Kempegowda International Airport"]);
 });
 
-test("clinics marked as hospitals are left out", () => {
-  const got = nearest([at("Reborn Skin and Hair Clinic", 12.98, 77.7), at("Dr. S Deo", 12.98, 77.7), at("Jupiter Hospital", 12.99, 77.7)], 12.98, 77.7, "hospital", 4);
-  assert.deepEqual(got.map((p) => p.name), ["Jupiter Hospital"]);
+test("clinics and medicine shops marked as hospitals are left out", () => {
+  const got = nearest([at("Reborn Skin and Hair Clinic", 12.98, 77.7), at("Dr. S Deo", 12.98, 77.7), at("Wellness Ever", 12.98, 77.7), at("Apollo Pharmacy", 12.98, 77.7), at("Sri Sai Medicals", 12.98, 77.7), at("Manipal Medical College Hospital", 12.985, 77.7), at("Jupiter Hospital", 12.99, 77.7)], 12.98, 77.7, "hospital", 4);
+  assert.deepEqual(got.map((p) => p.name), ["Manipal Medical College Hospital", "Jupiter Hospital"]);
 });
 
 test("distances read naturally", () => {

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MailCheck } from "lucide-react";
 import { SignInDisclosure } from "@/components/portal/sign-in-gate";
+import { appUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/client";
 
 /** brix4.com buyer sign-in: a one-time email link or Google. No password, no agency is created. */
@@ -78,7 +79,7 @@ export function BuyerLogin({ next, notice, disabled }: { next: string; notice?: 
         </div>
         <p className="mt-4 text-xs text-[color:var(--muted-foreground)]">
           Are you a property agent?{" "}
-          <a href="https://agent.brix4.com/login" className="font-medium text-[color:var(--brand)]">
+          <a href={appUrl("/login")} className="font-medium text-[color:var(--brand)]">
             Agent sign-in
           </a>
         </p>
