@@ -13,8 +13,8 @@ const splitName = (full: string) => {
   return [parts[0] ?? "", parts.slice(1).join(" ")] as const;
 };
 
-/** Your photo, name, mobile and city. Teammates see your name and photo on the leads you handle. */
-export function ProfileScreen({ onSaved, onPhotoChanged }: { onSaved: () => void; onPhotoChanged: () => void }) {
+/** Your photo, name, mobile and city. An agent's teammates see the name and photo on the leads they handle. */
+export function ProfileScreen({ onSaved, onPhotoChanged, agent = true }: { onSaved: () => void; onPhotoChanged: () => void; agent?: boolean }) {
   const { session } = useSession();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [first, setFirst] = useState("");
@@ -117,7 +117,7 @@ export function ProfileScreen({ onSaved, onPhotoChanged }: { onSaved: () => void
             <Text style={{ color: colors.danger, fontWeight: "600" }}>Remove photo</Text>
           </Pressable>
         ) : (
-          <Text style={[styles.rowSub, { textAlign: "center" }]}>Crop it to a square after choosing. Your team sees it next to your name.</Text>
+          <Text style={[styles.rowSub, { textAlign: "center" }]}>Crop it to a square after choosing.{agent ? " Your team sees it next to your name." : ""}</Text>
         )}
       </Card>
       <Card>
@@ -137,7 +137,7 @@ export function ProfileScreen({ onSaved, onPhotoChanged }: { onSaved: () => void
           keyboardType="phone-pad"
           autoComplete="tel"
         />
-        <Field label="City" placeholder="City you work in" value={profile.city} onChangeText={(v) => setProfile({ ...profile, city: v })} />
+        <Field label="City" placeholder={agent ? "City you work in" : "City you live in"} value={profile.city} onChangeText={(v) => setProfile({ ...profile, city: v })} />
         <Text style={styles.label}>Email</Text>
         <Text style={styles.muted}>{session?.user.email}</Text>
       </Card>

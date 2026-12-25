@@ -214,15 +214,7 @@ export function pricePerSqft(l: { price: number; area_sqft: number | null; listi
   return `₹${Math.round(l.price / l.area_sqft).toLocaleString("en-IN")}/sq ft`;
 }
 
-/** Monthly EMI for a loan: amount, yearly rate in %, years. */
-export function emi(principal: number, ratePct: number, years: number) {
-  const n = Math.round(years * 12);
-  if (principal <= 0 || n <= 0) return 0;
-  const r = ratePct / 1200;
-  if (r === 0) return principal / n;
-  const f = Math.pow(1 + r, n);
-  return (principal * r * f) / (f - 1);
-}
+export { emi } from "@/lib/format";
 
 /** URL piece for a city or locality: "Banjara Hills" -> "banjara-hills". */
 export const placeSlug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
