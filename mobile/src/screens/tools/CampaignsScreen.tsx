@@ -52,7 +52,7 @@ export function CampaignsScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
     >
       <ToolHeader
-        title="Ad campaigns"
+        title="Other ad spend"
         sub="Note what you spend on 99acres, Facebook, Google and other ads. Brix4 counts the leads from that source while it ran, and how many you won."
         right={canSeeAllLeads && !adding ? <TextLink title="+ Add" onPress={() => setAdding(true)} /> : null}
       />

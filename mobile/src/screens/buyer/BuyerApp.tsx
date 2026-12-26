@@ -143,7 +143,7 @@ export function BuyerApp() {
 
   const list = { openListing, saved, toggleSave: toggle };
   const page = !top ? null : top.name === "listing" ? (
-    <ListingScreen key={top.id} id={top.id} saved={saved.includes(top.id)} toggleSave={() => toggle(top.id)} signIn={signIn} askDetails={() => push({ name: "details" })} compare={compare} toggleCompare={() => flipCompare(top.id)} openCompare={() => push({ name: "compare" })} openArea={openArea} openChat={(l, details) => push({ name: "newChat", ...l, details })} />
+    <ListingScreen key={top.id} id={top.id} saved={saved.includes(top.id)} toggleSave={() => toggle(top.id)} signIn={signIn} askDetails={() => push({ name: "details" })} compare={compare} toggleCompare={() => flipCompare(top.id)} openCompare={() => push({ name: "compare" })} openArea={openArea} openChat={(l, details) => push({ name: "newChat", ...l, details })} openListing={openListing} />
   ) : top.name === "details" ? (
     <DetailsScreen done={back} />
   ) : top.name === "results" ? (

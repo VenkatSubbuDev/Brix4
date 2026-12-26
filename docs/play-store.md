@@ -74,7 +74,7 @@ Play Console → **Create app**
 |---|---|
 | Privacy policy | https://brix4.com/privacy |
 | App access | **Some functionality is restricted.** Agent CRM needs a login. Give Google a demo agent account (create one, e.g. `playreview@…`, with a few sample leads and listings) + the steps: "Open app → I'm an agent or broker → Log in". **Opening a property as a home seeker needs a login too:** give a second demo account + the steps: "Open app → Rent or buy a home → open any property → Sign in to continue → email and password". Never use your own account. |
-| Ads | **No**, the app has no ads |
+| Ads | **No** up to version 77. **Yes** from the first version with Brix4 ads: agents' own Sponsored cards in the home search, no ad network. Change it before the first ad runs |
 | Content rating | Questionnaire category **"All other app types"**. No violence, sex, drugs, gambling, profanity. **Users can interact/communicate** (enquiries, WhatsApp): Yes. **Shares user location with others**: No. Expected rating: Everyone / 3+ (or "Rated for 3+"). |
 | Target audience | **18 and over** only. Not designed for children. |
 | News app | No |

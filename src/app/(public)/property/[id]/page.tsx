@@ -4,6 +4,8 @@ import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Check, ChevronLeft, Home, MapPin, PlayCircle, ShieldCheck, Star, UserRound } from "lucide-react";
+import { AdCard } from "@/components/ads/ad-card";
+import { AdVisit } from "@/components/ads/ad-visit";
 import { StartChatForm } from "@/components/chat/chat-thread";
 import { BookVisitForm } from "@/components/portal/book-visit";
 import { ContactButtons } from "@/components/portal/contact-buttons";
@@ -14,6 +16,7 @@ import { EmiCalculator, ReportListing } from "@/components/portal/listing-tools"
 import { PortalFooter } from "@/components/portal/portal-footer";
 import { CompareButton, RecordView, ShortlistButton } from "@/components/portal/save-buttons";
 import { SignInGate } from "@/components/portal/sign-in-gate";
+import { sponsoredFor } from "@/lib/ads/queries";
 import { formatDate, formatINR, phoneDigits, whatsappUrl } from "@/lib/format";
 import { availableFromLabel } from "@/lib/properties/availability";
 import { propertyLabel, roomFacts } from "@/lib/properties/constants";
@@ -42,7 +45,7 @@ export default async function ListingPage({ params }: Props) {
   const l = await getListing(id);
   if (!l) notFound();
   // Signed out, the database returns only the preview fields (migration 20261226000000), so most sections below are empty.
-  const [similar, viewer] = await Promise.all([similarListings(l.id), getViewer()]);
+  const [similar, viewer, ad] = await Promise.all([similarListings(l.id), getViewer(), sponsoredFor({ city: l.city, kind: l.listing_kind }, l.id)]);
   const { data: chat } = viewer
     ? await (await createClient()).from("conversations").select("id").eq("buyer_id", viewer.id).eq("property_id", l.id).maybeSingle()
     : { data: null };
@@ -116,6 +119,7 @@ export default async function ListingPage({ params }: Props) {
         ]}
       />
       <RecordView id={l.id} signedIn={!!viewer} />
+      <AdVisit path={`/property/${l.id}`} signedIn={!!viewer} />
       <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
         <nav className="flex flex-wrap items-center gap-1 text-sm text-[color:var(--muted-foreground)]" aria-label="Breadcrumb">
           <Link href={`/in/${placeSlug(l.city)}`} className="inline-flex items-center gap-1 hover:text-[color:var(--foreground)]">
@@ -351,10 +355,11 @@ export default async function ListingPage({ params }: Props) {
           </aside>
         </div>
 
-        {similar.length ? (
+        {similar.length || ad ? (
           <section className="mt-10">
-            <h2 className="font-heading text-xl font-semibold">Similar homes</h2>
+            <h2 className="font-heading text-xl font-semibold">{similar.length ? "Similar homes" : "You may also like"}</h2>
             <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {ad && !similar.some((s) => s.id === ad.target_id) ? <AdCard ad={ad} /> : null}
               {similar.map((s) => (
                 <ListingCard key={s.id} listing={s} />
               ))}

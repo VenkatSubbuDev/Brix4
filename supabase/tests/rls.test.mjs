@@ -941,5 +941,103 @@ console.log("\nchat from the lead");
   ok(/no Brix4 account/.test((await fails(A, "select message_lead($1, 'hi')", [manual])) ?? ""), "and says why");
 }
 
+console.log("\nBrix4 ads");
+{
+  const D = "00000000-0000-4000-8000-0000000000d1"; // runs another agency
+  const NOTAP = "00000000-0000-4000-8000-0000000000d3";
+  const SEEK = "00000000-0000-4000-8000-0000000000d2"; // a home seeker
+  await db.exec(`insert into auth.users (id, email) values ('${D}', 'd@example.com'), ('${SEEK}', 'seek@example.com'), ('${NOTAP}', 'notap@example.com')`);
+  const orgD = (await as(D, "select ensure_my_agency() as o")).rows[0].o;
+  await as(A, "update properties set status = 'available', is_public = true, listing_kind = 'sale' where id = $1", [P4]);
+  await db.query("insert into platform_admins (user_id) values ($1)", [C]);
+  const create = "select create_ad($1, $2, $3, $4, $5, $6, $7) as id";
+  const status = async (id) => (await one("select status from ads where id = $1", [id])).status;
+  const shown = async (city, kind = null, type = null, not = null) =>
+    (await as("anon", "select ad_id from portal_ads($1, $2, $3, p_exclude => $4, p_limit => 3)", [city, kind, type, not])).rows.map((r) => r.ad_id);
+
+  ok(!!(await fails(D, create, [orgA, "property", P4, "Bengaluru", null, "ad_week", true])), "others can't advertise for an agency");
+  ok(/yours/.test((await fails(D, create, [orgD, "property", P4, "Bengaluru", null, "ad_week", true])) ?? ""), "nor use another agency's listing");
+  ok(!!(await fails("anon", create, [orgA, "property", P4, "Bengaluru", null, "ad_week", true])), "visitors can't create ads");
+  ok(/for agencies/.test((await fails(OWN, create, [orgO, "agency", orgO, "Bengaluru", null, "ad_week", true])) ?? ""), "private owners can't advertise yet");
+  ok(/on sale/.test((await fails(A, create, [orgA, "property", P4, "Bengaluru", null, "featured_week", false])) ?? ""), "only ad prices count");
+
+  const free = (await as(A, create, [orgA, "property", P4, "Bengaluru", "rent", "ad_month", true])).rows[0].id;
+  const f = await one("select product_code, listing_kind, status from ads where id = $1", [free]);
+  ok(f.product_code === "ad_week" && f.listing_kind === "sale" && f.status === "review", "the free ad is one week and follows its listing", JSON.stringify(f));
+  ok((await as(C, "select * from notifications where kind = 'ad'")).rows.length === 1, "Brix4 staff are told");
+  ok(/already used/.test((await fails(A, create, [orgA, "agency", orgA, "Mysuru", null, "ad_week", true])) ?? ""), "only one free ad");
+  ok(/already have/.test((await fails(A, create, [orgA, "property", P4, "bengaluru", null, "ad_week", false])) ?? ""), "the same ad twice is refused");
+  ok((await shown("Bengaluru")).length === 0, "nothing shows before approval");
+  ok(!!(await fails(A, "select admin_review_ad($1, 'approve')", [free])) && !!(await fails(A, "select * from admin_ads()")), "agencies can't approve their own ad");
+  ok(!!(await fails(A, "select * from ads")) && !!(await fails(A, "select * from ad_taps")) && !!(await fails(A, "select * from ad_rows(null)")), "the tables are closed");
+  ok(/Say why/.test((await fails(C, "select admin_review_ad($1, 'reject', ' ')", [free])) ?? ""), "a refusal needs a reason");
+  await as(C, "select admin_review_ad($1, 'reject', 'Add a real photo')", [free]);
+  ok((await as(A, "select body from notifications where kind = 'ad'")).rows[0]?.body === "Add a real photo", "the agency learns why");
+
+  const ad = (await as(A, create, [orgA, "property", P4, "Bengaluru", null, "ad_week", true])).rows[0].id;
+  ok(!!ad, "a refused free ad can be tried again");
+  await as(C, "select admin_review_ad($1, 'approve')", [ad]);
+  const days = Number((await one("select extract(epoch from ends_at - now()) / 86400 as d from ads where id = $1", [ad])).d);
+  ok((await status(ad)) === "running" && days > 6.9 && days <= 7, "approving the free ad starts its 7 days");
+  ok((await shown(" bengaluru ")).includes(ad), "it shows in its city");
+  ok((await shown("Bengaluru", "sale")).includes(ad) && !(await shown("Bengaluru", "rent")).includes(ad) && !(await shown("Mysuru")).includes(ad), "but not for renters or other cities");
+  const type = (await one("select property_type from properties where id = $1", [P4])).property_type;
+  ok((await shown("Bengaluru", null, type)).includes(ad) && !(await shown("Bengaluru", null, "warehouse")).includes(ad), "nor for another property type");
+  const priced = async (max) => (await as("anon", "select ad_id from portal_ads('Bengaluru', p_max => $1)", [max])).rows.length;
+  const price = Number((await one("select price from properties where id = $1", [P4])).price);
+  ok((await priced(price)) === 1 && (await priced(price - 1)) === 0, "nor above the searched budget");
+  ok(!(await shown("Bengaluru", null, null, P4)).includes(ad), "nor on its own page");
+  await as(A, "update properties set status = 'sold' where id = $1", [P4]);
+  ok((await shown("Bengaluru")).length === 0, "a sold home's ad disappears at once");
+  await as(A, "update properties set status = 'available' where id = $1", [P4]);
+
+  await as("anon", "select ad_seen($1)", [ad]);
+  await as(SEEK, "select ad_seen($1)", [ad]);
+  await as(A, "select ad_seen($1)", [ad]);
+  await as("anon", "select ad_tapped($1)", [ad]);
+  await as(SEEK, "select ad_tapped($1, false)", [ad]);
+  await as(A, "select ad_tapped($1)", [ad]);
+  await as(SEEK, "select submit_portal_inquiry($1, 'Kiran', '97400 88811', 'Price?')", [P4]);
+  await as(NOTAP, "select submit_portal_inquiry($1, 'No Tap', '97400 88812', 'Price?')", [P4]);
+  const mine = (await as(A, "select * from org_ads($1)", [orgA])).rows.find((r) => r.id === ad);
+  ok(Number(mine.views) === 2 && Number(mine.taps) === 1, "views and taps count, the agency's own don't", JSON.stringify([mine.views, mine.taps]));
+  ok(Number(mine.leads) === 1, "an enquiry after a tap is the ad's lead, others aren't", String(mine.leads));
+  ok(/^From your Brix4 ad/.test((await one("select i.note from lead_interactions i join leads l on l.id = i.lead_id where l.full_name = 'Kiran'")).note), "and the lead says so");
+  ok((await as(D, "select * from org_ads($1)", [orgA])).rows.length === 0 && (await as(B, "select * from org_ads($1)", [orgA])).rows.length === 0, "results are for the owner and managers");
+
+  // Paid ad: approved first, then paid.
+  const paidAd = (await as(A, create, [orgA, "agency", orgA, "Bengaluru", null, "ad_month", false])).rows[0].id;
+  const record = (order, id, amount = 29900, uid = A, org = orgA) =>
+    fails(uid, "select record_payment_order($1, $2, 'ad_month', $3, $4, $5)", [order, org, id, amount, orderSig(order, org, "ad_month", id, amount)]);
+  ok(/approved/.test((await record("ad_1", paidAd)) ?? ""), "no payment before approval");
+  await as(C, "select admin_review_ad($1, 'approve')", [paidAd]);
+  ok((await status(paidAd)) === "approved" && !(await shown("Bengaluru")).includes(paidAd), "an approved ad waits for payment");
+  ok(!!(await record("ad_1", paidAd, 100)), "the wrong price is refused");
+  ok(!!(await record("ad_1", paidAd, 29900, D, orgD)), "another agency can't pay for it");
+  ok(!(await record("ad_1", paidAd)), "the payment is recorded");
+  ok(!!(await fails(A, "select withdraw_ad($1)", [paidAd])), "an ad with a payment on its way can't be removed");
+  await as(A, "select confirm_payment('ad_1', 'pay_ad1', $1)", [sig("ad_1|pay_ad1", KEY)]);
+  await as(A, "select confirm_payment('ad_1', 'pay_ad1', $1)", [sig("ad_1|pay_ad1", KEY)]);
+  const left = async (id) => Number((await one("select extract(epoch from ends_at - now()) / 86400 as d from ads where id = $1", [id])).d);
+  ok((await left(paidAd)) > 27.9 && (await left(paidAd)) <= 28, "paying starts 28 days, once");
+  const turns = new Set();
+  for (let i = 0; i < 40; i++) turns.add((await as("anon", "select ad_id from portal_ads('Bengaluru', 'sale')")).rows[0].ad_id);
+  ok(turns.size === 2, "ads in the same city take turns");
+
+  await db.query("update ads set ends_at = now() - interval '1 hour' where id = $1", [paidAd]);
+  ok(!(await shown("Bengaluru")).includes(paidAd), "an ad ends by itself");
+  ok((await one("select queue_ad_reports() as n")).n === 1 && (await one("select queue_ad_reports() as n")).n === 0, "the agency gets its results once");
+  await record("ad_2", paidAd);
+  await as(A, "select confirm_payment('ad_2', 'pay_ad2', $1)", [sig("ad_2|pay_ad2", KEY)]);
+  ok((await shown("Bengaluru")).includes(paidAd), "paying again runs it again");
+  await as(C, "select admin_review_ad($1, 'stop', 'Wrong phone number')", [paidAd]);
+  const admin = (await as(C, "select * from admin_ads()")).rows.find((r) => r.id === paidAd);
+  ok(!(await shown("Bengaluru")).includes(paidAd) && admin.status === "stopped" && Number(admin.paid_paise) === 59800, "staff can stop an ad and see what was paid");
+  ok(!!(await record("ad_3", paidAd)), "a stopped ad can't be paid for");
+  await as(A, "select withdraw_ad($1)", [free]);
+  ok(!!(await fails(A, "select withdraw_ad($1)", [ad])), "only ads that never ran can be removed");
+  await db.query("delete from platform_admins where user_id = $1", [C]);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

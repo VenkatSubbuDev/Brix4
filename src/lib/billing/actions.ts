@@ -12,7 +12,7 @@ export type CheckoutStart =
   | { ok: false; error: string };
 
 /**
- * Creates a Razorpay order for a plan or a featured week and records it in the database.
+ * Creates a Razorpay order for a plan, a featured week or an ad (`propertyId` is then the ad) and records it in the database.
  * The price always comes from the database, never the browser.
  */
 export async function startCheckout(productCode: string, propertyId: string | null, ownerOrgId?: string): Promise<CheckoutStart> {
@@ -30,7 +30,7 @@ export async function startCheckout(productCode: string, propertyId: string | nu
     .eq("code", productCode)
     .maybeSingle();
   if (!product?.active) return { ok: false, error: "That option isn't available." };
-  const property = product.kind === "featured" ? propertyId : null;
+  const property = product.kind === "plan" ? null : propertyId;
 
   let orderId: string;
   try {

@@ -6,7 +6,7 @@ import { formatDate, formatINR } from "@/lib/format";
 import { labelFor } from "@/lib/leads/constants";
 import { getSession } from "@/lib/session";
 
-export const metadata = { title: "Ad campaigns · Brix4" };
+export const metadata = { title: "Other ad spend · Brix4" };
 
 // Today's date in India, for the form's default start date.
 const todayInIndia = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -24,7 +24,7 @@ export default async function CampaignsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Ad campaigns</h1>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">Other ad spend</h1>
         <p className="text-sm text-[color:var(--muted-foreground)]">
           Note what you spend on 99acres, Facebook, Google and other ads. Brix4 counts the leads from that source while the campaign ran, and how many you won.
         </p>

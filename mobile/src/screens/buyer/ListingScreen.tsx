@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Dimensions, Image, Linking, ScrollView, Share, Text, View } from "react-native";
+import { AdCard } from "../../components/AdCard";
 import { BookVisit } from "../../components/BookVisit";
 import { FormScroll } from "../../components/FormScroll";
 import { LinkGroup, LinkRow } from "../../components/LinkRows";
 import { NearbyPlaces } from "../../components/NearbyPlaces";
 import { listingFacts, listingPrice } from "../../components/ListingCard";
 import { Button, Card, ContactBar, ErrorText, Field, Icon, colors, openWhatsApp, styles } from "../../components/ui";
+import { linkTap, sponsoredFor, type SponsoredAd } from "../../lib/ads";
 import { getContactDetails, recordContact, recordView, type ContactDetails } from "../../lib/buyer";
 import { getListing, sendEnquiry, type ListingDetail } from "../../lib/portal";
 import { availableFromLabel, formatDate, formatINR, propertyLabel, roomFacts } from "../../lib/shared";
@@ -25,7 +27,8 @@ export function ListingScreen({
   toggleCompare,
   openCompare,
   openArea,
-  openChat
+  openChat,
+  openListing
 }: {
   id: string;
   saved: boolean;
@@ -39,11 +42,13 @@ export function ListingScreen({
   openCompare: () => void;
   openArea: (city: string, locality: string | null) => void;
   openChat: (listing: { id: string; title: string }, details: ContactDetails) => void;
+  openListing: (id: string) => void;
 }) {
   const { session } = useSession();
   const userId = session?.user.id;
   const [details, setDetails] = useState<ContactDetails | null>(null);
   const [l, setL] = useState<ListingDetail | null | undefined>(undefined);
+  const [ad, setAd] = useState<SponsoredAd | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -61,6 +66,7 @@ export function ListingScreen({
   useEffect(() => {
     if (!userId) return;
     recordView(id).catch(() => {});
+    linkTap(id);
     getContactDetails(userId)
       .then((d) => {
         setDetails(d);
@@ -69,6 +75,12 @@ export function ListingScreen({
       })
       .catch(() => {});
   }, [id, userId]);
+
+  const city = l?.city;
+  const kind = l?.listing_kind;
+  useEffect(() => {
+    if (city && kind) sponsoredFor({ city, kind }, id).then(setAd);
+  }, [id, city, kind]);
 
   if (error) return <View style={styles.content}><ErrorText message={error} /></View>;
   if (l === undefined) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.brand} />;
@@ -233,6 +245,11 @@ export function ListingScreen({
           </Card>
         </View>
       )}
+      {ad ? (
+        <View style={{ paddingHorizontal: 16 }}>
+          <AdCard ad={ad} openListing={openListing} />
+        </View>
+      ) : null}
     </FormScroll>
   );
 }

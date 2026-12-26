@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Globe, LogIn, MapPin, Star } from "lucide-react";
+import { AdVisit } from "@/components/ads/ad-visit";
 import { ContactButtons } from "@/components/portal/contact-buttons";
 import { ListingCard } from "@/components/portal/listing-card";
 import { ReviewForm } from "@/components/portal/listing-tools";
@@ -53,6 +54,7 @@ export default async function AgencyPage({ params }: Props) {
 
   return (
     <main>
+      <AdVisit path={`/agency/${a.slug}`} signedIn={!!viewer} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
         <section className="surface-panel flex flex-wrap items-start gap-5">

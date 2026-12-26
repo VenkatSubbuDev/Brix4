@@ -7,7 +7,8 @@ import { startTransition, type FormEvent } from "react";
 export function submitKeepingValues(dispatch: (fd: FormData) => void) {
   return (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const fd = new FormData(event.currentTarget);
+    // With the pressed button's own name and value, as a normal submit sends them.
+    const fd = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
     startTransition(() => dispatch(fd));
   };
 }

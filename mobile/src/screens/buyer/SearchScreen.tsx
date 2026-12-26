@@ -1,10 +1,12 @@
 import * as Location from "expo-location";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { AdCard } from "../../components/AdCard";
 import { ListingCard } from "../../components/ListingCard";
 import { MicButton } from "../../components/MicButton";
 import { NotificationBell } from "../../components/NotificationBell";
 import { ErrorText, Icon, SearchBox, colors, styles } from "../../components/ui";
+import { sponsoredFor, type SponsoredAd } from "../../lib/ads";
 import { saveSearch } from "../../lib/buyer";
 import { MAX_BUDGETS, searchLabel, searchTab, type AppSearch } from "../../lib/buyer-logic";
 import { getCities, searchListings, type Listing } from "../../lib/portal";
@@ -36,6 +38,7 @@ export function SearchScreen({
   const [query, setQuery] = useState("");
   const [cities, setCities] = useState<{ city: string; listings: number }[]>([]);
   const [listings, setListings] = useState<Listing[] | null>(null);
+  const [ad, setAd] = useState<SponsoredAd | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -65,6 +68,15 @@ export function SearchScreen({
     setListings(null);
     load();
   }, [load]);
+
+  useEffect(() => {
+    let current = true;
+    setAd(null);
+    sponsoredFor(filters).then((a) => current && setAd(a));
+    return () => {
+      current = false;
+    };
+  }, [filters]);
 
   async function more() {
     if (loadingMore || !listings || listings.length >= total) return;
@@ -225,9 +237,10 @@ export function SearchScreen({
       keyExtractor={(l) => l.id}
       ListHeaderComponent={header}
       contentContainerStyle={{ gap: 12, paddingBottom: 24 }}
-      renderItem={({ item }) => (
-        <View style={{ paddingHorizontal: 16 }}>
+      renderItem={({ item, index }) => (
+        <View style={{ paddingHorizontal: 16, gap: 12 }}>
           <ListingCard listing={item} onPress={() => openListing(item.id)} saved={saved.includes(item.id)} onToggleSave={() => toggleSave(item.id)} />
+          {index === 0 && ad ? <AdCard ad={ad} openListing={openListing} /> : null}
         </View>
       )}
       onEndReached={more}

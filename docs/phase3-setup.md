@@ -40,7 +40,7 @@ Brix4 admin, **Prices and plans**. Starting values:
 | Pro | ₹799/month, ₹7,990/year | 200 | 5 |
 | Enterprise | ₹999/month, ₹9,990/year | Unlimited | 15 |
 
-A featured week on its own is ₹199. Private owners get 3 live listings, free. When a paid plan ends, the agency moves to the free plan 3 days later (a daily job); listings already live stay live.
+A featured week on its own is ₹199 (₹49 on QA; production changes only with the owner's OK, in Admin, Prices and plans). Private owners get 3 live listings, free. When a paid plan ends, the agency moves to the free plan 3 days later (a daily job); listings already live stay live.
 
 ## 3. WhatsApp alerts for new enquiries (optional)
 

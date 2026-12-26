@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  ReceiptIndianRupee,
   Menu,
   Search,
   Settings2,
@@ -43,7 +44,8 @@ const navigation = [
   { href: "/dashboard/rentals", label: "Rentals", icon: KeyRound },
   { href: "/dashboard/owners", label: "Owners", icon: Contact },
   { href: "/dashboard/team", label: "Team", icon: UserCog, managers: true },
-  { href: "/dashboard/campaigns", label: "Ad campaigns", icon: Megaphone },
+  { href: "/dashboard/ads", label: "Brix4 ads", icon: Megaphone, managers: true },
+  { href: "/dashboard/campaigns", label: "Other ad spend", icon: ReceiptIndianRupee },
   { href: "/dashboard/analytics", label: "Reports", icon: ChartNoAxesColumn },
   { href: "/dashboard/billing", label: "Plan & billing", icon: CreditCard, managers: true },
   { href: "/dashboard/settings", label: "Settings", icon: Settings2 }
