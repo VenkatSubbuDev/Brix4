@@ -15,7 +15,8 @@ const ICONS: Record<string, IconName> = {
   message: "chatbubble-ellipses-outline",
   rental_renewal: "key-outline",
   new_homes: "home-outline",
-  listing_check: "business-outline"
+  listing_check: "business-outline",
+  ad: "megaphone-outline"
 };
 
 /** The bell's list. Tapping one marks it read and opens the page it is about. */

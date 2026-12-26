@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type Product = {
   code: string;
-  kind: "plan" | "featured";
+  kind: "plan" | "featured" | "ad";
   plan: "basic" | "pro" | "enterprise" | null;
   label: string;
   price_paise: number;

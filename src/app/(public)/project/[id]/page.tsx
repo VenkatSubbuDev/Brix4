@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Building, Check, ChevronLeft, FileText } from "lucide-react";
+import { AdVisit } from "@/components/ads/ad-visit";
 import { ContactButtons } from "@/components/portal/contact-buttons";
 import { ListingCard } from "@/components/portal/listing-card";
 import { PortalFooter } from "@/components/portal/portal-footer";
@@ -200,7 +201,10 @@ export default async function ProjectPage({ params }: Props) {
               </div>
             </div>
             {viewer ? (
-              <RecordProjectView id={p.id} />
+              <>
+                <RecordProjectView id={p.id} />
+                <AdVisit path={`/project/${p.id}`} signedIn />
+              </>
             ) : (
               <SignInGate next={`/project/${p.id}`} title="Sign in to see this project" text="See all photos, the brochure, RERA details and the agent's phone number." />
             )}

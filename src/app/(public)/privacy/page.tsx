@@ -55,6 +55,11 @@ const sections: { id?: string; title: string; body: React.ReactNode }[] = [
           starting a chat, they get your name, your mobile number and which property you asked about. They may call or WhatsApp
           you about it. Viewing a property alone sends them nothing.
         </p>
+        <p>
+          <strong>Ads</strong> marked Sponsored are from agents and builders on Brix4. We pick them only by the city and filters you
+          search with, never by who you are. We count views and taps; if you tap one and later contact that business, it sees that you
+          came from its ad. It never sees who only looked.
+        </p>
       </>
     )
   },

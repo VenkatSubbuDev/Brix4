@@ -1,9 +1,9 @@
-import { ClipboardCheck, Bell, CalendarCheck, KeyRound, MessageCircle, UserPlus, Users } from "lucide-react";
+import { ClipboardCheck, Bell, CalendarCheck, KeyRound, Megaphone, MessageCircle, UserPlus, Users } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import { markAllRead, openNotification } from "@/lib/notification-actions";
 import { listNotifications } from "@/lib/notifications";
 
-const ICONS: Record<string, typeof Bell> = { enquiry: Users, visit_booked: CalendarCheck, lead_assigned: UserPlus, message: MessageCircle, listing_check: ClipboardCheck, rental_renewal: KeyRound };
+const ICONS: Record<string, typeof Bell> = { enquiry: Users, visit_booked: CalendarCheck, lead_assigned: UserPlus, message: MessageCircle, listing_check: ClipboardCheck, rental_renewal: KeyRound, ad: Megaphone };
 
 export default async function NotificationsPage() {
   const items = await listNotifications();

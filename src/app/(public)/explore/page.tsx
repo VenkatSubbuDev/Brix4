@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { List, Map as MapIcon, SlidersHorizontal, X } from "lucide-react";
+import { AdCard } from "@/components/ads/ad-card";
 import { ListingCard } from "@/components/portal/listing-card";
 import { ListingsMap, type MapPin } from "@/components/portal/listings-map";
 import { PortalFooter } from "@/components/portal/portal-footer";
 import { SaveSearchButton } from "@/components/portal/save-buttons";
 import { SearchBar } from "@/components/portal/search-bar";
+import { sponsoredFor } from "@/lib/ads/queries";
 import { formatINR } from "@/lib/format";
 import { INDIA_STATES } from "@/lib/india-locations";
 import { MOVE_IN } from "@/lib/properties/availability";
@@ -48,9 +50,10 @@ export default async function ExplorePage({ searchParams }: Props) {
   const params = await searchParams;
   const f = parseFilters(params);
   const view = params.view === "map" ? "map" : "list";
-  const [{ listings, total }, cities] = await Promise.all([
+  const [{ listings, total }, cities, ad] = await Promise.all([
     searchListings(view === "map" ? { ...f, page: 1 } : f, { limit: view === "map" ? 200 : PAGE_SIZE }),
-    getPortalCities()
+    getPortalCities(),
+    view === "list" ? sponsoredFor(f) : null
   ]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const budgets = f.kind === "rent" ? BUDGETS.rent : BUDGETS.sale;
@@ -316,6 +319,7 @@ export default async function ExplorePage({ searchParams }: Props) {
             </div>
           ) : listings.length ? (
             <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {ad ? <AdCard ad={ad} /> : null}
               {listings.map((l, i) => (
                 <ListingCard key={l.id} listing={l} priority={i < 3} />
               ))}
